@@ -104,6 +104,7 @@ private struct CalendarSettings: View {
 private struct ClassroomSettings: View {
     @Environment(AppState.self) private var state
     @AppStorage(Prefs.googleClientID) private var clientID = ""
+    @AppStorage(Prefs.googleClientSecret) private var clientSecret = ""
 
     var body: some View {
         Form {
@@ -134,6 +135,9 @@ private struct ClassroomSettings: View {
             }
             Section("Client ID") {
                 TextField("Client ID", text: $clientID)
+                    .font(.body.monospaced())
+                    .disabled(state.isClassroomConnected)
+                SecureField("Client secret (solo se non è di tipo iOS)", text: $clientSecret)
                     .font(.body.monospaced())
                     .disabled(state.isClassroomConnected)
             }
