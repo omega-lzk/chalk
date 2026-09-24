@@ -109,6 +109,7 @@ struct ClassroomSetupCard: View {
     @Environment(AppState.self) private var state
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @AppStorage(Prefs.googleClientID) private var clientID = ""
+    @AppStorage(Prefs.googleClientSecret) private var clientSecret = ""
     @State private var isConnecting = false
     @State private var error: String?
     @State private var showGuide = false
@@ -134,12 +135,15 @@ struct ClassroomSetupCard: View {
                     TextField("123456789-abc….apps.googleusercontent.com", text: $clientID)
                         .textFieldStyle(.roundedBorder)
                         .font(.body.monospaced())
+                    SecureField("Client secret (solo se Google lo chiede)", text: $clientSecret)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.body.monospaced())
                     DisclosureGroup("Come ottenerlo (5 minuti, una volta sola)", isExpanded: $showGuide) {
                         VStack(alignment: .leading, spacing: 6) {
                             step(1, "Apri console.cloud.google.com con un tuo account Google e crea un progetto.")
                             step(2, "In “API e servizi › Libreria” attiva **Google Classroom API**.")
                             step(3, "In “Schermata consenso OAuth” scegli *Esterno*, compila nome ed email, poi premi **Pubblica app** (non serve la verifica): in modalità “Test” Google scollega l'accesso ogni 7 giorni.")
-                            step(4, "In “Credenziali › Crea credenziali › ID client OAuth” scegli tipo **iOS** e come Bundle ID scrivi `local.classeviva.mac`.")
+                            step(4, "In “Credenziali › Crea credenziali › ID client OAuth” scegli tipo **iOS** e come Bundle ID scrivi `local.classeviva.mac`. Se usi un ID client di tipo *App desktop*, incolla anche il suo client secret.")
                             step(5, "Copia l'ID client qui sopra e premi **Accedi con Google**.")
                             Link("Apri Google Cloud Console", destination: URL(string: "https://console.cloud.google.com/apis/credentials")!)
                                 .padding(.top, 4)
