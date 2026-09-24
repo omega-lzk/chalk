@@ -1,0 +1,5 @@
+{"agenda":[
+{"evtId":101,"evtCode":"AGHW","evtDatetimeBegin":"2025-10-15T00:00:00+02:00","evtDatetimeEnd":"2025-10-15T23:59:59+02:00","isFullDay":true,"notes":"Esercizi pag. 42 n. 1-10\nRipassare le derivate","authorName":"BIANCHI LUCA","classDesc":"4A","subjectId":5,"subjectDesc":"MATEMATICA","homeworkId":null},
+{"evtId":102,"evtCode":"AGNT","evtDatetimeBegin":"2025-10-16T09:00:00+02:00","evtDatetimeEnd":"2025-10-16T10:00:00+02:00","isFullDay":false,"notes":"Verifica di storia sul Risorgimento","authorName":"VERDI ANNA","classDesc":"4A","subjectId":null,"subjectDesc":null,"homeworkId":null},
+{"evtId":103,"evtCode":"AGNT","evtDatetimeBegin":"2025-10-20T00:00:00+02:00","evtDatetimeEnd":"2025-10-20T00:00:00+02:00","isFullDay":true,"notes":"Uscita didattica al museo","authorName":"NERI PAOLO","classDesc":"4A","subjectId":null,"subjectDesc":null,"homeworkId":null}
+]}

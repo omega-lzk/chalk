@@ -1,0 +1,418 @@
+import AppKit
+import ClasseVivaKit
+import Foundation
+import Observation
+import ServiceManagement
+
+enum AppSection: String, CaseIterable, Identifiable {
+    case tomorrow, agenda, homework, grades, absences, noticeboard
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .tomorrow: "Domani"
+        case .agenda: "Agenda"
+        case .homework: "Compiti"
+        case .grades: "Voti"
+        case .absences: "Assenze"
+        case .noticeboard: "Bacheca"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .tomorrow: "sunrise"
+        case .agenda: "calendar"
+        case .homework: "book.closed"
+        case .grades: "chart.line.uptrend.xyaxis"
+        case .absences: "figure.walk.departure"
+        case .noticeboard: "megaphone"
+        }
+    }
+}
+
+enum Phase: Equatable {
+    case launching, loggedOut, calendarOnboarding, ready
+}
+
+/// Impostazioni persistenti, lette sia dalle viste (`@AppStorage`) sia dalla sync.
+enum Prefs {
+    static let calendarSyncEnabled = "calendarSyncEnabled"
+    static let includeHomework = "includeHomework"
+    static let homeworkReminderHour = "homeworkReminderHour" // -1 = nessuno
+    static let eventReminderMinutes = "eventReminderMinutes" // -1 = nessuno
+    static let calendarSourceID = "calendarSourceID"
+    static let onboardingDone = "calendarOnboardingDone"
+    static let doneHomework = "doneClassroomTasks"
+    static let googleClientID = "googleClientID"
+
+    static func register() {
+        UserDefaults.standard.register(defaults: [
+            calendarSyncEnabled: true,
+            includeHomework: true,
+            homeworkReminderHour: 18,
+            eventReminderMinutes: 60
+        ])
+    }
+}
+
+@MainActor
+@Observable
+final class AppState {
+    var phase: Phase = .launching
+    var section: AppSection = .tomorrow
+    var snapshot = Snapshot() {
+        didSet { rebuildDerived() }
+    }
+    var isRefreshing = false
+    var lastError: String?
+    var lastSyncReport: SyncReport?
+    var calendarError: String?
+    /// Compiti Classroom segnati come fatti solo nell'app (es. quelli senza consegna).
+    var doneTasks: Set<String> = []
+
+    // Classroom
+    var classroomEmail: String?
+    var classroomError: String?
+    var isConnectingClassroom = false
+    private var classroom: ClassroomClient?
+
+    // Dati derivati, ricalcolati quando cambia lo snapshot.
+    private(set) var resolver = SubjectResolver(timetable: nil, lessons: [])
+    private(set) var absenceStats = AbsenceStats(absences: [], lessons: [], timetable: nil)
+    @ObservationIgnored private var subjectCache: [Int: String] = [:]
+
+    let client = ClasseVivaClient()
+    let calendar = CalendarSyncService()
+    private var scheduler: NSBackgroundActivityScheduler?
+    private let defaults = UserDefaults.standard
+
+    init() {
+        Prefs.register()
+        doneTasks = Set(defaults.stringArray(forKey: Prefs.doneHomework) ?? [])
+        if let tokens = GoogleOAuth.storedTokens(), let clientID = googleClientID {
+            classroom = ClassroomClient(clientID: clientID, tokens: tokens)
+            classroomEmail = tokens.email
+        }
+    }
+
+    // MARK: Ciclo di vita
+
+    func bootstrap() async {
+        guard phase == .launching else { return }
+        snapshot = SnapshotStore.load()
+        guard let credentials = KeychainStore.load() else {
+            phase = .loggedOut
+            return
+        }
+        await client.restore(credentials: credentials, session: nil)
+        phase = defaults.bool(forKey: Prefs.onboardingDone) ? .ready : .calendarOnboarding
+        startScheduler()
+        await refresh()
+    }
+
+    func login(uid: String, password: String) async throws {
+        let credentials = Credentials(uid: uid, password: password)
+        let session = try await client.login(credentials)
+        try KeychainStore.save(credentials)
+        snapshot = Snapshot()
+        snapshot.studentName = session.displayName
+        phase = defaults.bool(forKey: Prefs.onboardingDone) ? .ready : .calendarOnboarding
+        startScheduler()
+        await refresh()
+    }
+
+    func finishCalendarOnboarding(enableSync: Bool) async {
+        defaults.set(enableSync, forKey: Prefs.calendarSyncEnabled)
+        defaults.set(true, forKey: Prefs.onboardingDone)
+        phase = .ready
+        if enableSync { await syncCalendar() }
+    }
+
+    func logout(removeCalendars: Bool) async {
+        scheduler?.invalidate()
+        scheduler = nil
+        await client.logout()
+        KeychainStore.delete()
+        SnapshotStore.clear()
+        if removeCalendars, calendar.hasAccess { try? calendar.removeCalendars() }
+        defaults.removeObject(forKey: Prefs.onboardingDone)
+        snapshot = Snapshot()
+        lastSyncReport = nil
+        lastError = nil
+        section = .tomorrow
+        phase = .loggedOut
+    }
+
+    // MARK: Dati
+
+    func refresh() async {
+        guard !isRefreshing, phase == .ready || phase == .calendarOnboarding else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+
+        let now = Date.now
+        let range = CVDate.agendaRange(now: now)
+        let yearStart = CVDate.schoolYearStart(containing: now)
+
+        do {
+            async let agenda = client.agenda(from: range.start, to: range.end)
+            async let grades = client.grades()
+            async let absences = client.absences()
+            async let lessons = try? client.lessons(from: yearStart, to: now)
+            async let notices = client.noticeboard()
+            async let periods = client.periods()
+            async let card = try? client.card()
+
+            var next = snapshot
+            next.agenda = try await agenda.sorted { ($0.begin ?? .distantPast) < ($1.begin ?? .distantPast) }
+            next.grades = try await grades.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            next.absences = try await absences.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            if let lessons = await lessons { next.yearLessons = lessons }
+            next.notices = try await notices.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            next.periods = try await periods
+            if let card = await card { next.card = card }
+            if let session = await client.session, !session.displayName.isEmpty {
+                next.studentName = session.displayName
+            }
+            if let timetable = await loadTimetable(notices: next.notices, classDesc: next.classDesc) {
+                next.timetable = timetable
+            }
+            next.updatedAt = now
+            snapshot = next
+            SnapshotStore.save(next)
+            lastError = nil
+        } catch {
+            Log.app.error("aggiornamento fallito: \(error.localizedDescription, privacy: .public)")
+            lastError = error.localizedDescription
+            if case ClasseVivaError.invalidCredentials = error {
+                await logout(removeCalendars: false)
+                lastError = error.localizedDescription
+                return
+            }
+        }
+
+        await refreshClassroom()
+        if phase == .ready { await syncCalendar() }
+    }
+
+    /// Orario dalla circolare più recente in bacheca (PDF), per la classe dello studente.
+    private func loadTimetable(notices: [Notice], classDesc: String?) async -> Timetable? {
+        guard let classDesc else { return nil }
+        do {
+            guard let file = try await TimetableSource.fetch(from: notices, client: client) else { return nil }
+            let timetable = try TimetableParser.parse(url: file, classDesc: classDesc)
+            Log.app.info("orario \(timetable.className, privacy: .public): \(timetable.weeklyHours, privacy: .public) ore")
+            return timetable
+        } catch {
+            Log.app.error("orario non disponibile: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
+    private func rebuildDerived() {
+        resolver = SubjectResolver(timetable: snapshot.timetable, lessons: snapshot.yearLessons)
+        absenceStats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: snapshot.timetable)
+        subjectCache = [:]
+    }
+
+    /// Materia di un'annotazione (ricavata da docente e orario), memorizzata.
+    func subject(for event: AgendaEvent) -> String? {
+        if let cached = subjectCache[event.evtId] { return cached.isEmpty ? nil : cached }
+        let subject = resolver.subject(for: event)
+        subjectCache[event.evtId] = subject ?? ""
+        return subject
+    }
+
+    func syncCalendar() async {
+        guard defaults.bool(forKey: Prefs.calendarSyncEnabled), !snapshot.agenda.isEmpty else { return }
+        // Permesso mai chiesto (o azzerato da macOS dopo un aggiornamento dell'app): si chiede ora.
+        if !calendar.hasAccess, !calendar.accessWasDenied {
+            _ = await calendar.requestAccess()
+        }
+        guard calendar.hasAccess else {
+            calendarError = calendar.accessWasDenied ? CalendarSyncError.accessDenied.localizedDescription : nil
+            return
+        }
+        let range = CVDate.agendaRange()
+        let end = CVDate.calendar.date(byAdding: .day, value: 1, to: range.end)!
+        let options = syncOptions
+        let resolver = self.resolver
+        let specs = SyncPlanner.specs(from: snapshot.agenda, options: options) { resolver.subject(for: $0) }
+            + SyncPlanner.specs(from: classroomTasksForSync, options: options)
+        do {
+            lastSyncReport = try calendar.sync(
+                specs,
+                window: DateInterval(start: range.start, end: end),
+                options: options,
+                sourceID: defaults.string(forKey: Prefs.calendarSourceID))
+            calendarError = nil
+        } catch {
+            Log.sync.error("sync calendario fallita: \(error.localizedDescription, privacy: .public)")
+            calendarError = error.localizedDescription
+        }
+    }
+
+    /// I compiti segnati come fatti nell'app compaiono come fatti anche nel Calendario.
+    private var classroomTasksForSync: [ClassroomTask] {
+        snapshot.classroom.map { task in
+            guard doneTasks.contains(task.id), !task.isDone else { return task }
+            return ClassroomTask(id: task.id, courseId: task.courseId, courseName: task.courseName, title: task.title,
+                                 details: task.details, due: task.due, hasDueTime: task.hasDueTime, link: task.link,
+                                 state: .turnedIn, late: task.late, maxPoints: task.maxPoints, grade: task.grade)
+        }
+    }
+
+    private var syncOptions: SyncOptions {
+        let hour = defaults.integer(forKey: Prefs.homeworkReminderHour)
+        let minutes = defaults.integer(forKey: Prefs.eventReminderMinutes)
+        return SyncOptions(
+            includeHomework: defaults.bool(forKey: Prefs.includeHomework),
+            homeworkReminderHour: hour >= 0 ? hour : nil,
+            eventReminderMinutes: minutes >= 0 ? minutes : nil)
+    }
+
+    /// Aggiornamento ogni 30 minuti finché l'app è aperta (anche senza finestre).
+    private func startScheduler() {
+        guard scheduler == nil else { return }
+        let activity = NSBackgroundActivityScheduler(identifier: "ClasseViva.refresh")
+        activity.repeats = true
+        activity.interval = 30 * 60
+        activity.tolerance = 5 * 60
+        activity.qualityOfService = .utility
+        activity.schedule { [weak self] completion in
+            Task { @MainActor in
+                await self?.refresh()
+                completion(.finished)
+            }
+        }
+        scheduler = activity
+    }
+
+    // MARK: Google Classroom
+
+    var googleClientID: String? {
+        defaults.string(forKey: Prefs.googleClientID)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+    }
+
+    var isClassroomConnected: Bool { classroom != nil }
+
+    /// Primo passo del collegamento: l'URL da aprire nella finestra di accesso di Google.
+    func classroomRequest() throws -> GoogleOAuth.Request {
+        guard let clientID = googleClientID else { throw GoogleAuthError.missingClientID }
+        return try GoogleOAuth.makeRequest(clientID: clientID)
+    }
+
+    /// Secondo passo: Google ha rediretto all'app con il codice.
+    func finishClassroomLogin(callback: URL, request: GoogleOAuth.Request) async {
+        guard let clientID = googleClientID else { return }
+        do {
+            let tokens = try await GoogleOAuth.finish(callback: callback, request: request, clientID: clientID)
+            GoogleOAuth.store(tokens)
+            classroom = ClassroomClient(clientID: clientID, tokens: tokens)
+            classroomEmail = tokens.email
+            classroomError = nil
+            await refreshClassroom()
+            await syncCalendar()
+        } catch {
+            classroomError = error.localizedDescription
+        }
+    }
+
+    func disconnectClassroom() async {
+        GoogleOAuth.forget()
+        classroom = nil
+        classroomEmail = nil
+        snapshot.classroom = []
+        snapshot.classroomUpdatedAt = nil
+        SnapshotStore.save(snapshot)
+        await syncCalendar()
+    }
+
+    func refreshClassroom() async {
+        guard let classroom else { return }
+        let since = CVDate.calendar.date(byAdding: .day, value: -30, to: CVDate.calendar.startOfDay(for: .now))!
+        do {
+            let tasks = try await classroom.tasks(since: since)
+            snapshot.classroom = tasks
+            snapshot.classroomUpdatedAt = .now
+            SnapshotStore.save(snapshot)
+            classroomError = nil
+            Log.app.info("classroom: \(tasks.count, privacy: .public) compiti")
+        } catch GoogleAuthError.notConnected {
+            // Accesso revocato: si ricollega da capo.
+            GoogleOAuth.forget()
+            self.classroom = nil
+            classroomError = "L'accesso a Classroom è scaduto o è stato revocato. Collegalo di nuovo."
+        } catch {
+            classroomError = error.localizedDescription
+        }
+    }
+
+    // MARK: Compiti
+
+    func isDone(_ task: ClassroomTask) -> Bool { task.isDone || doneTasks.contains(task.id) }
+
+    func toggleDone(_ task: ClassroomTask) {
+        if doneTasks.contains(task.id) { doneTasks.remove(task.id) } else { doneTasks.insert(task.id) }
+        defaults.set(Array(doneTasks), forKey: Prefs.doneHomework)
+        Task { await syncCalendar() }
+    }
+
+    func tasks(dueOn day: Date) -> [ClassroomTask] {
+        snapshot.classroom.filter { $0.dueDay.map { CVDate.calendar.isDate($0, inSameDayAs: day) } ?? false }
+    }
+
+    /// Scaduti e non consegnati.
+    var missingTasks: [ClassroomTask] {
+        let today = CVDate.calendar.startOfDay(for: .now)
+        return snapshot.classroom.filter { !isDone($0) && ($0.dueDay.map { $0 < today } ?? false) }
+    }
+
+    // MARK: Apri al login
+
+    var opensAtLogin: Bool {
+        get { SMAppService.mainApp.status == .enabled }
+        set {
+            do {
+                if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch {
+                lastError = "Impossibile modificare l'apertura al login: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    // MARK: Viste derivate
+
+    /// Giorni di scuola secondo l'orario (lun–ven se l'orario non c'è).
+    var schoolWeekdays: [Int] {
+        let days = snapshot.timetable?.weekdays ?? []
+        return days.isEmpty ? [2, 3, 4, 5, 6] : days
+    }
+
+    /// Il prossimo giorno di lezione: domani, ma il venerdì sera si guarda al lunedì.
+    var nextSchoolDay: Date { schoolDay(after: .now) }
+
+    func schoolDay(after date: Date) -> Date {
+        let cal = CVDate.calendar
+        var day = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: date))!
+        for _ in 0..<7 where !schoolWeekdays.contains(cal.component(.weekday, from: day)) {
+            day = cal.date(byAdding: .day, value: 1, to: day)!
+        }
+        return day
+    }
+
+    func items(on day: Date) -> [AgendaEvent] {
+        snapshot.agenda.filter { $0.begin.map { CVDate.calendar.isDate($0, inSameDayAs: day) } ?? false }
+    }
+
+    var studentFirstName: String {
+        snapshot.card?.firstName?.localizedCapitalized
+            ?? snapshot.studentName?.split(separator: " ").first.map(String.init) ?? ""
+    }
+}
+
+extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}

@@ -1,0 +1,65 @@
+import Foundation
+
+/// Tutto ciò che l'app mostra, salvato su disco per aprirsi subito anche offline.
+public struct Snapshot: Codable, Sendable, Equatable {
+    public var studentName: String?
+    public var card: StudentCard?
+    public var agenda: [AgendaEvent] = []
+    public var grades: [Grade] = []
+    public var absences: [Absence] = []
+    /// Lezioni firmate dall'inizio dell'anno: servono per ore di assenza e materie dei docenti.
+    public var yearLessons: [Lesson] = []
+    public var notices: [Notice] = []
+    public var periods: [Period] = []
+    public var timetable: Timetable?
+    public var classroom: [ClassroomTask] = []
+    public var classroomUpdatedAt: Date?
+    public var updatedAt: Date?
+
+    public init() {}
+
+    /// Ogni campo è facoltativo: una cache scritta da una versione precedente resta leggibile.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        studentName = try? c.decodeIfPresent(String.self, forKey: .studentName)
+        card = try? c.decodeIfPresent(StudentCard.self, forKey: .card)
+        agenda = (try? c.decodeIfPresent([AgendaEvent].self, forKey: .agenda)) ?? []
+        grades = (try? c.decodeIfPresent([Grade].self, forKey: .grades)) ?? []
+        absences = (try? c.decodeIfPresent([Absence].self, forKey: .absences)) ?? []
+        yearLessons = (try? c.decodeIfPresent([Lesson].self, forKey: .yearLessons)) ?? []
+        notices = (try? c.decodeIfPresent([Notice].self, forKey: .notices)) ?? []
+        periods = (try? c.decodeIfPresent([Period].self, forKey: .periods)) ?? []
+        timetable = try? c.decodeIfPresent(Timetable.self, forKey: .timetable)
+        classroom = (try? c.decodeIfPresent([ClassroomTask].self, forKey: .classroom)) ?? []
+        classroomUpdatedAt = try? c.decodeIfPresent(Date.self, forKey: .classroomUpdatedAt)
+        updatedAt = try? c.decodeIfPresent(Date.self, forKey: .updatedAt)
+    }
+
+    /// "4C INFORMATICA", dall'agenda o dalle lezioni.
+    public var classDesc: String? {
+        agenda.lazy.compactMap(\.classDesc).first ?? yearLessons.lazy.compactMap(\.classDesc).first
+    }
+}
+
+public enum SnapshotStore {
+    private static var url: URL {
+        let dir = URL.applicationSupportDirectory.appending(path: "ClasseViva", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appending(path: "snapshot.json")
+    }
+
+    public static func load() -> Snapshot {
+        guard let data = try? Data(contentsOf: url),
+              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return Snapshot() }
+        return snapshot
+    }
+
+    public static func save(_ snapshot: Snapshot) {
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        try? data.write(to: url, options: [.atomic, .completeFileProtection])
+    }
+
+    public static func clear() {
+        try? FileManager.default.removeItem(at: url)
+    }
+}
