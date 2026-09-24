@@ -46,6 +46,7 @@ enum Prefs {
     static let onboardingDone = "calendarOnboardingDone"
     static let doneHomework = "doneClassroomTasks"
     static let googleClientID = "googleClientID"
+    static let googleClientSecret = "googleClientSecret"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
@@ -92,7 +93,7 @@ final class AppState {
         Prefs.register()
         doneTasks = Set(defaults.stringArray(forKey: Prefs.doneHomework) ?? [])
         if let tokens = GoogleOAuth.storedTokens(), let clientID = googleClientID {
-            classroom = ClassroomClient(clientID: clientID, tokens: tokens)
+            classroom = ClassroomClient(clientID: clientID, clientSecret: googleClientSecret, tokens: tokens)
             classroomEmail = tokens.email
         }
     }
@@ -296,6 +297,11 @@ final class AppState {
         defaults.string(forKey: Prefs.googleClientID)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
     }
 
+    /// Solo per client non iOS (es. "App desktop"); vuoto per i client iOS.
+    var googleClientSecret: String? {
+        defaults.string(forKey: Prefs.googleClientSecret)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+    }
+
     var isClassroomConnected: Bool { classroom != nil }
 
     /// Primo passo del collegamento: l'URL da aprire nella finestra di accesso di Google.
@@ -308,9 +314,10 @@ final class AppState {
     func finishClassroomLogin(callback: URL, request: GoogleOAuth.Request) async {
         guard let clientID = googleClientID else { return }
         do {
-            let tokens = try await GoogleOAuth.finish(callback: callback, request: request, clientID: clientID)
+            let tokens = try await GoogleOAuth.finish(callback: callback, request: request,
+                                                      clientID: clientID, clientSecret: googleClientSecret)
             GoogleOAuth.store(tokens)
-            classroom = ClassroomClient(clientID: clientID, tokens: tokens)
+            classroom = ClassroomClient(clientID: clientID, clientSecret: googleClientSecret, tokens: tokens)
             classroomEmail = tokens.email
             classroomError = nil
             await refreshClassroom()

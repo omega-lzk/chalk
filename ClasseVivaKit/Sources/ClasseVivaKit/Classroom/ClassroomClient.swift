@@ -58,16 +58,18 @@ public struct ClassroomTask: Codable, Sendable, Hashable, Identifiable {
 /// Client dell'API di Google Classroom (sola lettura). Rinnova da solo l'access token.
 public actor ClassroomClient {
     private let clientID: String
+    private let clientSecret: String?
     private var tokens: GoogleTokens
 
-    public init(clientID: String, tokens: GoogleTokens) {
+    public init(clientID: String, clientSecret: String? = nil, tokens: GoogleTokens) {
         self.clientID = clientID
+        self.clientSecret = clientSecret
         self.tokens = tokens
     }
 
     private func accessToken() async throws -> String {
         if tokens.expiresAt.timeIntervalSinceNow < 120 {
-            tokens = try await GoogleOAuth.refreshed(tokens, clientID: clientID)
+            tokens = try await GoogleOAuth.refreshed(tokens, clientID: clientID, clientSecret: clientSecret)
             GoogleOAuth.store(tokens)
         }
         return tokens.accessToken
