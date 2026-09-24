@@ -1,0 +1,61 @@
+import Foundation
+
+/// Ore di assenza e percentuali. ClasseViva non le espone: si ricostruiscono dalle lezioni firmate.
+///
+/// - Assenza (ABA0): tutte le ore di lezione di quel giorno.
+/// - Entrata in ritardo (ABR0) e uscita anticipata (ABU0): `evtValue` è il numero di ore perse;
+///   se manca, si contano le ore prima dell'ingresso o dopo l'uscita.
+/// - Ritardo breve (ABR1): nessuna ora persa.
+public struct AbsenceStats: Sendable, Equatable {
+    public let absentHours: Int
+    /// Ore di lezione svolte finora (ogni ora contata una volta, anche con più docenti).
+    public let heldHours: Int
+    /// Monte ore annuo: ore settimanali × 33 settimane.
+    public let annualHours: Int?
+    public let hoursByAbsence: [Int: Int]
+
+    /// Oltre il 25% del monte ore l'anno non è valido (salvo deroghe).
+    public static let limitRatio = 0.25
+    public static let schoolWeeks = 33
+
+    public var ratioOfHeld: Double? { heldHours > 0 ? Double(absentHours) / Double(heldHours) : nil }
+    public var ratioOfAnnual: Double? { annualHours.map { Double(absentHours) / Double(max($0, 1)) } }
+    public var maxAbsentHours: Int? { annualHours.map { Int((Double($0) * Self.limitRatio).rounded(.down)) } }
+    public var remainingHours: Int? { maxAbsentHours.map { max(0, $0 - absentHours) } }
+
+    public init(absences: [Absence], lessons: [Lesson], timetable: Timetable?) {
+        // Ore svolte per giorno: posizioni orarie distinte.
+        var hoursByDay: [String: Set<Int>] = [:]
+        for lesson in lessons {
+            guard let pos = lesson.evtHPos else { continue }
+            for h in pos..<(pos + max(1, lesson.evtDuration ?? 1)) { hoursByDay[lesson.evtDate, default: []].insert(h) }
+        }
+        heldHours = hoursByDay.values.reduce(0) { $0 + $1.count }
+        annualHours = timetable.map { $0.weeklyHours * Self.schoolWeeks }
+
+        func dayHours(_ absence: Absence) -> Set<Int> {
+            if let hours = hoursByDay[absence.evtDate], !hours.isEmpty { return hours }
+            guard let timetable, let date = absence.date else { return [] }
+            let weekday = CVDate.calendar.component(.weekday, from: date)
+            return Set(timetable.slots(on: weekday).flatMap { $0.hour..<($0.hour + $0.span) })
+        }
+
+        var byAbsence: [Int: Int] = [:]
+        for absence in absences {
+            let hours: Int
+            switch absence.kind {
+            case .absence:
+                hours = dayHours(absence).count
+            case .delay:
+                hours = absence.evtValue ?? dayHours(absence).filter { $0 < (absence.evtHPos ?? 1) }.count
+            case .exit:
+                hours = absence.evtValue ?? dayHours(absence).filter { $0 >= (absence.evtHPos ?? 99) }.count
+            case .shortDelay, .other:
+                hours = 0
+            }
+            byAbsence[absence.evtId] = hours
+        }
+        hoursByAbsence = byAbsence
+        absentHours = byAbsence.values.reduce(0, +)
+    }
+}

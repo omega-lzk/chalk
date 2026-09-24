@@ -1,0 +1,5 @@
+{"grades":[
+{"subjectId":5,"subjectCode":"","subjectDesc":"MATEMATICA","evtId":1,"evtCode":"GRV0","evtDate":"2025-10-10","decimalValue":7.5,"displayValue":"7½","displaPos":1,"notesForFamily":"Buona","color":"green","canceled":false,"underlined":false,"periodPos":1,"periodDesc":"Trimestre","componentPos":1,"componentDesc":"Scritto","weightFactor":1,"skillId":0,"gradeMasterId":0},
+{"subjectId":5,"subjectCode":"","subjectDesc":"MATEMATICA","evtId":2,"evtCode":"GRV0","evtDate":"2025-10-12","decimalValue":5.5,"displayValue":"5½","displaPos":1,"notesForFamily":"","color":"red","canceled":false,"underlined":false,"periodPos":1,"periodDesc":"Trimestre","componentPos":2,"componentDesc":"Orale","weightFactor":1,"skillId":0,"gradeMasterId":0},
+{"subjectId":5,"subjectCode":"","subjectDesc":"MATEMATICA","evtId":3,"evtCode":"GRV0","evtDate":"2025-10-13","decimalValue":null,"displayValue":"+","displaPos":1,"notesForFamily":"","color":"blue","canceled":false,"underlined":false,"periodPos":1,"periodDesc":"Trimestre","componentPos":2,"componentDesc":"Orale","weightFactor":0,"skillId":0,"gradeMasterId":0}
+]}

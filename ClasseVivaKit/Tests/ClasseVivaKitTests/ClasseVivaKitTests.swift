@@ -1,0 +1,252 @@
+import Foundation
+import Testing
+@testable import ClasseVivaKit
+
+private func fixture<T: Decodable>(_ name: String, as type: T.Type) throws -> T {
+    let url = try #require(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
+    return try JSONDecoder().decode(T.self, from: Data(contentsOf: url))
+}
+
+@Suite("Decodifica")
+struct DecodingTests {
+    @Test func login() throws {
+        let session = try fixture("login", as: Session.self)
+        #expect(session.studentId == "1234567")
+        #expect(session.displayName == "Mario Rossi")
+        #expect(session.expiresAt != nil)
+    }
+
+    @Test func studentIdStripsLetters() {
+        #expect(Session.studentId(from: "S1234567X") == "1234567")
+        #expect(Session.studentId(from: "G9876543Y") == "9876543")
+    }
+
+    @Test func agenda() throws {
+        let agenda = try fixture("agenda", as: AgendaEnvelope.self).agenda
+        #expect(agenda.count == 3)
+        #expect(agenda[0].category == .homework) // AGHW
+        #expect(agenda[0].firstLine == "Esercizi pag. 42 n. 1-10")
+        #expect(agenda[1].category == .test)
+        #expect(agenda[1].teacherName == "Verdi Anna")
+        #expect(agenda[2].category == .note)
+    }
+
+    /// Le annotazioni AGNT vengono classificate dal testo.
+    @Test func categoriesFromText() {
+        func event(_ notes: String) -> AgendaEvent {
+            AgendaEvent(evtId: 1, evtCode: "AGNT", evtDatetimeBegin: "2026-09-24T00:00:00+02:00", evtDatetimeEnd: nil,
+                        isFullDay: true, notes: notes, authorName: "ROSSI MARIO", classDesc: "4C INFORMATICA",
+                        subjectId: nil, subjectDesc: nil)
+        }
+        #expect(event("TEST PRATICO DI C++, argomenti: sintassi").category == .test)
+        #expect(event("Interrogazione Conte (la parabola)").category == .test)
+        #expect(event("Esercizi pag 356 n°214,215").category == .homework)
+        #expect(event("Letteratura Es 2,3,4,7 pag 657").category == .homework)
+        #expect(event("Compito di letteratura Svolgere es 18").category == .homework)
+        #expect(event("PORTARE CAMBIO PER PALESTRA").category == .note)
+        #expect(event("LA CLASSE ESCE ALLA FINE DELLA 5^ ORA").category == .note)
+    }
+
+    @Test func gradesAndAverage() throws {
+        let grades = try fixture("grades", as: GradesEnvelope.self).grades
+        #expect(grades.count == 3)
+        #expect(!grades[2].countsTowardAverage) // voto blu, senza valore
+        #expect(grades.average == 6.5)
+    }
+
+    @Test func absences() throws {
+        let absences = try fixture("absences", as: AbsencesEnvelope.self).events
+        #expect(absences.map(\.kind) == [.absence, .delay])
+        #expect(absences[1].isJustified == false)
+    }
+
+    @Test func noticeboard() throws {
+        let notices = try fixture("noticeboard", as: NoticeboardEnvelope.self).items
+        #expect(notices.first?.attachments?.first?.fileName == "circolare12.pdf")
+        #expect(notices.first?.isRead == false)
+    }
+}
+
+@Suite("Date")
+struct DateTests {
+    @Test func compact() throws {
+        let date = try #require(CVDate.day("2025-03-07"))
+        #expect(CVDate.compact(date) == "20250307")
+    }
+
+    @Test func schoolYear() throws {
+        let october = try #require(CVDate.day("2025-10-14"))
+        let march = try #require(CVDate.day("2026-03-01"))
+        let july = try #require(CVDate.day("2026-07-15"))
+        #expect(CVDate.compact(CVDate.schoolYearEnd(containing: october)) == "20260831")
+        #expect(CVDate.compact(CVDate.schoolYearEnd(containing: march)) == "20260831")
+        #expect(CVDate.compact(CVDate.schoolYearEnd(containing: july)) == "20260831")
+        #expect(CVDate.compact(CVDate.schoolYearStart(containing: march)) == "20250901")
+        #expect(CVDate.compact(CVDate.schoolYearStart(containing: october)) == "20250901")
+    }
+
+    /// Il server accetta solo date tra 1/9 e 31/8 dell'anno in corso (errore 404 altrimenti).
+    @Test func agendaRangeStaysInsideSchoolYear() throws {
+        let earlySeptember = try #require(CVDate.day("2026-09-24"))
+        let range = CVDate.agendaRange(now: earlySeptember)
+        #expect(CVDate.compact(range.start) == "20260901")
+        #expect(CVDate.compact(range.end) == "20270831")
+
+        let november = try #require(CVDate.day("2026-11-20"))
+        #expect(CVDate.compact(CVDate.agendaRange(now: november).start) == "20261021")
+    }
+}
+
+@Suite("Pianificazione sync")
+struct SyncPlannerTests {
+    let agenda: [AgendaEvent]
+
+    init() throws {
+        agenda = try fixture("agenda", as: AgendaEnvelope.self).agenda
+    }
+
+    private func existing(from specs: [CalendarItemSpec]) -> [ExistingItem] {
+        specs.map { ExistingItem(identifier: "id-\($0.key)", key: $0.key, hash: $0.contentHash, target: $0.target) }
+    }
+
+    private func task(_ id: String, due: String, state: ClassroomTask.State? = nil) -> ClassroomTask {
+        ClassroomTask(id: id, courseId: "c", courseName: "4C Informatica", title: "Relazione", details: nil,
+                      due: CVDate.day(due), hasDueTime: false, link: nil, state: state, late: false,
+                      maxPoints: nil, grade: nil)
+    }
+
+    @Test func agendaGoesToAgendaCalendarWithSubject() {
+        let specs = SyncPlanner.specs(from: agenda, options: SyncOptions(eventReminderMinutes: 60)) { _ in "Informatica" }
+        #expect(specs.allSatisfy { $0.target == .agenda })
+        #expect(specs[0].title == "📚 Informatica: Esercizi pag. 42 n. 1-10")
+        #expect(specs[1].title.hasPrefix("📝"))
+        #expect(!specs[1].isAllDay)
+        #expect(specs[1].alarmOffset == TimeInterval(-3600))
+        #expect(specs[2].isAllDay)
+    }
+
+    @Test func teacherIsUsedWhenSubjectIsUnknown() {
+        let specs = SyncPlanner.specs(from: agenda, options: SyncOptions())
+        #expect(specs[1].title.hasPrefix("📝 Verdi Anna:"))
+    }
+
+    @Test func classroomTasksGoToHomeworkCalendar() {
+        let specs = SyncPlanner.specs(from: [task("1", due: "2026-09-25"), task("2", due: "2026-09-26", state: .turnedIn)],
+                                      options: SyncOptions())
+        #expect(specs.map(\.key) == ["gc-1", "gc-2"])
+        #expect(specs.allSatisfy { $0.target == .homework && $0.isAllDay })
+        #expect(specs[0].title == "📚 Informatica: Relazione")
+        #expect(specs[0].alarmOffset == TimeInterval(-6 * 3600)) // alle 18 del giorno prima
+        #expect(specs[1].title.hasPrefix("✅"))
+        #expect(specs[1].alarmOffset == nil)
+        #expect(SyncPlanner.specs(from: [task("1", due: "2026-09-25")], options: SyncOptions(includeHomework: false)).isEmpty)
+    }
+
+    @Test func firstSyncCreatesEverything() {
+        let specs = SyncPlanner.specs(from: agenda, options: SyncOptions())
+        let plan = SyncPlanner.plan(desired: specs, existing: [])
+        #expect(plan.create.count == 3)
+        #expect(plan.update.isEmpty && plan.delete.isEmpty)
+    }
+
+    @Test func secondSyncIsNoOp() {
+        let specs = SyncPlanner.specs(from: agenda, options: SyncOptions())
+        let plan = SyncPlanner.plan(desired: specs, existing: existing(from: specs))
+        #expect(plan.isEmpty)
+    }
+
+    @Test func changedContentIsUpdated() {
+        let old = SyncPlanner.specs(from: agenda, options: SyncOptions())
+        let new = SyncPlanner.specs(from: agenda, options: SyncOptions(eventReminderMinutes: 15))
+        let plan = SyncPlanner.plan(desired: new, existing: existing(from: old))
+        #expect(plan.update.map(\.identifier) == ["id-102"]) // l'unico con orario
+        #expect(plan.create.isEmpty && plan.delete.isEmpty)
+    }
+
+    @Test func removedEventsAndDuplicatesAreDeleted() {
+        let specs = SyncPlanner.specs(from: agenda, options: SyncOptions())
+        var current = existing(from: specs)
+        current.append(ExistingItem(identifier: "dup-102", key: "102", hash: specs[1].contentHash, target: .agenda))
+        current.append(ExistingItem(identifier: "id-999", key: "999", hash: "x", target: .agenda))
+        let plan = SyncPlanner.plan(desired: specs, existing: current)
+        #expect(Set(plan.delete) == ["dup-102", "id-999"])
+        #expect(plan.create.isEmpty && plan.update.isEmpty)
+    }
+
+    @Test func markerRoundTrip() throws {
+        let spec = try #require(SyncPlanner.specs(from: agenda, options: SyncOptions()).first)
+        let marker = try #require(SyncMarker.parse(spec.url))
+        #expect(marker.key == "101")
+        #expect(marker.hash == spec.contentHash)
+        let gc = try #require(SyncPlanner.specs(from: [task("777", due: "2026-10-01")], options: SyncOptions()).first)
+        #expect(SyncMarker.parse(gc.url)?.key == "gc-777")
+        // Eventi creati dalle versioni precedenti (classeviva://evt/123?h=…) restano riconoscibili.
+        #expect(SyncMarker.parse(URL(string: "classeviva://evt/123?h=abc"))?.key == "123")
+        #expect(SyncMarker.parse(URL(string: "https://example.com/evt/1")) == nil)
+    }
+}
+
+@Suite("Orario, materie e assenze")
+struct InsightsTests {
+    /// Orario minimo della 4C: lunedì 1ª Lab. informatica (Canal), 2ª Storia, 3ª Italiano (Milanese).
+    let timetable = Timetable(className: "4C", title: "Orario", slots: [
+        TimetableSlot(weekday: 2, hour: 1, span: 1, code: "L.INF", teachers: ["CANAL", "MORETTO"], room: "LIG", start: 490, end: 540),
+        TimetableSlot(weekday: 2, hour: 2, span: 1, code: "STO", teachers: ["MILANESE"], room: "2_33", start: 540, end: 590),
+        TimetableSlot(weekday: 2, hour: 3, span: 1, code: "ITA", teachers: ["MILANESE"], room: "2_33", start: 600, end: 660),
+        TimetableSlot(weekday: 3, hour: 1, span: 2, code: "SIST RETI", teachers: ["FERRARI F.", "ORTEGA"], room: nil, start: 490, end: 590)
+    ])
+
+    private func event(_ notes: String, author: String, begin: String, fullDay: Bool) -> AgendaEvent {
+        AgendaEvent(evtId: 1, evtCode: "AGNT", evtDatetimeBegin: begin, evtDatetimeEnd: nil, isFullDay: fullDay,
+                    notes: notes, authorName: author, classDesc: "4C INFORMATICA", subjectId: nil, subjectDesc: nil)
+    }
+
+    @Test func subjectNames() {
+        #expect(SubjectNames.name(forCode: "L.SIS.RETI") == "Lab. sistemi e reti")
+        #expect(SubjectNames.name(forCode: "L. TPSIT") == "Lab. TPSIT")
+        #expect(SubjectNames.name(forCode: "Sc.Mot.") == "Scienze motorie")
+        #expect(SubjectNames.name(forCode: "MAT. CMPL") == "Complementi di matematica")
+        #expect(SubjectNames.name(forClasseViva: "LINGUA E LETTERATURA ITALIANA") == "Italiano")
+        #expect(SubjectNames.base("Lab. informatica") == "Informatica")
+        #expect(TimetableParser.classCode(from: "4C INFORMATICA") == "4C")
+    }
+
+    @Test func teacherMatching() {
+        #expect(SubjectResolver.matches(teacher: "FERRARI F.", author: "FERRARI FABIO"))
+        #expect(SubjectResolver.matches(teacher: "PETTENO'", author: "PETTENO' MONICA"))
+        #expect(!SubjectResolver.matches(teacher: "CANAL", author: "CANALI MARCO"))
+    }
+
+    @Test func subjectFromTimetable() {
+        let resolver = SubjectResolver(timetable: timetable, lessons: [])
+        // Unica materia del docente.
+        #expect(resolver.subject(for: event("TEST PRATICO DI C++", author: "CANAL ALESSANDRO",
+                                            begin: "2026-09-16T12:00:00+02:00", fullDay: false)) == "Informatica")
+        // Più materie: decide l'ora della lezione (lunedì 9:10 = Storia).
+        #expect(resolver.subject(for: event("Portare il libro", author: "MILANESE PAOLA",
+                                            begin: "2026-09-21T09:10:00+02:00", fullDay: false)) == "Storia")
+        // Più materie, tutto il giorno: decide il testo.
+        #expect(resolver.subject(for: event("Letteratura Es 2,3 pag 657", author: "MILANESE PAOLA",
+                                            begin: "2026-09-17T00:00:00+02:00", fullDay: true)) == "Italiano")
+        #expect(resolver.subject(for: event("x", author: "SCONOSCIUTO", begin: "2026-09-17T00:00:00+02:00", fullDay: true)) == nil)
+    }
+
+    @Test func absenceHours() throws {
+        let absences = try fixture("absences", as: AbsencesEnvelope.self).events // ABA0 il 3/10, ABR0 il 7/10 alla 2ª
+        func lesson(_ id: Int, _ date: String, _ hour: Int, _ duration: Int = 1) -> Lesson {
+            Lesson(evtId: id, evtDate: date, classDesc: nil, evtCode: "LSF0", evtHPos: hour, evtDuration: duration,
+                   authorName: nil, subjectId: nil, subjectDesc: nil, lessonType: nil, lessonArg: nil)
+        }
+        let lessons = [
+            lesson(1, "2025-10-03", 1), lesson(2, "2025-10-03", 2, 2), lesson(3, "2025-10-03", 2), // sostegno: stessa ora
+            lesson(4, "2025-10-07", 1), lesson(5, "2025-10-07", 2), lesson(6, "2025-10-07", 3)
+        ]
+        let stats = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable)
+        #expect(stats.heldHours == 6)
+        #expect(stats.hoursByAbsence[11] == 3) // tutto il giorno
+        #expect(stats.hoursByAbsence[12] == 1) // entrata alla 2ª, evtValue assente
+        #expect(stats.absentHours == 4)
+        #expect(stats.annualHours == 5 * 33)
+        #expect(stats.maxAbsentHours == 41)
+    }
+}
