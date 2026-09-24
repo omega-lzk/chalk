@@ -1,0 +1,228 @@
+import ClasseVivaKit
+import SwiftUI
+
+/// Sfondo sfumato animato condiviso dalle schermate di benvenuto.
+struct OnboardingBackground: View {
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+            let t = Float(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60))
+            let wobble = 0.08 * sin(t * 0.35)
+            MeshGradient(
+                width: 3, height: 3,
+                points: [
+                    [0, 0], [0.5, 0], [1, 0],
+                    [0, 0.5], [0.5 + wobble, 0.5 - wobble], [1, 0.5],
+                    [0, 1], [0.5, 1], [1, 1]
+                ],
+                colors: [
+                    Color(red: 0.25, green: 0.30, blue: 0.85), Color(red: 0.45, green: 0.35, blue: 0.95), Color(red: 0.95, green: 0.50, blue: 0.35),
+                    Color(red: 0.20, green: 0.50, blue: 0.90), Color(red: 0.55, green: 0.45, blue: 0.95), Color(red: 0.98, green: 0.60, blue: 0.40),
+                    Color(red: 0.15, green: 0.60, blue: 0.75), Color(red: 0.35, green: 0.40, blue: 0.85), Color(red: 0.85, green: 0.40, blue: 0.55)
+                ])
+        }
+        .ignoresSafeArea()
+    }
+}
+
+struct LoginView: View {
+    @Environment(AppState.self) private var state
+    @State private var uid = ""
+    @State private var password = ""
+    @State private var isLoading = false
+    @State private var error: String?
+    @FocusState private var focused: Field?
+
+    private enum Field { case uid, password }
+
+    var body: some View {
+        ZStack {
+            OnboardingBackground()
+
+            VStack(spacing: 28) {
+                VStack(spacing: 10) {
+                    Image(systemName: "graduationcap.fill")
+                        .font(.system(size: 44, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 84, height: 84)
+                        .glassEffect(.regular.tint(.white.opacity(0.15)), in: .rect(cornerRadius: 24))
+                    Text("ClasseViva")
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text("Il registro, finalmente a casa sul Mac.")
+                        .font(.title3)
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+
+                VStack(spacing: 12) {
+                    TextField("Codice utente o email", text: $uid)
+                        .textContentType(.username)
+                        .focused($focused, equals: .uid)
+                        .onSubmit { focused = .password }
+                    SecureField("Password", text: $password)
+                        .textContentType(.password)
+                        .focused($focused, equals: .password)
+                        .onSubmit(submit)
+
+                    if let error {
+                        Label(error, systemImage: "exclamationmark.circle.fill")
+                            .font(.callout)
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .transition(.opacity)
+                    }
+
+                    Button(action: submit) {
+                        Group {
+                            if isLoading { ProgressView().controlSize(.small) } else { Text("Accedi") }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .controlSize(.large)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(uid.isEmpty || password.isEmpty || isLoading)
+                }
+                .textFieldStyle(.roundedBorder)
+                .controlSize(.large)
+                .padding(24)
+                .frame(width: 360)
+                .glassEffect(.regular, in: .rect(cornerRadius: 28))
+
+                Label("Le credenziali restano nel Portachiavi di questo Mac.", systemImage: "lock.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.8))
+            }
+            .animation(.smooth, value: error)
+        }
+        .onAppear {
+            focused = .uid
+            error = state.lastError
+        }
+    }
+
+    private func submit() {
+        guard !uid.isEmpty, !password.isEmpty, !isLoading else { return }
+        isLoading = true
+        error = nil
+        Task {
+            do {
+                try await state.login(uid: uid, password: password)
+            } catch {
+                self.error = error.localizedDescription
+            }
+            isLoading = false
+        }
+    }
+}
+
+struct CalendarOnboardingView: View {
+    @Environment(AppState.self) private var state
+    @State private var sources: [CalendarSourceOption] = []
+    @State private var granted = false
+    @State private var denied = false
+    @AppStorage(Prefs.calendarSourceID) private var sourceID = ""
+    @AppStorage(Prefs.includeHomework) private var includeHomework = true
+
+    var body: some View {
+        ZStack {
+            OnboardingBackground()
+
+            VStack(spacing: 24) {
+                VStack(spacing: 10) {
+                    Image(systemName: "calendar.badge.plus")
+                        .font(.system(size: 40, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 84, height: 84)
+                        .glassEffect(.regular.tint(.white.opacity(0.15)), in: .rect(cornerRadius: 24))
+                    Text(state.studentFirstName.isEmpty ? "Benvenuto!" : "Ciao \(state.studentFirstName)!")
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text("Porta agenda e compiti nell'app Calendario:\nli vedrai su Mac, iPhone e Apple Watch.")
+                        .multilineTextAlignment(.center)
+                        .font(.title3)
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+
+                VStack(alignment: .leading, spacing: 16) {
+                    FeatureRow(symbol: "calendar", tint: Palette.event,
+                               title: "ClasseViva – Agenda", detail: "Verifiche, compiti assegnati e annotazioni, con la materia")
+                    FeatureRow(symbol: "book.closed.fill", tint: Palette.homework,
+                               title: "ClasseViva – Compiti", detail: "Le consegne di Google Classroom, con avviso la sera prima")
+
+                    Divider()
+
+                    if granted {
+                        Toggle("Includi i compiti di Classroom", isOn: $includeHomework)
+                        if sources.count > 1 {
+                            Picker("Account", selection: $sourceID) {
+                                Text("Automatico").tag("")
+                                ForEach(sources) { Text($0.title).tag($0.id) }
+                            }
+                        }
+                        Button {
+                            Task { await state.finishCalendarOnboarding(enableSync: true) }
+                        } label: {
+                            Text("Sincronizza e inizia").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .controlSize(.large)
+                        .keyboardShortcut(.defaultAction)
+                    } else {
+                        if denied {
+                            Text("Accesso negato. Puoi concederlo in Impostazioni di Sistema › Privacy e sicurezza › Calendari.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                        Button {
+                            Task {
+                                granted = await state.calendar.requestAccess()
+                                denied = !granted
+                                if granted { sources = state.calendar.availableSources() }
+                            }
+                        } label: {
+                            Text("Consenti accesso al Calendario").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .controlSize(.large)
+                        .keyboardShortcut(.defaultAction)
+                    }
+
+                    Button("Non ora") {
+                        Task { await state.finishCalendarOnboarding(enableSync: false) }
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(maxWidth: .infinity)
+                }
+                .padding(24)
+                .frame(width: 420)
+                .glassEffect(.regular, in: .rect(cornerRadius: 28))
+            }
+        }
+        .onAppear {
+            granted = state.calendar.hasAccess
+            denied = state.calendar.accessWasDenied
+            if granted { sources = state.calendar.availableSources() }
+        }
+    }
+}
+
+private struct FeatureRow: View {
+    let symbol: String
+    let tint: Color
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(tint.gradient, in: .rect(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.headline)
+                Text(detail).font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+}

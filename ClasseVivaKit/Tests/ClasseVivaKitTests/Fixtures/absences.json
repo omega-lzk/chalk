@@ -1,0 +1,4 @@
+{"events":[
+{"evtId":11,"evtCode":"ABA0","evtDate":"2025-10-03","evtHPos":null,"evtValue":null,"isJustified":true,"justifReasonCode":"A","justifReasonDesc":"Motivi di salute","hoursAbsence":[]},
+{"evtId":12,"evtCode":"ABR0","evtDate":"2025-10-07","evtHPos":2,"evtValue":null,"isJustified":false,"justifReasonCode":null,"justifReasonDesc":null,"hoursAbsence":[]}
+]}

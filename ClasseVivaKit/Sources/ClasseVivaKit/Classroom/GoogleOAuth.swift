@@ -1,0 +1,168 @@
+import CryptoKit
+import Foundation
+
+public struct GoogleTokens: Codable, Sendable, Equatable {
+    public var accessToken: String
+    public var refreshToken: String
+    public var expiresAt: Date
+    public var email: String?
+}
+
+public enum GoogleAuthError: LocalizedError, Equatable {
+    case missingClientID
+    case invalidClientID
+    case cancelled
+    case denied(String)
+    case notConnected
+    case http(Int, String?)
+
+    public var errorDescription: String? {
+        switch self {
+        case .missingClientID: "Inserisci il Client ID di Google nelle Impostazioni."
+        case .invalidClientID: "Il Client ID non è valido: deve finire con .apps.googleusercontent.com."
+        case .cancelled: "Accesso annullato."
+        case .denied(let reason): "Google ha rifiutato l'accesso: \(reason)"
+        case .notConnected: "Google Classroom non è collegato."
+        case .http(let status, let message):
+            status == 403
+                ? "Classroom ha negato l'accesso (403). La scuola potrebbe non consentire app esterne\(message.map { ": \($0)" } ?? ".")"
+                : "Errore di Google (\(status))\(message.map { ": \($0)" } ?? "")."
+        }
+    }
+}
+
+/// OAuth 2.0 per app installate con PKCE e client di tipo "iOS" (niente client secret).
+/// Il redirect usa lo schema invertito del Client ID, che ASWebAuthenticationSession intercetta.
+public enum GoogleOAuth {
+    public static let scopes = [
+        "openid", "email",
+        "https://www.googleapis.com/auth/classroom.courses.readonly",
+        "https://www.googleapis.com/auth/classroom.coursework.me.readonly"
+    ]
+    static let keychainService = "ClasseViva.google"
+
+    /// "123-abc.apps.googleusercontent.com" → "com.googleusercontent.apps.123-abc"
+    public static func callbackScheme(clientID: String) throws -> String {
+        let suffix = ".apps.googleusercontent.com"
+        let id = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard id.hasSuffix(suffix), id.count > suffix.count else { throw GoogleAuthError.invalidClientID }
+        return "com.googleusercontent.apps." + id.dropLast(suffix.count)
+    }
+
+    public static func redirectURI(clientID: String) throws -> String {
+        try callbackScheme(clientID: clientID) + ":/oauth2redirect"
+    }
+
+    public struct Request: Sendable {
+        public let url: URL
+        public let verifier: String
+        public let state: String
+        public let callbackScheme: String
+    }
+
+    public static func makeRequest(clientID: String) throws -> Request {
+        let verifier = randomString(64)
+        let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URLEncoded
+        let state = randomString(24)
+        var components = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
+        components.queryItems = [
+            .init(name: "client_id", value: clientID),
+            .init(name: "redirect_uri", value: try redirectURI(clientID: clientID)),
+            .init(name: "response_type", value: "code"),
+            .init(name: "scope", value: scopes.joined(separator: " ")),
+            .init(name: "code_challenge", value: challenge),
+            .init(name: "code_challenge_method", value: "S256"),
+            .init(name: "state", value: state),
+            .init(name: "access_type", value: "offline"),
+            .init(name: "prompt", value: "consent")
+        ]
+        return Request(url: components.url!, verifier: verifier, state: state,
+                       callbackScheme: try callbackScheme(clientID: clientID))
+    }
+
+    /// Dal redirect (…:/oauth2redirect?code=…&state=…) ai token.
+    public static func finish(callback: URL, request: Request, clientID: String) async throws -> GoogleTokens {
+        let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        if let error = items.first(where: { $0.name == "error" })?.value { throw GoogleAuthError.denied(error) }
+        guard items.first(where: { $0.name == "state" })?.value == request.state,
+              let code = items.first(where: { $0.name == "code" })?.value else { throw GoogleAuthError.cancelled }
+        let body = [
+            "code": code, "client_id": clientID, "redirect_uri": try redirectURI(clientID: clientID),
+            "grant_type": "authorization_code", "code_verifier": request.verifier
+        ]
+        let response = try await tokenRequest(body)
+        guard let refresh = response.refresh_token else { throw GoogleAuthError.denied("nessun refresh token") }
+        var tokens = GoogleTokens(accessToken: response.access_token, refreshToken: refresh,
+                                  expiresAt: .now.addingTimeInterval(TimeInterval(response.expires_in)),
+                                  email: nil)
+        tokens.email = try? await fetchEmail(accessToken: tokens.accessToken)
+        return tokens
+    }
+
+    public static func refreshed(_ tokens: GoogleTokens, clientID: String) async throws -> GoogleTokens {
+        let response = try await tokenRequest([
+            "client_id": clientID, "refresh_token": tokens.refreshToken, "grant_type": "refresh_token"
+        ])
+        var next = tokens
+        next.accessToken = response.access_token
+        next.expiresAt = .now.addingTimeInterval(TimeInterval(response.expires_in))
+        if let refresh = response.refresh_token { next.refreshToken = refresh }
+        return next
+    }
+
+    // MARK: Portachiavi
+
+    public static func storedTokens() -> GoogleTokens? { KeychainStore.load(GoogleTokens.self, service: keychainService) }
+    public static func store(_ tokens: GoogleTokens) { try? KeychainStore.save(tokens, service: keychainService) }
+    public static func forget() { KeychainStore.delete(service: keychainService) }
+
+    // MARK: -
+
+    private struct TokenResponse: Decodable {
+        let access_token: String
+        let expires_in: Int
+        let refresh_token: String?
+    }
+
+    private static func tokenRequest(_ body: [String: String]) async throws -> TokenResponse {
+        var request = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        var form = URLComponents()
+        form.queryItems = body.map { URLQueryItem(name: $0.key, value: $0.value) }
+        request.httpBody = form.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            struct Failure: Decodable { let error: String?; let error_description: String? }
+            let failure = try? JSONDecoder().decode(Failure.self, from: data)
+            Log.api.error("google token → \(status, privacy: .public) \(failure?.error ?? "-", privacy: .public)")
+            if failure?.error == "invalid_grant" { throw GoogleAuthError.notConnected }
+            throw GoogleAuthError.http(status, failure?.error_description ?? failure?.error)
+        }
+        return try JSONDecoder().decode(TokenResponse.self, from: data)
+    }
+
+    private static func fetchEmail(accessToken: String) async throws -> String? {
+        var request = URLRequest(url: URL(string: "https://openidconnect.googleapis.com/v1/userinfo")!)
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        let (data, _) = try await URLSession.shared.data(for: request)
+        struct Info: Decodable { let email: String? }
+        return try JSONDecoder().decode(Info.self, from: data).email
+    }
+
+    private static func randomString(_ length: Int) -> String {
+        let chars = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        var generator = SystemRandomNumberGenerator()
+        return String((0..<length).map { _ in chars[Int(generator.next() % UInt64(chars.count))] })
+    }
+}
+
+extension Data {
+    var base64URLEncoded: String {
+        base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+}

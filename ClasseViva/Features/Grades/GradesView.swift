@@ -1,0 +1,275 @@
+import Charts
+import ClasseVivaKit
+import SwiftUI
+
+struct SubjectSummary: Identifiable, Hashable {
+    let name: String
+    let grades: [Grade] // dal più recente
+    var id: String { name }
+    var average: Double? { grades.average }
+    var color: Color { Palette.subject(name) }
+}
+
+/// Voti: riepilogo in alto, materie a sinistra, dettaglio della materia a destra.
+struct GradesView: View {
+    @Environment(AppState.self) private var state
+    @State private var periodPos: Int? = nil
+    @State private var selection: String?
+
+    private var filtered: [Grade] {
+        state.snapshot.grades.filter { periodPos == nil || $0.periodPos == periodPos }
+    }
+
+    /// Tutte le materie della classe (dall'orario), anche senza voti, più quelle che compaiono nei voti.
+    private var subjects: [SubjectSummary] {
+        let byName = Dictionary(grouping: filtered) { SubjectNames.base($0.subject) }
+        var names = Set(byName.keys)
+        for slot in state.snapshot.timetable?.slots ?? [] { names.insert(SubjectNames.base(slot.subject)) }
+        names.remove("Supplenza")
+        return names.map { SubjectSummary(name: $0, grades: byName[$0] ?? []) }
+            .sorted { a, b in
+                if a.grades.isEmpty != b.grades.isEmpty { return !a.grades.isEmpty }
+                return a.name.localizedCompare(b.name) == .orderedAscending
+            }
+    }
+
+    var body: some View {
+        let subjects = subjects
+        let selected = subjects.first { $0.name == selection } ?? subjects.first { !$0.grades.isEmpty } ?? subjects.first
+        VStack(alignment: .leading, spacing: 18) {
+            PageHeader(title: "Voti", subtitle: "\(filtered.filter(\.countsTowardAverage).count) valutazioni") {
+                if !state.snapshot.periods.isEmpty {
+                    Picker("Periodo", selection: $periodPos) {
+                        Text("Tutto l'anno").tag(Int?.none)
+                        ForEach(state.snapshot.periods.filter { $0.isFinal != true }) { period in
+                            Text(period.title).tag(Int?.some(period.periodPos))
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
+
+            SummaryStrip(grades: filtered, subjects: subjects)
+
+            if subjects.isEmpty {
+                ContentUnavailableView("Nessun voto", systemImage: "star",
+                                       description: Text("I voti compariranno qui appena i docenti li registrano."))
+            } else {
+                HStack(alignment: .top, spacing: 18) {
+                    SubjectList(subjects: subjects, selection: selected?.name) { name in
+                        withAnimation(.smooth(duration: 0.25)) { selection = name }
+                    }
+                    .frame(width: 300)
+
+                    if let selected {
+                        SubjectDetail(subject: selected)
+                            .id(selected.name)
+                            .transition(.opacity)
+                    }
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .padding(28)
+        .navigationTitle("Voti")
+    }
+}
+
+// MARK: - Riepilogo
+
+private struct SummaryStrip: View {
+    let grades: [Grade]
+    let subjects: [SubjectSummary]
+
+    var body: some View {
+        let overall = grades.average
+        let graded = subjects.filter { $0.average != nil }
+        let best = graded.max { ($0.average ?? 0) < ($1.average ?? 0) }
+        let below = graded.filter { ($0.average ?? 10) < 6 }
+        let last = grades.first
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                tile(Fmt.average(overall), "Media generale", tint: Palette.grade(overall))
+                tile(best.map { Fmt.average($0.average) } ?? "–", best.map { "Migliore · \($0.name)" } ?? "Migliore materia",
+                     tint: Palette.grade(best?.average))
+                tile("\(below.count)", below.isEmpty ? "Nessuna insufficienza" : "Sotto il 6",
+                     tint: below.isEmpty ? Palette.grade(7) : Palette.grade(5))
+                tile(last?.displayValue ?? "–", last.map { "Ultimo · \($0.subject)" } ?? "Ultimo voto",
+                     tint: Palette.grade(last?.decimalValue))
+            }
+        }
+    }
+
+    private func tile(_ value: String, _ label: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(tint)
+            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+    }
+}
+
+// MARK: - Materie
+
+private struct SubjectList: View {
+    let subjects: [SubjectSummary]
+    let selection: String?
+    let select: (String) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 4) {
+                ForEach(subjects) { subject in
+                    SubjectRow(subject: subject, isSelected: subject.name == selection)
+                        .onTapGesture { select(subject.name) }
+                }
+            }
+            .padding(6)
+        }
+        .scrollIndicators(.never)
+        .background(.background.secondary, in: .rect(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.separator.opacity(0.6), lineWidth: 0.5))
+    }
+}
+
+private struct SubjectRow: View {
+    let subject: SubjectSummary
+    let isSelected: Bool
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 2).fill(subject.color.gradient).frame(width: 4, height: 34)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(subject.name).font(.body.weight(.medium)).lineLimit(1)
+                if subject.grades.isEmpty {
+                    Text("Nessun voto").font(.caption).foregroundStyle(.tertiary)
+                } else {
+                    HStack(spacing: 4) {
+                        ForEach(subject.grades.prefix(4)) { GradeBadge(grade: $0, size: 22) }
+                    }
+                }
+            }
+            Spacer(minLength: 4)
+            Text(Fmt.average(subject.average))
+                .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
+                .foregroundStyle(subject.average == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Palette.grade(subject.average)))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(isSelected ? AnyShapeStyle(subject.color.opacity(0.16)) : AnyShapeStyle(hovering ? Color.primary.opacity(0.05) : .clear))
+        }
+        .contentShape(.rect)
+        .onHover { hovering = $0 }
+    }
+}
+
+// MARK: - Dettaglio
+
+private struct SubjectDetail: View {
+    let subject: SubjectSummary
+
+    var body: some View {
+        let chronological = Array(subject.grades.filter { $0.countsTowardAverage && $0.date != nil }.reversed())
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(subject.name).font(.system(size: 24, weight: .bold, design: .rounded))
+                        Text(subject.grades.isEmpty ? "Ancora nessun voto"
+                             : "\(subject.grades.count) \(subject.grades.count == 1 ? "voto" : "voti")")
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(Fmt.average(subject.average))
+                            .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(Palette.grade(subject.average).gradient)
+                        Text("media").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+
+                if chronological.count >= 2 {
+                    Card(tint: subject.color) {
+                        Chart {
+                            RuleMark(y: .value("Sufficienza", 6))
+                                .foregroundStyle(.secondary.opacity(0.5))
+                                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                                .annotation(position: .top, alignment: .leading) {
+                                    Text("6").font(.caption2).foregroundStyle(.secondary)
+                                }
+                            ForEach(chronological) { grade in
+                                AreaMark(x: .value("Data", grade.date!), yStart: .value("Base", 0), yEnd: .value("Voto", grade.decimalValue ?? 0))
+                                    .interpolationMethod(.monotone)
+                                    .foregroundStyle(subject.color.opacity(0.12).gradient)
+                                LineMark(x: .value("Data", grade.date!), y: .value("Voto", grade.decimalValue ?? 0))
+                                    .interpolationMethod(.monotone)
+                                    .foregroundStyle(subject.color)
+                                    .lineStyle(StrokeStyle(lineWidth: 2.5))
+                                PointMark(x: .value("Data", grade.date!), y: .value("Voto", grade.decimalValue ?? 0))
+                                    .foregroundStyle(Palette.grade(grade.decimalValue))
+                                    .symbolSize(80)
+                            }
+                        }
+                        .chartYScale(domain: 0...10)
+                        .chartYAxis { AxisMarks(values: [0, 2, 4, 6, 8, 10]) }
+                        .frame(height: 200)
+                    }
+                }
+
+                if subject.grades.isEmpty {
+                    ContentUnavailableView("Nessun voto in \(subject.name)", systemImage: "star",
+                                           description: Text("Comparirà qui appena il docente lo registra."))
+                } else {
+                    Card(padding: 6) {
+                        VStack(spacing: 0) {
+                            ForEach(subject.grades) { grade in
+                                GradeLine(grade: grade)
+                                if grade.id != subject.grades.last?.id { Divider().padding(.leading, 70) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .scrollIndicators(.never)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct GradeLine: View {
+    let grade: Grade
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            GradeBadge(grade: grade, size: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(grade.componentDesc?.capitalizedFirst ?? "Valutazione").font(.headline)
+                    if !grade.countsTowardAverage { Pill(text: "Non fa media", tint: .blue) }
+                }
+                if let date = grade.date {
+                    Text(Fmt.long(date)).font(.caption).foregroundStyle(.secondary)
+                }
+                if let notes = grade.notesForFamily, !notes.isEmpty {
+                    Text(notes)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+            }
+            Spacer()
+        }
+        .padding(12)
+    }
+}

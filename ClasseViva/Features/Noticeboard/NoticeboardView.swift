@@ -1,0 +1,125 @@
+import ClasseVivaKit
+import SwiftUI
+
+struct NoticeboardView: View {
+    @Environment(AppState.self) private var state
+    @State private var query = ""
+    @State private var category: String? = nil
+    @State private var opening: Int?
+    @State private var error: String?
+
+    private var categories: [String] {
+        Array(Set(state.snapshot.notices.compactMap { $0.cntCategory?.capitalizedFirst })).sorted()
+    }
+
+    private var notices: [Notice] {
+        state.snapshot.notices.filter { notice in
+            (category == nil || notice.cntCategory?.capitalizedFirst == category)
+                && (query.isEmpty || notice.title.localizedCaseInsensitiveContains(query))
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                PageHeader(title: "Bacheca", subtitle: "\(state.snapshot.notices.filter { !$0.isRead }.count) da leggere")
+
+                if categories.count > 1 {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 8) {
+                            chip("Tutte", selected: category == nil) { category = nil }
+                            ForEach(categories, id: \.self) { c in
+                                chip(c, selected: category == c) { category = c }
+                            }
+                        }
+                    }
+                    .scrollIndicators(.never)
+                }
+
+                if notices.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                        .padding(.top, 40)
+                } else {
+                    LazyVStack(spacing: 10) {
+                        ForEach(notices) { notice in row(notice) }
+                    }
+                }
+            }
+            .padding(28)
+            .frame(maxWidth: 900, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .searchable(text: $query, prompt: "Cerca nelle comunicazioni")
+        .navigationTitle("Bacheca")
+        .alert("Impossibile aprire l'allegato", isPresented: .constant(error != nil)) {
+            Button("OK") { error = nil }
+        } message: {
+            Text(error ?? "")
+        }
+    }
+
+    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.glass)
+            .tint(selected ? .accentColor : nil)
+            .fontWeight(selected ? .semibold : .regular)
+    }
+
+    private func row(_ notice: Notice) -> some View {
+        Card(padding: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                Circle()
+                    .fill(notice.isRead ? Color.clear : Color.accentColor)
+                    .frame(width: 8, height: 8)
+                    .padding(.top, 6)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        if let category = notice.cntCategory { Pill(text: category.capitalizedFirst, tint: .accentColor) }
+                        if let date = notice.date {
+                            Text(Fmt.long(date)).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(notice.title)
+                        .font(.headline.weight(notice.isRead ? .regular : .semibold))
+                        .textSelection(.enabled)
+                    if let attachments = notice.attachments, !attachments.isEmpty {
+                        HStack(spacing: 8) {
+                            ForEach(attachments) { attachment in
+                                Button {
+                                    open(notice, attachment)
+                                } label: {
+                                    if opening == attachment.attachNum + notice.pubId * 100 {
+                                        ProgressView().controlSize(.small)
+                                    } else {
+                                        Label(attachment.fileName ?? "Allegato \(attachment.attachNum)", systemImage: "doc.richtext")
+                                    }
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                            }
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    /// Scarica l'allegato in una cartella temporanea e lo apre con l'app predefinita.
+    private func open(_ notice: Notice, _ attachment: Notice.Attachment) {
+        opening = attachment.attachNum + notice.pubId * 100
+        Task {
+            defer { opening = nil }
+            do {
+                let data = try await state.client.attachment(of: notice, number: attachment.attachNum)
+                let name = attachment.fileName?.replacingOccurrences(of: "/", with: "-") ?? "allegato-\(notice.pubId).pdf"
+                let url = FileManager.default.temporaryDirectory.appending(path: name)
+                try data.write(to: url)
+                NSWorkspace.shared.open(url)
+                if !notice.isRead { try? await state.client.markRead(notice) }
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}
