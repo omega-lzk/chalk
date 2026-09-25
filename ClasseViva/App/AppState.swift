@@ -1,8 +1,11 @@
-import AppKit
 import ClasseVivaKit
 import Foundation
 import Observation
+#if os(macOS)
 import ServiceManagement
+#else
+import BackgroundTasks
+#endif
 
 enum AppSection: String, CaseIterable, Identifiable {
     case tomorrow, agenda, homework, grades, absences, noticeboard
@@ -86,8 +89,11 @@ final class AppState {
 
     let client = ClasseVivaClient()
     let calendar = CalendarSyncService()
+    #if os(macOS)
     private var scheduler: NSBackgroundActivityScheduler?
+    #endif
     private let defaults = UserDefaults.standard
+    @ObservationIgnored private var isBootstrapping = false
 
     init() {
         Prefs.register()
@@ -101,7 +107,10 @@ final class AppState {
     // MARK: Ciclo di vita
 
     func bootstrap() async {
-        guard phase == .launching else { return }
+        // Su iOS può partire sia dalla finestra sia da un aggiornamento in background.
+        guard phase == .launching, !isBootstrapping else { return }
+        isBootstrapping = true
+        defer { isBootstrapping = false }
         snapshot = SnapshotStore.load()
         guard let credentials = KeychainStore.load() else {
             phase = .loggedOut
@@ -132,8 +141,7 @@ final class AppState {
     }
 
     func logout(removeCalendars: Bool) async {
-        scheduler?.invalidate()
-        scheduler = nil
+        stopScheduler()
         await client.logout()
         KeychainStore.delete()
         SnapshotStore.clear()
@@ -274,6 +282,7 @@ final class AppState {
             eventReminderMinutes: minutes >= 0 ? minutes : nil)
     }
 
+    #if os(macOS)
     /// Aggiornamento ogni 30 minuti finché l'app è aperta (anche senza finestre).
     private func startScheduler() {
         guard scheduler == nil else { return }
@@ -290,6 +299,49 @@ final class AppState {
         }
         scheduler = activity
     }
+
+    private func stopScheduler() {
+        scheduler?.invalidate()
+        scheduler = nil
+    }
+    #else
+    /// Deve coincidere con `BGTaskSchedulerPermittedIdentifiers` in Info.plist.
+    static let backgroundRefreshID = "local.classeviva.refresh"
+
+    private func startScheduler() { scheduleBackgroundRefresh() }
+
+    private func stopScheduler() {
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.backgroundRefreshID)
+    }
+
+    /// iOS decide quando: di solito ogni qualche ora, più spesso se l'app viene usata.
+    func scheduleBackgroundRefresh() {
+        guard phase == .ready else { return }
+        let request = BGAppRefreshTaskRequest(identifier: Self.backgroundRefreshID)
+        request.earliestBeginDate = .now.addingTimeInterval(30 * 60)
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            Log.app.error("aggiornamento in background non programmato: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func backgroundRefresh() async {
+        if phase == .launching {
+            await bootstrap()
+        } else {
+            await refresh()
+        }
+        scheduleBackgroundRefresh()
+    }
+
+    /// Tornando all'app: aggiorna se i dati hanno più di 10 minuti.
+    func refreshIfStale() async {
+        guard phase == .ready else { return }
+        if let updated = snapshot.updatedAt, Date.now.timeIntervalSince(updated) < 10 * 60 { return }
+        await refresh()
+    }
+    #endif
 
     // MARK: Google Classroom
 
@@ -377,6 +429,7 @@ final class AppState {
         return snapshot.classroom.filter { !isDone($0) && ($0.dueDay.map { $0 < today } ?? false) }
     }
 
+    #if os(macOS)
     // MARK: Apri al login
 
     var opensAtLogin: Bool {
@@ -389,6 +442,7 @@ final class AppState {
             }
         }
     }
+    #endif
 
     // MARK: Viste derivate
 

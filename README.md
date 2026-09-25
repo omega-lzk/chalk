@@ -1,12 +1,12 @@
-# ClasseViva per macOS
+# ClasseViva per macOS e iOS
 
-App nativa (SwiftUI, macOS 26) per il registro elettronico ClasseViva.
+App nativa (SwiftUI, macOS 26 e iOS/iPadOS 26) per il registro elettronico ClasseViva.
 
 - **Domani**: verifiche, consegne di Google Classroom, annotazioni del registro, orario del giorno e prossimi giorni
 - **Agenda** settimanale con materia e docente per ogni annotazione, filtrabile per verifiche, compiti assegnati e annotazioni
 - **Compiti** da Google Classroom, con scadenze e stato della consegna
 - **Voti** per materia con grafici, **Assenze** con ore perse e percentuale sul monte ore, **Bacheca** con allegati
-- **Calendario**: *ClasseViva – Agenda* (annotazioni ClasseViva) e *ClasseViva – Compiti* (consegne Classroom), aggiornati ogni 30 minuti
+- **Calendario**: *ClasseViva – Agenda* (annotazioni ClasseViva) e *ClasseViva – Compiti* (consegne Classroom), aggiornati ogni 30 minuti su Mac; su iPhone all'apertura e in background quando iOS lo consente
 
 App non ufficiale, non affiliata a Gruppo Spaggiari Parma né a Google. Credenziali e token restano nel Portachiavi.
 
@@ -24,7 +24,7 @@ App non ufficiale, non affiliata a Gruppo Spaggiari Parma né a Google. Credenzi
 
 | Percorso | Contenuto |
 |---|---|
-| `ClasseViva/` | App SwiftUI (viste, stato, design system) |
+| `ClasseViva/` | App SwiftUI multipiattaforma (viste, stato, design system); le differenze Mac/iOS sono in `#if os(...)` |
 | `ClasseVivaKit/` | Pacchetto Swift: client ClasseViva e Classroom, parser dell'orario, statistiche, sync con EventKit (+ test) |
 | `ClasseViva.xcodeproj` | Progetto Xcode (usa `ClasseVivaKit` come pacchetto locale) |
 | `Config/` | Info.plist ed entitlement (sandbox, rete, calendari) |
@@ -32,7 +32,21 @@ App non ufficiale, non affiliata a Gruppo Spaggiari Parma né a Google. Credenzi
 
 ## Compilare
 
-Con Xcode: apri `ClasseViva.xcodeproj` e premi ⌘R.
+Con Xcode: apri `ClasseViva.xcodeproj`, scegli come destinazione *My Mac*, un simulatore o il tuo iPhone e premi ⌘R.
+
+### Su iPhone o iPad
+
+1. Collega l'iPhone al Mac con il cavo (la prima volta) e sbloccalo.
+2. In Xcode › Settings › Accounts aggiungi il tuo Apple ID.
+3. Nel target *ClasseViva* › Signing & Capabilities scegli come Team il tuo "Personal Team".
+4. Scegli l'iPhone come destinazione e premi ⌘R. Sull'iPhone attiva *Impostazioni › Privacy e sicurezza › Modalità sviluppatore* e,
+   al primo avvio, autorizza il certificato in *Impostazioni › Generali › VPN e gestione dispositivi*.
+
+Con un Apple ID gratuito l'app scade dopo 7 giorni: basta ricompilarla da Xcode (i dati restano).
+Con l'Apple Developer Program (99 €/anno) dura un anno e si può distribuire con TestFlight.
+
+Su iPhone le sezioni sono schede (Assenze e Bacheca in "Altro"), si aggiorna trascinando verso il basso
+e le impostazioni sono nell'ingranaggio in alto. Su iPad c'è la barra laterale.
 
 Senza Xcode (solo Command Line Tools). L'app viene creata in `~/Library/Developer/ClasseViva`, perché dentro una cartella sincronizzata con iCloud `codesign` fallisce:
 
@@ -48,7 +62,8 @@ scripts/test.sh
 
 ## Google Classroom
 
-Serve un Client ID OAuth di tipo **iOS** con Bundle ID `local.classeviva.mac` e la Google Classroom API attiva.
+Serve un Client ID OAuth di tipo **iOS** con Bundle ID `local.classeviva.mac` e la Google Classroom API attiva
+(lo stesso Client ID vale per Mac, iPhone e iPad).
 L'app spiega i passaggi nella sezione Compiti. Pubblica la schermata di consenso: in modalità "Test" Google revoca l'accesso ogni 7 giorni.
 
 ## Debug

@@ -6,10 +6,21 @@ struct AgendaView: View {
     @Environment(AppState.self) private var state
     @State private var weekStart = CVDate.calendar.dateInterval(of: .weekOfYear, for: .now)!.start
     @State private var filter: Filter = .all
+    @Environment(\.isCompact) private var isCompact
 
     enum Filter: String, CaseIterable, Identifiable {
         case all = "Tutto", tests = "Verifiche", homework = "Compiti assegnati", notes = "Annotazioni"
         var id: Self { self }
+
+        /// Per il selettore su iPhone, dove le etichette lunghe non entrano.
+        var shortTitle: String {
+            switch self {
+            case .all: "Tutto"
+            case .tests: "Verifiche"
+            case .homework: "Compiti"
+            case .notes: "Note"
+            }
+        }
     }
 
     private let cal = CVDate.calendar
@@ -21,6 +32,23 @@ struct AgendaView: View {
     }
 
     var body: some View {
+        if isCompact {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    header
+                    ForEach(days, id: \.self) { day in
+                        DayColumn(day: day, events: events(on: day), tasks: tasks(on: day))
+                    }
+                }
+                .pagePadding()
+            }
+            .navigationTitle("Agenda")
+        } else {
+            columns
+        }
+    }
+
+    private var header: some View {
         VStack(alignment: .leading, spacing: 18) {
             PageHeader(title: "Agenda", subtitle: weekTitle) {
                 GlassEffectContainer {
@@ -35,11 +63,18 @@ struct AgendaView: View {
             }
 
             Picker("Mostra", selection: $filter) {
-                ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(Filter.allCases) { Text(isCompact ? $0.shortTitle : $0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .fixedSize()
+            .fixedSize(horizontal: !isCompact, vertical: false)
+        }
+    }
+
+    /// Mac e iPad: la settimana a colonne affiancate.
+    private var columns: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            header
 
             GeometryReader { proxy in
                 let spacing: CGFloat = 12
@@ -57,7 +92,7 @@ struct AgendaView: View {
                 .scrollIndicators(.automatic)
             }
         }
-        .padding(28)
+        .pagePadding()
         .navigationTitle("Agenda")
     }
 
@@ -114,10 +149,7 @@ private struct DayColumn: View {
             ForEach(events) { event in
                 EventTile(event: event, subject: state.subject(for: event))
                     .contextMenu {
-                        Button("Copia testo") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(event.text, forType: .string)
-                        }
+                        Button("Copia testo", systemImage: "doc.on.doc") { Clipboard.copy(event.text) }
                     }
             }
             ForEach(tasks) { task in
@@ -193,6 +225,7 @@ private struct EventTile: View {
 
 private struct TaskTile: View {
     @Environment(AppState.self) private var state
+    @Environment(\.openURL) private var openURL
     let task: ClassroomTask
 
     var body: some View {
@@ -216,7 +249,7 @@ private struct TaskTile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(tint.opacity(0.08), in: .rect(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tint.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-        .onTapGesture { if let link = task.link { NSWorkspace.shared.open(link) } }
+        .onTapGesture { if let link = task.link { openURL(link) } }
         .help("Consegna su Google Classroom")
     }
 }

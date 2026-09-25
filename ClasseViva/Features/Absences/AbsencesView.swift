@@ -33,6 +33,7 @@ extension Absence.Kind {
 
 struct AbsencesView: View {
     @Environment(AppState.self) private var state
+    @Environment(\.isCompact) private var isCompact
 
     var body: some View {
         let absences = state.snapshot.absences
@@ -43,7 +44,7 @@ struct AbsencesView: View {
 
                 HoursCard(stats: stats)
 
-                HStack(spacing: 14) {
+                TileRow(spacing: 14) {
                     tile(absences.filter { $0.kind == .absence }.count, "Giorni di assenza", kind: .absence)
                     tile(absences.filter { $0.kind == .delay || $0.kind == .shortDelay }.count, "Ritardi", kind: .delay)
                     tile(absences.filter { $0.kind == .exit }.count, "Uscite", kind: .exit)
@@ -73,7 +74,7 @@ struct AbsencesView: View {
                     }
                 }
             }
-            .padding(28)
+            .pagePadding()
             .frame(maxWidth: 900, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
@@ -99,31 +100,40 @@ struct AbsencesView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(absence.kind.title).font(.headline)
                 Text(absence.date.map(Fmt.long) ?? absence.evtDate).font(.caption).foregroundStyle(.secondary)
+                // Su iPhone lo stato va sotto la data, altrimenti la riga non entra.
+                if isCompact { justification(absence).padding(.top, 2) }
             }
             Spacer()
             Text(hours == 0 ? "0 ore" : hours == 1 ? "1 ora" : "\(hours) ore")
                 .font(.callout.monospacedDigit().weight(.medium))
                 .foregroundStyle(hours == 0 ? .tertiary : .secondary)
                 .frame(width: 60, alignment: .trailing)
-            if absence.isJustified == true {
-                Pill(text: absence.justifReasonDesc?.capitalizedFirst ?? "Giustificata", tint: .green)
-            } else {
-                Pill(text: "Da giustificare", tint: .orange)
-            }
+            if !isCompact { justification(absence) }
         }
         .padding(12)
+    }
+
+    @ViewBuilder private func justification(_ absence: Absence) -> some View {
+        if absence.isJustified == true {
+            Pill(text: absence.justifReasonDesc?.capitalizedFirst ?? "Giustificata", tint: .green)
+        } else {
+            Pill(text: "Da giustificare", tint: .orange)
+        }
     }
 }
 
 /// Ore perse, percentuale sulle ore svolte e distanza dal limite del 25% del monte ore.
 private struct HoursCard: View {
     let stats: AbsenceStats
+    @Environment(\.isCompact) private var isCompact
 
     var body: some View {
         let ratio = stats.ratioOfHeld ?? 0
         let tint = Palette.absenceTint(stats.ratioOfHeld)
+        let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+                               : AnyLayout(HStackLayout(alignment: .center, spacing: 28))
         Card(tint: tint) {
-            HStack(alignment: .center, spacing: 28) {
+            layout {
                 ZStack {
                     Circle().stroke(.quaternary, lineWidth: 12)
                     Circle()
@@ -138,6 +148,7 @@ private struct HoursCard: View {
                     }
                 }
                 .frame(width: 130, height: 130)
+                .frame(maxWidth: isCompact ? .infinity : nil)
                 .help("L'anello è pieno al 25%, il limite oltre il quale l'anno non è valido")
 
                 VStack(alignment: .leading, spacing: 14) {

@@ -1,4 +1,5 @@
-import AppKit
+import CoreGraphics
+import Foundation
 import EventKit
 
 public struct CalendarSourceOption: Identifiable, Hashable, Sendable {
@@ -10,10 +11,16 @@ public enum CalendarSyncError: LocalizedError {
     case accessDenied
     case noSource
 
+    #if os(macOS)
+    private static let settingsPath = "Impostazioni di Sistema"
+    #else
+    private static let settingsPath = "Impostazioni"
+    #endif
+
     public var errorDescription: String? {
         switch self {
         case .accessDenied:
-            "L'app non ha accesso al Calendario. Concedilo in Impostazioni di Sistema › Privacy e sicurezza › Calendari."
+            "L'app non ha accesso al Calendario. Concedilo in \(Self.settingsPath) › Privacy e sicurezza › Calendari."
         case .noSource:
             "Nessun account calendario disponibile per creare i calendari ClasseViva."
         }
@@ -33,9 +40,9 @@ public final class CalendarSyncService {
     private static let titles: [CalendarTarget: String] = [
         .agenda: "ClasseViva – Agenda", .homework: "ClasseViva – Compiti"
     ]
-    private static let colors: [CalendarTarget: NSColor] = [
-        .agenda: NSColor(srgbRed: 0.35, green: 0.40, blue: 0.95, alpha: 1),
-        .homework: NSColor(srgbRed: 0.98, green: 0.55, blue: 0.20, alpha: 1)
+    private static let colors: [CalendarTarget: CGColor] = [
+        .agenda: CGColor(srgbRed: 0.35, green: 0.40, blue: 0.95, alpha: 1),
+        .homework: CGColor(srgbRed: 0.98, green: 0.55, blue: 0.20, alpha: 1)
     ]
 
     public init(defaults: UserDefaults = .standard) {
@@ -68,8 +75,14 @@ public final class CalendarSyncService {
         store.sources
             .filter { [.local, .calDAV, .exchange].contains($0.sourceType) }
             .filter { !$0.calendars(for: .event).isEmpty || $0.sourceType == .local }
-            .map { CalendarSourceOption(id: $0.sourceIdentifier, title: $0.sourceType == .local ? "Sul mio Mac" : $0.title) }
+            .map { CalendarSourceOption(id: $0.sourceIdentifier, title: $0.sourceType == .local ? Self.localSourceTitle : $0.title) }
     }
+
+    #if os(macOS)
+    private static let localSourceTitle = "Sul mio Mac"
+    #else
+    private static let localSourceTitle = "Sul dispositivo"
+    #endif
 
     private func preferredSource(id: String?) -> EKSource? {
         let sources = store.sources
@@ -107,7 +120,7 @@ public final class CalendarSyncService {
         guard let source = preferredSource(id: sourceID) else { throw CalendarSyncError.noSource }
         let calendar = EKCalendar(for: .event, eventStore: store)
         calendar.title = Self.titles[target]!
-        calendar.color = Self.colors[target]!
+        calendar.cgColor = Self.colors[target]!
         calendar.source = source
         try store.saveCalendar(calendar, commit: true)
         defaults.set(calendar.calendarIdentifier, forKey: Self.calendarKeys[target]!)

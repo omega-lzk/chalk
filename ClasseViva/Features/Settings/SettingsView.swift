@@ -2,6 +2,7 @@ import ClasseVivaKit
 import SwiftUI
 
 struct SettingsView: View {
+    #if os(macOS)
     var body: some View {
         TabView {
             Tab("Calendario", systemImage: "calendar") { CalendarSettings() }
@@ -10,6 +11,57 @@ struct SettingsView: View {
         }
         .frame(width: 500)
         .scenePadding()
+    }
+    #else
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                NavigationLink {
+                    CalendarSettings().navigationTitle("Calendario")
+                } label: {
+                    Label("Calendario", systemImage: "calendar")
+                }
+                NavigationLink {
+                    ClassroomSettings().navigationTitle("Classroom")
+                } label: {
+                    Label("Classroom", systemImage: "graduationcap")
+                }
+                NavigationLink {
+                    AccountSettings().navigationTitle("Account")
+                } label: {
+                    Label("Account", systemImage: "person.crop.circle")
+                }
+            }
+            .navigationTitle("Impostazioni")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fine") { dismiss() }
+                }
+            }
+        }
+    }
+    #endif
+}
+
+/// Due pulsanti ai lati su Mac; su iOS righe separate, perché in un Form
+/// una riga con due pulsanti li attiverebbe entrambi.
+private struct ButtonRow<Leading: View, Trailing: View>: View {
+    @ViewBuilder var leading: Leading
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        #if os(macOS)
+        HStack {
+            leading
+            Spacer()
+            trailing
+        }
+        #else
+        leading
+        trailing
+        #endif
     }
 }
 
@@ -22,6 +74,13 @@ private struct CalendarSettings: View {
     @AppStorage(Prefs.calendarSourceID) private var sourceID = ""
     @State private var sources: [CalendarSourceOption] = []
     @State private var confirmRemove = false
+    @Environment(\.openURL) private var openURL
+
+    #if os(macOS)
+    private static let privacySettingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"
+    #else
+    private static let privacySettingsURL = "app-settings:" // UIApplication.openSettingsURLString
+    #endif
 
     var body: some View {
         Form {
@@ -37,8 +96,8 @@ private struct CalendarSettings: View {
                                 if await state.calendar.requestAccess() {
                                     sources = state.calendar.availableSources()
                                     await state.syncCalendar()
-                                } else if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") {
-                                    NSWorkspace.shared.open(url)
+                                } else if let url = URL(string: Self.privacySettingsURL) {
+                                    openURL(url)
                                 }
                             }
                         }
@@ -75,9 +134,9 @@ private struct CalendarSettings: View {
                 }
                 Text("Vale per i calendari nuovi. Per spostarli, rimuovili e sincronizza di nuovo.")
                     .font(.caption).foregroundStyle(.secondary)
-                HStack {
+                ButtonRow {
                     Button("Sincronizza ora") { Task { await state.syncCalendar() } }
-                    Spacer()
+                } trailing: {
                     Button("Rimuovi calendari ClasseViva…", role: .destructive) { confirmRemove = true }
                 }
             }
@@ -121,9 +180,9 @@ private struct ClassroomSettings: View {
                     }
                 }
                 Section {
-                    HStack {
+                    ButtonRow {
                         Button("Aggiorna ora") { Task { await state.refreshClassroom(); await state.syncCalendar() } }
-                        Spacer()
+                    } trailing: {
                         Button("Scollega Classroom", role: .destructive) { Task { await state.disconnectClassroom() } }
                     }
                 }
@@ -136,6 +195,7 @@ private struct ClassroomSettings: View {
             Section("Client ID") {
                 TextField("Client ID", text: $clientID)
                     .font(.body.monospaced())
+                    .plainTextEntry()
                     .disabled(state.isClassroomConnected)
                 SecureField("Client secret (solo se non è di tipo iOS)", text: $clientSecret)
                     .font(.body.monospaced())
@@ -163,10 +223,15 @@ private struct AccountSettings: View {
                 }
             }
             Section {
+                #if os(macOS)
                 Toggle("Apri al login", isOn: $opensAtLogin)
                     .onChange(of: opensAtLogin) { state.opensAtLogin = opensAtLogin }
                 Text("Chiudendo la finestra l'app resta attiva e aggiorna il Calendario ogni 30 minuti.")
                     .font(.caption).foregroundStyle(.secondary)
+                #else
+                Text("L'app si aggiorna quando la apri e, in background, quando iOS lo consente (di solito ogni qualche ora). Serve “Aggiornamento app in background” attivo.")
+                    .font(.caption).foregroundStyle(.secondary)
+                #endif
             }
             Section {
                 Button("Esci…", role: .destructive) { confirmLogout = true }
@@ -174,7 +239,9 @@ private struct AccountSettings: View {
             }
         }
         .formStyle(.grouped)
+        #if os(macOS)
         .onAppear { opensAtLogin = state.opensAtLogin }
+        #endif
         .confirmationDialog("Uscire da ClasseViva?", isPresented: $confirmLogout) {
             Button("Esci e rimuovi i calendari", role: .destructive) { Task { await state.logout(removeCalendars: true) } }
             Button("Esci e mantieni i calendari") { Task { await state.logout(removeCalendars: false) } }

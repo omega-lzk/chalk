@@ -1,4 +1,5 @@
 import ClasseVivaKit
+import QuickLook
 import SwiftUI
 
 struct NoticeboardView: View {
@@ -7,6 +8,8 @@ struct NoticeboardView: View {
     @State private var category: String? = nil
     @State private var opening: Int?
     @State private var error: String?
+    @State private var preview: URL?
+    @Environment(\.isCompact) private var isCompact
 
     private var categories: [String] {
         Array(Set(state.snapshot.notices.compactMap { $0.cntCategory?.capitalizedFirst })).sorted()
@@ -45,12 +48,13 @@ struct NoticeboardView: View {
                     }
                 }
             }
-            .padding(28)
+            .pagePadding()
             .frame(maxWidth: 900, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .searchable(text: $query, prompt: "Cerca nelle comunicazioni")
         .navigationTitle("Bacheca")
+        .quickLookPreview($preview)
         .alert("Impossibile aprire l'allegato", isPresented: .constant(error != nil)) {
             Button("OK") { error = nil }
         } message: {
@@ -83,7 +87,9 @@ struct NoticeboardView: View {
                         .font(.headline.weight(notice.isRead ? .regular : .semibold))
                         .textSelection(.enabled)
                     if let attachments = notice.attachments, !attachments.isEmpty {
-                        HStack(spacing: 8) {
+                        let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                               : AnyLayout(HStackLayout(spacing: 8))
+                        layout {
                             ForEach(attachments) { attachment in
                                 Button {
                                     open(notice, attachment)
@@ -105,7 +111,7 @@ struct NoticeboardView: View {
         }
     }
 
-    /// Scarica l'allegato in una cartella temporanea e lo apre con l'app predefinita.
+    /// Scarica l'allegato in una cartella temporanea e lo apre con l'app predefinita (su iOS in anteprima).
     private func open(_ notice: Notice, _ attachment: Notice.Attachment) {
         opening = attachment.attachNum + notice.pubId * 100
         Task {
@@ -115,7 +121,11 @@ struct NoticeboardView: View {
                 let name = attachment.fileName?.replacingOccurrences(of: "/", with: "-") ?? "allegato-\(notice.pubId).pdf"
                 let url = FileManager.default.temporaryDirectory.appending(path: name)
                 try data.write(to: url)
+                #if os(macOS)
                 NSWorkspace.shared.open(url)
+                #else
+                preview = url
+                #endif
                 if !notice.isRead { try? await state.client.markRead(notice) }
             } catch {
                 self.error = error.localizedDescription

@@ -34,6 +34,14 @@ struct LoginView: View {
 
     private enum Field { case uid, password }
 
+    #if os(macOS)
+    private static let tagline = "Il registro, finalmente a casa sul Mac."
+    private static let keychainNote = "Le credenziali restano nel Portachiavi di questo Mac."
+    #else
+    private static let tagline = "Il registro, finalmente a portata di mano."
+    private static let keychainNote = "Le credenziali restano nel Portachiavi di questo dispositivo."
+    #endif
+
     var body: some View {
         ZStack {
             OnboardingBackground()
@@ -48,7 +56,7 @@ struct LoginView: View {
                     Text("ClasseViva")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text("Il registro, finalmente a casa sul Mac.")
+                    Text(Self.tagline)
                         .font(.title3)
                         .foregroundStyle(.white.opacity(0.85))
                 }
@@ -56,6 +64,7 @@ struct LoginView: View {
                 VStack(spacing: 12) {
                     TextField("Codice utente o email", text: $uid)
                         .textContentType(.username)
+                        .plainTextEntry()
                         .focused($focused, equals: .uid)
                         .onSubmit { focused = .password }
                     SecureField("Password", text: $password)
@@ -85,14 +94,15 @@ struct LoginView: View {
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.large)
                 .padding(24)
-                .frame(width: 360)
+                .frame(maxWidth: 360)
                 .glassEffect(.regular, in: .rect(cornerRadius: 28))
 
-                Label("Le credenziali restano nel Portachiavi di questo Mac.", systemImage: "lock.fill")
+                Label(Self.keychainNote, systemImage: "lock.fill")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.8))
             }
             .animation(.smooth, value: error)
+            .padding(.horizontal, 20)
         }
         .onAppear {
             focused = .uid
@@ -137,7 +147,7 @@ struct CalendarOnboardingView: View {
                     Text(state.studentFirstName.isEmpty ? "Benvenuto!" : "Ciao \(state.studentFirstName)!")
                         .font(.system(size: 30, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text("Porta agenda e compiti nell'app Calendario:\nli vedrai su Mac, iPhone e Apple Watch.")
+                    Text("Porta agenda e compiti nell'app Calendario:\nli vedrai su iPhone, Mac e Apple Watch.")
                         .multilineTextAlignment(.center)
                         .font(.title3)
                         .foregroundStyle(.white.opacity(0.85))
@@ -169,7 +179,7 @@ struct CalendarOnboardingView: View {
                         .keyboardShortcut(.defaultAction)
                     } else {
                         if denied {
-                            Text("Accesso negato. Puoi concederlo in Impostazioni di Sistema › Privacy e sicurezza › Calendari.")
+                            Text(CalendarSyncError.accessDenied.localizedDescription)
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         }
@@ -194,9 +204,10 @@ struct CalendarOnboardingView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .padding(24)
-                .frame(width: 420)
+                .frame(maxWidth: 420)
                 .glassEffect(.regular, in: .rect(cornerRadius: 28))
             }
+            .padding(.horizontal, 20)
         }
         .onAppear {
             granted = state.calendar.hasAccess
