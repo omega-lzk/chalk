@@ -102,6 +102,74 @@ extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
+// MARK: - Piattaforma
+
+extension EnvironmentValues {
+    /// Larghezza stretta (iPhone, iPad affiancato): colonne impilate e riquadri su due righe.
+    /// Su Mac è sempre falso.
+    @Entry var isCompact = false
+}
+
+/// Imposta `isCompact` dalla size class orizzontale; su Mac non fa nulla.
+struct CompactLayoutReader: ViewModifier {
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    func body(content: Content) -> some View {
+        content.environment(\.isCompact, sizeClass == .compact)
+    }
+    #else
+    func body(content: Content) -> some View { content }
+    #endif
+}
+
+enum Clipboard {
+    static func copy(_ text: String) {
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #else
+        UIPasteboard.general.string = text
+        #endif
+    }
+}
+
+/// Margini della pagina: ampi su Mac e iPad, più stretti su iPhone.
+struct PagePadding: ViewModifier {
+    @Environment(\.isCompact) private var isCompact
+    func body(content: Content) -> some View {
+        content.padding(isCompact ? 16 : 28)
+    }
+}
+
+extension View {
+    func pagePadding() -> some View { modifier(PagePadding()) }
+
+    /// Codici, email e Client ID: niente maiuscola automatica né correttore.
+    func plainTextEntry() -> some View {
+        #if os(iOS)
+        textInputAutocapitalization(.never).autocorrectionDisabled()
+        #else
+        autocorrectionDisabled()
+        #endif
+    }
+}
+
+/// Riquadri affiancati su una riga, oppure in griglia a due colonne quando lo spazio è poco.
+struct TileRow<Content: View>: View {
+    var spacing: CGFloat = 12
+    @ViewBuilder var content: Content
+    @Environment(\.isCompact) private var isCompact
+
+    var body: some View {
+        if isCompact {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: spacing), GridItem(.flexible(), spacing: spacing)],
+                      spacing: spacing) { content }
+        } else {
+            HStack(spacing: spacing) { content }
+        }
+    }
+}
+
 // MARK: - Superfici
 
 struct Card<Content: View>: View {
@@ -356,22 +424,36 @@ struct EmptyHint: View {
     }
 }
 
-/// Intestazione grande in cima a ogni sezione.
+/// Intestazione grande in cima a ogni sezione. Su iOS il titolo è già nella barra di navigazione,
+/// quindi restano sottotitolo e controlli; su iPhone i controlli vanno sotto, a tutta larghezza.
 struct PageHeader<Accessory: View>: View {
     let title: String
     var subtitle: String?
     @ViewBuilder var accessory: Accessory
+    @Environment(\.isCompact) private var isCompact
 
     var body: some View {
-        HStack(alignment: .lastTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 30, weight: .bold, design: .rounded))
+        if isCompact {
+            VStack(alignment: .leading, spacing: 12) {
                 if let subtitle {
-                    Text(subtitle).font(.title3).foregroundStyle(.secondary)
+                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
                 }
+                accessory
             }
-            Spacer()
-            accessory
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: .lastTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    #if os(macOS)
+                    Text(title).font(.system(size: 30, weight: .bold, design: .rounded))
+                    #endif
+                    if let subtitle {
+                        Text(subtitle).font(.title3).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                accessory
+            }
         }
     }
 }

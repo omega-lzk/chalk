@@ -2,10 +2,15 @@ import SwiftUI
 
 @main
 struct ClasseVivaApp: App {
+    #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #else
+    @Environment(\.scenePhase) private var scenePhase
+    #endif
     @State private var state = AppState()
 
     var body: some Scene {
+        #if os(macOS)
         Window("ClasseViva", id: "main") {
             RootView()
                 .environment(state)
@@ -33,10 +38,30 @@ struct ClasseVivaApp: App {
             SettingsView()
                 .environment(state)
         }
+        #else
+        WindowGroup {
+            RootView()
+                .environment(state)
+                .tint(Palette.event)
+                .task { await state.bootstrap() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active: Task { await state.refreshIfStale() }
+            case .background: state.scheduleBackgroundRefresh()
+            default: break
+            }
+        }
+        .backgroundTask(.appRefresh(AppState.backgroundRefreshID)) { [state] in
+            await state.backgroundRefresh()
+        }
+        #endif
     }
 }
 
+#if os(macOS)
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Chiudendo la finestra l'app resta attiva e continua a sincronizzare il calendario.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
+#endif
