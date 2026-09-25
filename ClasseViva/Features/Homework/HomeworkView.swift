@@ -68,7 +68,7 @@ struct HomeworkView: View {
                     }
                 }
             }
-            .padding(28)
+            .pagePadding()
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
@@ -113,6 +113,7 @@ struct ClassroomSetupCard: View {
     @State private var isConnecting = false
     @State private var error: String?
     @State private var showGuide = false
+    @Environment(\.isCompact) private var isCompact
 
     var body: some View {
         Card(tint: Palette.homework) {
@@ -135,6 +136,7 @@ struct ClassroomSetupCard: View {
                     TextField("123456789-abc….apps.googleusercontent.com", text: $clientID)
                         .textFieldStyle(.roundedBorder)
                         .font(.body.monospaced())
+                        .plainTextEntry()
                     SecureField("Client secret (solo se Google lo chiede)", text: $clientSecret)
                         .textFieldStyle(.roundedBorder)
                         .font(.body.monospaced())
@@ -160,7 +162,9 @@ struct ClassroomSetupCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                HStack {
+                let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                                       : AnyLayout(HStackLayout())
+                layout {
                     Button {
                         Task { await connect() }
                     } label: {
@@ -169,7 +173,7 @@ struct ClassroomSetupCard: View {
                     .buttonStyle(.glassProminent)
                     .controlSize(.large)
                     .disabled(clientID.trimmingCharacters(in: .whitespaces).isEmpty || isConnecting)
-                    Spacer()
+                    if !isCompact { Spacer() }
                     Text("Accesso in sola lettura. I token restano nel Portachiavi.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
