@@ -4,6 +4,7 @@ import SwiftUI
 /// "Cosa mi serve per domani?": verifiche, consegne di Classroom, annotazioni del registro, orario.
 struct TomorrowView: View {
     @Environment(AppState.self) private var state
+    @Environment(\.isCompact) private var isCompact
 
     private let cal = CVDate.calendar
 
@@ -20,25 +21,31 @@ struct TomorrowView: View {
 
                 if !tests.isEmpty { TestsBanner(tests: tests) }
 
-                HStack(alignment: .top, spacing: 18) {
-                    VStack(spacing: 18) {
-                        DeliveriesCard(tasks: tasks)
-                        if !others.isEmpty { RegisterCard(events: others) }
-                    }
-                    .frame(maxWidth: .infinity)
-
+                if isCompact {
+                    DeliveriesCard(tasks: tasks)
                     ScheduleCard(day: day, tests: tests)
-                        .frame(width: 340)
+                    if !others.isEmpty { RegisterCard(events: others) }
+                } else {
+                    HStack(alignment: .top, spacing: 18) {
+                        VStack(spacing: 18) {
+                            DeliveriesCard(tasks: tasks)
+                            if !others.isEmpty { RegisterCard(events: others) }
+                        }
+                        .frame(maxWidth: .infinity)
+
+                        ScheduleCard(day: day, tests: tests)
+                            .frame(width: 340)
+                    }
                 }
 
                 UpcomingDaysCard(after: day)
 
                 StatsStrip()
             }
-            .padding(28)
+            .pagePadding()
         }
         .redacted(reason: state.snapshot.updatedAt == nil && state.isRefreshing ? .placeholder : [])
-        .navigationTitle("Domani")
+        .navigationTitle(title(for: day))
     }
 
     private func title(for day: Date) -> String {
@@ -355,7 +362,7 @@ private struct StatsStrip: View {
         let lastGrade = state.snapshot.grades.first
 
         GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
+            TileRow(spacing: 12) {
                 Stat(value: Fmt.average(average), label: "Media generale", tint: Palette.grade(average)) { state.section = .grades }
                 if let lastGrade {
                     Stat(value: lastGrade.displayValue ?? "–", label: "Ultimo voto · \(lastGrade.subject)",
