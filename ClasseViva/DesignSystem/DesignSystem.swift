@@ -55,16 +55,19 @@ enum Palette {
 enum Fmt {
     static let locale = Locale(identifier: "it_IT")
 
+    /// Date e ore sempre in ora italiana, come le calcola ClasseViva, qualunque sia il fuso del dispositivo.
+    static var date: Date.FormatStyle { Date.FormatStyle(locale: locale, timeZone: CVDate.timeZone) }
+
     static func long(_ date: Date) -> String {
-        date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale)).capitalizedFirst
+        date.formatted(Self.date.weekday(.wide).day().month(.wide)).capitalizedFirst
     }
 
     static func dayMonth(_ date: Date) -> String {
-        date.formatted(.dateTime.day().month(.abbreviated).locale(locale))
+        date.formatted(Self.date.day().month(.abbreviated))
     }
 
     static func weekday(_ date: Date) -> String {
-        date.formatted(.dateTime.weekday(.wide).locale(locale)).capitalizedFirst
+        date.formatted(Self.date.weekday(.wide)).capitalizedFirst
     }
 
     /// 490 → "8:10"
@@ -79,11 +82,16 @@ enum Fmt {
     }
 
     static func weekdayShort(_ date: Date) -> String {
-        date.formatted(.dateTime.weekday(.abbreviated).locale(locale)).capitalizedFirst
+        date.formatted(Self.date.weekday(.abbreviated)).capitalizedFirst
     }
 
     static func time(_ date: Date) -> String {
-        date.formatted(.dateTime.hour().minute().locale(locale))
+        date.formatted(Self.date.hour().minute())
+    }
+
+    /// Solo il numero del giorno: "30".
+    static func dayNumber(_ date: Date) -> String {
+        date.formatted(Self.date.day())
     }
 
     static func relativeDay(_ date: Date) -> String {
@@ -484,6 +492,7 @@ extension View {
     func previewEnvironment(section: AppSection = .tomorrow) -> some View {
         environment(AppState.preview(section: section))
             .modifier(CompactLayoutReader())
+            .environment(\.timeZone, CVDate.timeZone)
             .tint(Palette.event)
     }
 }

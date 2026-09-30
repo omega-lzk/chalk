@@ -20,6 +20,7 @@ struct RootView: View {
         }
         .animation(.smooth(duration: 0.35), value: state.phase)
         .modifier(CompactLayoutReader())
+        .environment(\.timeZone, CVDate.timeZone)
     }
 }
 

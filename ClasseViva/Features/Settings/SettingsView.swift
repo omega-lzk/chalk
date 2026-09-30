@@ -220,7 +220,7 @@ private struct AccountSettings: View {
                     LabeledContent("Scuola", value: school)
                 }
                 if let updated = state.snapshot.updatedAt {
-                    LabeledContent("Ultimo aggiornamento", value: updated.formatted(.dateTime.day().month().hour().minute().locale(Fmt.locale)))
+                    LabeledContent("Ultimo aggiornamento", value: updated.formatted(Fmt.date.day().month().hour().minute()))
                 }
             }
             Section {
