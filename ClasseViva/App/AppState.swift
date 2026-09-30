@@ -35,6 +35,25 @@ enum AppSection: String, CaseIterable, Identifiable {
     }
 }
 
+/// Ora di religione cattolica: chi esce da scuola ha un monte ore (e un limite di assenze) più basso.
+enum IRCChoice: String, CaseIterable, Identifiable {
+    case attends, alternative, leaves
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .attends: "Frequento"
+        case .alternative: "Attività alternativa"
+        case .leaves: "Esco da scuola"
+        }
+    }
+
+    var annualHours: Int {
+        self == .leaves ? AbsenceStats.instituteAnnualHoursLeavingIRC : AbsenceStats.instituteAnnualHours
+    }
+}
+
 enum Phase: Equatable {
     case launching, loggedOut, calendarOnboarding, ready
 }
@@ -50,6 +69,7 @@ enum Prefs {
     static let doneHomework = "doneClassroomTasks"
     static let googleClientID = "googleClientID"
     static let googleClientSecret = "googleClientSecret"
+    static let ircChoice = "ircChoice"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
@@ -76,6 +96,13 @@ final class AppState {
     /// Compiti Classroom segnati come fatti solo nell'app (es. quelli senza consegna).
     var doneTasks: Set<String> = []
 
+    var ircChoice: IRCChoice = .attends {
+        didSet {
+            defaults.set(ircChoice.rawValue, forKey: Prefs.ircChoice)
+            rebuildDerived()
+        }
+    }
+
     // Classroom
     var classroomEmail: String?
     var classroomError: String?
@@ -98,6 +125,7 @@ final class AppState {
     init() {
         Prefs.register()
         doneTasks = Set(defaults.stringArray(forKey: Prefs.doneHomework) ?? [])
+        ircChoice = defaults.string(forKey: Prefs.ircChoice).flatMap { IRCChoice(rawValue: $0) } ?? .attends
         if let tokens = GoogleOAuth.storedTokens(), let clientID = googleClientID {
             classroom = ClassroomClient(clientID: clientID, clientSecret: googleClientSecret, tokens: tokens)
             classroomEmail = tokens.email
@@ -222,7 +250,8 @@ final class AppState {
 
     private func rebuildDerived() {
         resolver = SubjectResolver(timetable: snapshot.timetable, lessons: snapshot.yearLessons)
-        absenceStats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: snapshot.timetable)
+        absenceStats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: snapshot.timetable,
+                                    annualHours: ircChoice.annualHours)
         subjectCache = [:]
     }
 

@@ -20,6 +20,9 @@ public struct AbsenceStats: Sendable, Equatable {
     /// ITT "Vito Volterra", San Donà di Piave: Regolamento d'Istituto, "Monte ore annuali ai fini
     /// dell'ammissione allo scrutinio finale" (1056 ore, massimo 264 di assenza).
     public static let instituteAnnualHours = 1056
+    /// Chi non si avvale dell'IRC ed esce da scuola in quell'ora: massimo 256 ore di assenza,
+    /// cioè il 25% di 1024.
+    public static let instituteAnnualHoursLeavingIRC = 1024
 
     public var ratioOfHeld: Double? { heldHours > 0 ? Double(absentHours) / Double(heldHours) : nil }
     public var ratioOfAnnual: Double? { annualHours.map { Double(absentHours) / Double(max($0, 1)) } }
