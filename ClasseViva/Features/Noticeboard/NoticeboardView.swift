@@ -25,7 +25,7 @@ struct NoticeboardView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                PageHeader(title: "Bacheca", subtitle: "\(state.snapshot.notices.filter { !$0.isRead }.count) da leggere")
+                PageHeader(title: "Bacheca")
 
                 if categories.count > 1 {
                     ScrollView(.horizontal) {
@@ -121,12 +121,12 @@ struct NoticeboardView: View {
                 let name = attachment.fileName?.replacingOccurrences(of: "/", with: "-") ?? "allegato-\(notice.pubId).pdf"
                 let url = FileManager.default.temporaryDirectory.appending(path: name)
                 try data.write(to: url)
+                state.markNoticeRead(notice)
                 #if os(macOS)
                 NSWorkspace.shared.open(url)
                 #else
                 preview = url
                 #endif
-                if !notice.isRead { try? await state.client.markRead(notice) }
             } catch {
                 self.error = error.localizedDescription
             }

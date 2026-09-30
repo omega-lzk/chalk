@@ -409,6 +409,14 @@ final class AppState {
         }
     }
 
+    /// Aprendo un allegato il server segna la circolare come letta: lo si rispecchia subito.
+    func markNoticeRead(_ notice: Notice) {
+        guard let index = snapshot.notices.firstIndex(where: { $0.pubId == notice.pubId }),
+              !snapshot.notices[index].isRead else { return }
+        snapshot.notices[index].readStatus = true
+        SnapshotStore.save(snapshot)
+    }
+
     // MARK: Compiti
 
     func isDone(_ task: ClassroomTask) -> Bool { task.isDone || doneTasks.contains(task.id) }

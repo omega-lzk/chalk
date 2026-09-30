@@ -215,8 +215,11 @@ public actor ClasseVivaClient {
         try await decode(CardEnvelope.self, "card").card
     }
 
+    /// Il server risponde 404 "item must first be read" se la circolare non è stata aperta:
+    /// si segna come letta prima di scaricare (il flag in cache può non essere aggiornato).
     public func attachment(of notice: Notice, number: Int) async throws -> Data {
-        try await studentData("noticeboard/attach/\(notice.evtCode)/\(notice.pubId)/\(number)")
+        try? await markRead(notice)
+        return try await studentData("noticeboard/attach/\(notice.evtCode)/\(notice.pubId)/\(number)")
     }
 
     public func markRead(_ notice: Notice) async throws {

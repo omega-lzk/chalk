@@ -39,7 +39,7 @@ struct GradesView: View {
     }
 
     private var header: some View {
-        PageHeader(title: "Voti", subtitle: "\(filtered.filter(\.countsTowardAverage).count) valutazioni") {
+        PageHeader(title: "Voti") {
             if !state.snapshot.periods.isEmpty {
                 Picker("Periodo", selection: $periodPos) {
                     Text("Tutto l'anno").tag(Int?.none)

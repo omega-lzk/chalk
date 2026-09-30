@@ -17,7 +17,7 @@ struct TomorrowView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                PageHeader(title: title(for: day), subtitle: subtitle(day: day, tasks: tasks, tests: tests))
+                PageHeader(title: title(for: day))
 
                 if !tests.isEmpty { TestsBanner(tests: tests) }
 
@@ -52,14 +52,6 @@ struct TomorrowView: View {
         cal.isDateInTomorrow(day) ? "Domani" : Fmt.weekday(day)
     }
 
-    private func subtitle(day: Date, tasks: [ClassroomTask], tests: [AgendaEvent]) -> String {
-        var parts = [Fmt.long(day)]
-        let pending = tasks.filter { !state.isDone($0) }.count
-        if pending > 0 { parts.append(pending == 1 ? "1 consegna" : "\(pending) consegne") }
-        if !tests.isEmpty { parts.append(tests.count == 1 ? "1 verifica" : "\(tests.count) verifiche") }
-        if pending == 0 && tests.isEmpty { parts.append("giornata tranquilla") }
-        return parts.joined(separator: " · ")
-    }
 }
 
 // MARK: - Verifiche
@@ -130,11 +122,7 @@ struct ConnectClassroomHint: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "link.badge.plus").font(.title2).foregroundStyle(Palette.homework)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Collega Google Classroom").font(.headline)
-                Text("I compiti arrivano da Classroom, con scadenze e stato di consegna.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
+            Text("Collega Google Classroom").font(.headline)
             Spacer()
             Button("Collega…") { state.section = .homework }
                 .buttonStyle(.glassProminent)
@@ -207,11 +195,6 @@ private struct ScheduleCard: View {
                         ForEach(slots) { slot in
                             SlotRow(slot: slot, hasTest: testSubjects.contains(SubjectNames.base(slot.subject)))
                         }
-                    }
-                    if let title = state.snapshot.timetable?.title, !title.isEmpty {
-                        Text(title.trimmingCharacters(in: CharacterSet(charactersIn: "- ")))
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
                     }
                 }
             }
@@ -368,8 +351,8 @@ private struct StatsStrip: View {
                     Stat(value: lastGrade.displayValue ?? "–", label: "Ultimo voto · \(lastGrade.subject)",
                          tint: Palette.grade(lastGrade.decimalValue)) { state.section = .grades }
                 }
-                Stat(value: "\(stats.absentHours) h", label: stats.ratioOfHeld.map { "Assenze · \(Fmt.percent($0))" } ?? "Ore di assenza",
-                     tint: Palette.absenceTint(stats.ratioOfHeld)) { state.section = .absences }
+                Stat(value: stats.ratioOfAnnual.map(Fmt.percent) ?? "\(stats.absentHours) h", label: "Assenze",
+                     tint: Palette.absenceTint(stats.ratioOfAnnual)) { state.section = .absences }
                 Stat(value: "\(unread)", label: "Circolari nuove", tint: unread > 0 ? .accentColor : .secondary) { state.section = .noticeboard }
             }
         }
