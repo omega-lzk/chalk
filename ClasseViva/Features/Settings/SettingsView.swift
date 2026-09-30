@@ -212,6 +212,7 @@ private struct AccountSettings: View {
     @State private var confirmLogout = false
 
     var body: some View {
+        @Bindable var state = state
         Form {
             Section {
                 LabeledContent("Studente", value: state.snapshot.studentName ?? "—")
@@ -220,6 +221,11 @@ private struct AccountSettings: View {
                 }
                 if let updated = state.snapshot.updatedAt {
                     LabeledContent("Ultimo aggiornamento", value: updated.formatted(.dateTime.day().month().hour().minute().locale(Fmt.locale)))
+                }
+            }
+            Section {
+                Picker("Ora di religione", selection: $state.ircChoice) {
+                    ForEach(IRCChoice.allCases) { Text($0.title).tag($0) }
                 }
             }
             Section {
