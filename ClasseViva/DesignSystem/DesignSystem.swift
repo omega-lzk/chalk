@@ -465,3 +465,26 @@ extension PageHeader where Accessory == EmptyView {
         self.init(title: title, subtitle: subtitle) { EmptyView() }
     }
 }
+
+// MARK: - Anteprime
+
+#if DEBUG
+extension AppState {
+    /// Stato con i dati demo, per le anteprime di Xcode: niente login, rete o Calendario.
+    static func preview(section: AppSection = .tomorrow) -> AppState {
+        let state = AppState(demo: true)
+        state.loadDemo()
+        state.section = section
+        return state
+    }
+}
+
+extension View {
+    /// Ambiente dell'app (stato demo, layout compatto su iPhone, colore) per un `#Preview`.
+    func previewEnvironment(section: AppSection = .tomorrow) -> some View {
+        environment(AppState.preview(section: section))
+            .modifier(CompactLayoutReader())
+            .tint(Palette.event)
+    }
+}
+#endif
