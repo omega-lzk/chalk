@@ -11,13 +11,22 @@ enum WindowSnapshot {
         let url = URL.cachesDirectory.appending(path: args[index + 1])
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(5))
-            if let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
-               let view = window.contentView?.superview ?? window.contentView,
-               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-                view.cacheDisplay(in: view.bounds, to: rep)
-                try? rep.representation(using: .png, properties: [:])?.write(to: url)
+            defer { NSApp.terminate(nil) }
+            let windows = NSApp.windows.filter { $0.isVisible && $0.contentView != nil }
+            guard let window = windows.max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }),
+                  let view = window.contentView?.superview ?? window.contentView,
+                  let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+                print("snapshot: nessuna finestra (\(NSApp.windows.count) in totale)")
+                return
             }
-            NSApp.terminate(nil)
+            view.cacheDisplay(in: view.bounds, to: rep)
+            do {
+                guard let png = rep.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+                try png.write(to: url)
+                print("snapshot: \(url.path) (\(Int(view.bounds.width))×\(Int(view.bounds.height)))")
+            } catch {
+                print("snapshot: scrittura fallita in \(url.path): \(error)")
+            }
         }
     }
 }
