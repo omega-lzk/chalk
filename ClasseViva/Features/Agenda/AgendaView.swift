@@ -374,3 +374,9 @@ private struct TaskTile: View {
         .help("Consegna su Google Classroom")
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { AgendaView() }.previewEnvironment(section: .agenda)
+}
+#endif
