@@ -39,24 +39,31 @@ shoot_ios() {
   xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 \
     --wifiBars 3 --cellularBars 4 2>/dev/null
   xcrun simctl install "$udid" "$DD/Build/Products/Debug-iphonesimulator/ClasseViva.app"
+  # Il primo avvio è lento (e il sistema mostra i suoi avvisi): uno a vuoto.
+  xcrun simctl launch "$udid" "$BUNDLE_ID" -demo >/dev/null
+  sleep 15
   for section in "${SECTIONS[@]}"; do
     xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" -demo -section "$section" >/dev/null
-    sleep 4
+    sleep 6
     xcrun simctl io "$udid" screenshot "$OUT/$prefix-$section.png" >/dev/null 2>&1
   done
   xcrun simctl shutdown "$udid"
 }
 
+# Sul Mac è l'app a salvare la propria finestra (vedi WindowSnapshot.swift): la scrive nel suo
+# contenitore sandbox, da cui la si copia.
 shoot_mac() {
   local app="$DD/Build/Products/Debug/ClasseViva.app"
+  local caches="$HOME/Library/Containers/$BUNDLE_ID/Data/Library/Caches"
   [[ -d "$app" ]] || { echo "app Mac non compilata"; return; }
   echo "▸ Mac"
   for section in "${SECTIONS[@]}"; do
-    open -n "$app" --args -demo -section "$section"
-    sleep 5
-    screencapture -x "$OUT/mac-$section.png"
-    pkill -x ClasseViva
-    sleep 1
+    rm -f "$caches/snapshot-$section.png"
+    open -n -W "$app" --args -demo -section "$section" -snapshot "snapshot-$section.png" &
+    local pid=$!
+    for _ in $(seq 1 30); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+    pkill -x ClasseViva 2>/dev/null
+    cp "$caches/snapshot-$section.png" "$OUT/mac-$section.png" 2>/dev/null || echo "manca mac-$section"
   done
 }
 
