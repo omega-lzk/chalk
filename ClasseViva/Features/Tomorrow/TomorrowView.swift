@@ -382,3 +382,9 @@ private struct StatsStrip: View {
         }
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { TomorrowView() }.previewEnvironment()
+}
+#endif

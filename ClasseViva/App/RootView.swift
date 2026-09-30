@@ -261,3 +261,9 @@ private struct ErrorBanner: View {
         .glassEffect(.regular, in: .capsule)
     }
 }
+
+#if DEBUG
+#Preview("App") {
+    RootView().previewEnvironment()
+}
+#endif
