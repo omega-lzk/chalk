@@ -189,3 +189,9 @@ struct ClassroomSetupCard: View {
         }
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { HomeworkView() }.previewEnvironment(section: .homework)
+}
+#endif

@@ -256,3 +256,9 @@ private struct AccountSettings: View {
         }
     }
 }
+
+#if DEBUG
+#Preview {
+    SettingsView().previewEnvironment()
+}
+#endif

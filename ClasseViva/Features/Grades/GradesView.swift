@@ -320,3 +320,9 @@ private struct GradeLine: View {
         .padding(12)
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { GradesView() }.previewEnvironment(section: .grades)
+}
+#endif

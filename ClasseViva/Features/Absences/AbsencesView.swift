@@ -199,3 +199,9 @@ private struct HoursCard: View {
         #endif
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { AbsencesView() }.previewEnvironment(section: .absences)
+}
+#endif
