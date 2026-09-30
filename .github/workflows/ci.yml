@@ -1,6 +1,8 @@
 name: CI
 
-# A ogni push: test del pacchetto, build per macOS e per il simulatore iOS, screenshot della demo.
+# A ogni push: test del pacchetto e build per macOS e per il simulatore iOS (~3 minuti).
+# Screenshot della demo (~12 minuti, i minuti macOS contano ×10) solo su richiesta:
+# "[shots]" nel messaggio del commit, oppure avvio manuale da Actions › CI › Run workflow.
 # Gli screenshot finiscono nel branch `ci-screenshots` (solo dati inventati).
 on:
   push:
@@ -46,12 +48,13 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build
 
       - name: Screenshot
-        if: success() || failure()
+        id: shots
+        if: (success() || failure()) && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots]'))
         continue-on-error: true
         run: scripts/screenshots.sh build/screenshots
 
       - name: Pubblica gli screenshot
-        if: always()
+        if: always() && steps.shots.conclusion != 'skipped'
         continue-on-error: true
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -66,7 +69,7 @@ jobs:
           git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-screenshots
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.shots.conclusion != 'skipped'
         with:
           name: screenshots
           path: build/screenshots
