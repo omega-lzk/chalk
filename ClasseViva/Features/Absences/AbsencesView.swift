@@ -122,54 +122,48 @@ struct AbsencesView: View {
     }
 }
 
-/// Ore perse, percentuale sulle ore svolte e distanza dal limite del 25% del monte ore.
+/// Ore perse e percentuale sul monte ore annuo (troncata al primo decimale).
+/// L'anello è pieno al 25%, il limite oltre il quale l'anno non è valido.
+/// Su iOS toccando l'anello si passa alla percentuale sulle ore svolte finora.
 private struct HoursCard: View {
     let stats: AbsenceStats
     @Environment(\.isCompact) private var isCompact
+    @State private var showsHeld = false
+
+    private var ratio: Double? { showsHeld ? stats.ratioOfHeld : stats.ratioOfAnnual }
+    private var base: String? {
+        showsHeld ? "\(stats.heldHours) h svolte" : stats.annualHours.map { "/ \($0) h" }
+    }
 
     var body: some View {
-        let ratio = stats.ratioOfHeld ?? 0
-        let tint = Palette.absenceTint(stats.ratioOfHeld)
+        let tint = Palette.absenceTint(ratio)
         let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
                                : AnyLayout(HStackLayout(alignment: .center, spacing: 28))
         Card(tint: tint) {
             layout {
-                ZStack {
-                    Circle().stroke(.quaternary, lineWidth: 12)
-                    Circle()
-                        .trim(from: 0, to: min(ratio / AbsenceStats.limitRatio, 1))
-                        .stroke(tint.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    VStack(spacing: 0) {
-                        Text(stats.ratioOfHeld.map(Fmt.percent) ?? "–")
-                            .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(tint)
-                        Text("delle ore svolte").font(.caption2).foregroundStyle(.secondary)
-                    }
-                }
-                .frame(width: 130, height: 130)
-                .frame(maxWidth: isCompact ? .infinity : nil)
-                .help("L'anello è pieno al 25%, il limite oltre il quale l'anno non è valido")
+                ring(tint: tint)
+                    .frame(width: 130, height: 130)
+                    .frame(maxWidth: isCompact ? .infinity : nil)
 
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("\(stats.absentHours)")
                             .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
-                        Text("ore di assenza").font(.title3).foregroundStyle(.secondary)
+                        Text("ore").font(.title3).foregroundStyle(.secondary)
                     }
-                    Text("su \(stats.heldHours) ore di lezione svolte finora")
-                        .foregroundStyle(.secondary)
 
-                    if let annual = stats.annualHours, let max = stats.maxAbsentHours, let remaining = stats.remainingHours {
+                    if let max = stats.maxAbsentHours, let remaining = stats.remainingHours {
                         VStack(alignment: .leading, spacing: 6) {
                             ProgressView(value: Double(min(stats.absentHours, max)), total: Double(Swift.max(max, 1)))
                                 .tint(tint)
                             HStack {
-                                Text("\(stats.absentHours) di \(max) ore consentite (25% di \(annual))")
+                                Text("\(stats.absentHours) / \(max)").monospacedDigit()
                                 Spacer()
-                                Text(remaining == 0 ? "Limite raggiunto" : "")
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(remaining == 0 ? Palette.test : .primary)
+                                if remaining == 0 {
+                                    Text("Limite raggiunto")
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(Palette.test)
+                                }
                             }
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -179,5 +173,29 @@ private struct HoursCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    private func ring(tint: Color) -> some View {
+        ZStack {
+            Circle().stroke(.quaternary, lineWidth: 12)
+            Circle()
+                .trim(from: 0, to: min((ratio ?? 0) / AbsenceStats.limitRatio, 1))
+                .stroke(tint.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 0) {
+                Text(ratio.map(Fmt.percent) ?? "–")
+                    .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(tint)
+                    .contentTransition(.numericText())
+                if let base {
+                    Text(base).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .animation(.smooth, value: showsHeld)
+        #if os(iOS)
+        .contentShape(.circle)
+        .onTapGesture { if stats.ratioOfHeld != nil { showsHeld.toggle() } }
+        #endif
     }
 }
