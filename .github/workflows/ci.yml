@@ -6,7 +6,6 @@ on:
   push:
     branches: [main, main-1zi8sm]
     paths-ignore: ["**.md"]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -52,7 +51,7 @@ jobs:
         run: scripts/screenshots.sh build/screenshots
 
       - name: Pubblica gli screenshot
-        if: always() && github.event_name != 'pull_request'
+        if: always()
         continue-on-error: true
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
