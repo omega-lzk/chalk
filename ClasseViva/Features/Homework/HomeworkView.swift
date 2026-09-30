@@ -34,7 +34,7 @@ struct HomeworkView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                PageHeader(title: "Compiti", subtitle: subtitle) {
+                PageHeader(title: "Compiti") {
                     if state.isClassroomConnected {
                         Picker("Mostra", selection: $scope) {
                             ForEach(Scope.allCases, id: \.self) { Text($0.rawValue) }
@@ -89,13 +89,6 @@ struct HomeworkView: View {
         }
     }
 
-    private var subtitle: String {
-        guard state.isClassroomConnected else { return "Da Google Classroom" }
-        let pending = state.snapshot.classroom.filter { !state.isDone($0) && !$0.isMissing }.count
-        let account = state.classroomEmail.map { " · \($0)" } ?? ""
-        return (pending == 0 ? "Niente da consegnare" : "\(pending) da consegnare") + account
-    }
-
     private func dayTitle(_ day: Date) -> String {
         let relative = Fmt.relativeDay(day)
         let n = cal.dateComponents([.day], from: cal.startOfDay(for: .now), to: day).day ?? 0
@@ -113,7 +106,6 @@ struct ClassroomSetupCard: View {
     @State private var isConnecting = false
     @State private var error: String?
     @State private var showGuide = false
-    @Environment(\.isCompact) private var isCompact
 
     var body: some View {
         Card(tint: Palette.homework) {
@@ -124,11 +116,7 @@ struct ClassroomSetupCard: View {
                         .foregroundStyle(.white)
                         .frame(width: 48, height: 48)
                         .background(Palette.homework.gradient, in: .rect(cornerRadius: 14, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Collega Google Classroom").font(.title3.weight(.semibold))
-                        Text("Compiti, scadenze e stato di consegna, anche nel calendario “ClasseViva – Compiti”.")
-                            .foregroundStyle(.secondary)
-                    }
+                    Text("Collega Google Classroom").font(.title3.weight(.semibold))
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -162,21 +150,14 @@ struct ClassroomSetupCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
-                                       : AnyLayout(HStackLayout())
-                layout {
-                    Button {
-                        Task { await connect() }
-                    } label: {
-                        if isConnecting { ProgressView().controlSize(.small) } else { Text("Accedi con Google") }
-                    }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
-                    .disabled(clientID.trimmingCharacters(in: .whitespaces).isEmpty || isConnecting)
-                    if !isCompact { Spacer() }
-                    Text("Accesso in sola lettura. I token restano nel Portachiavi.")
-                        .font(.caption).foregroundStyle(.secondary)
+                Button {
+                    Task { await connect() }
+                } label: {
+                    if isConnecting { ProgressView().controlSize(.small) } else { Text("Accedi con Google") }
                 }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .disabled(clientID.trimmingCharacters(in: .whitespaces).isEmpty || isConnecting)
             }
         }
     }
