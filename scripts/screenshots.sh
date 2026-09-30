@@ -54,16 +54,19 @@ shoot_ios() {
 # contenitore sandbox, da cui la si copia.
 shoot_mac() {
   local app="$DD/Build/Products/Debug/ClasseViva.app"
-  local caches="$HOME/Library/Containers/$BUNDLE_ID/Data/Library/Caches"
   [[ -d "$app" ]] || { echo "app Mac non compilata"; return; }
   echo "▸ Mac"
   for section in "${SECTIONS[@]}"; do
-    rm -f "$caches/snapshot-$section.png"
-    open -n -W "$app" --args -demo -section "$section" -snapshot "snapshot-$section.png" &
+    # Avviata direttamente (non con `open`) per vedere nel log dove scrive l'immagine.
+    "$app/Contents/MacOS/ClasseViva" -demo -section "$section" -snapshot "snapshot-$section.png" &
     local pid=$!
     for _ in $(seq 1 30); do kill -0 $pid 2>/dev/null || break; sleep 1; done
-    pkill -x ClasseViva 2>/dev/null
-    cp "$caches/snapshot-$section.png" "$OUT/mac-$section.png" 2>/dev/null || echo "manca mac-$section"
+    kill $pid 2>/dev/null
+    # Con la sandbox finisce nel contenitore dell'app, senza in ~/Library/Caches.
+    local file
+    file=$(ls -t "$HOME/Library/Containers/$BUNDLE_ID/Data/Library/Caches/snapshot-$section.png" \
+                 "$HOME/Library/Caches/snapshot-$section.png" 2>/dev/null | head -1)
+    if [[ -n "$file" ]]; then mv "$file" "$OUT/mac-$section.png"; else echo "manca mac-$section"; fi
   done
 }
 
