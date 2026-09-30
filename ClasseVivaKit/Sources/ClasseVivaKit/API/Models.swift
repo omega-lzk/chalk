@@ -192,7 +192,7 @@ struct LessonsEnvelope: Decodable { let lessons: [Lesson] }
 public struct Notice: Codable, Sendable, Hashable, Identifiable {
     public let pubId: Int
     public let pubDT: String?
-    public let readStatus: Bool?
+    public var readStatus: Bool?
     public let evtCode: String
     public let cntTitle: String?
     public let cntCategory: String?

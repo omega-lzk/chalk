@@ -72,8 +72,10 @@ enum Fmt {
         String(format: "%d:%02d", value / 60, value % 60)
     }
 
+    /// Troncata (non arrotondata) al primo decimale: 0,0349 → "3,4 %".
     static func percent(_ ratio: Double) -> String {
-        ratio.formatted(.percent.precision(.fractionLength(ratio < 0.1 ? 1 : 0)).locale(locale))
+        let truncated = (ratio * 1000 + 1e-9).rounded(.down) / 1000
+        return truncated.formatted(.percent.precision(.fractionLength(1)).locale(locale))
     }
 
     static func weekdayShort(_ date: Date) -> String {

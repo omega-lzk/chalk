@@ -1,26 +1,19 @@
 import ClasseVivaKit
 import SwiftUI
 
-/// Settimana scolastica a colonne, come un diario aperto.
+/// Mac: settimana scolastica a colonne, come un diario aperto.
+/// iOS: un giorno per pagina, si scorre di lato; in alto i cinque giorni della settimana.
 struct AgendaView: View {
     @Environment(AppState.self) private var state
     @State private var weekStart = CVDate.calendar.dateInterval(of: .weekOfYear, for: .now)!.start
     @State private var filter: Filter = .all
-    @Environment(\.isCompact) private var isCompact
+    #if os(iOS)
+    @State private var selectedDay = AgendaView.defaultDay()
+    #endif
 
     enum Filter: String, CaseIterable, Identifiable {
         case all = "Tutto", tests = "Verifiche", homework = "Compiti assegnati", notes = "Annotazioni"
         var id: Self { self }
-
-        /// Per il selettore su iPhone, dove le etichette lunghe non entrano.
-        var shortTitle: String {
-            switch self {
-            case .all: "Tutto"
-            case .tests: "Verifiche"
-            case .homework: "Compiti"
-            case .notes: "Note"
-            }
-        }
     }
 
     private let cal = CVDate.calendar
@@ -32,25 +25,16 @@ struct AgendaView: View {
     }
 
     var body: some View {
-        if isCompact {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    header
-                    ForEach(days, id: \.self) { day in
-                        DayColumn(day: day, events: events(on: day), tasks: tasks(on: day))
-                    }
-                }
-                .pagePadding()
-            }
-            .navigationTitle("Agenda")
-        } else {
-            columns
-        }
+        #if os(iOS)
+        pager
+        #else
+        columns
+        #endif
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 18) {
-            PageHeader(title: "Agenda", subtitle: weekTitle) {
+            PageHeader(title: "Agenda") {
                 GlassEffectContainer {
                     HStack(spacing: 0) {
                         Button("Settimana precedente", systemImage: "chevron.left") { move(-1) }
@@ -63,11 +47,11 @@ struct AgendaView: View {
             }
 
             Picker("Mostra", selection: $filter) {
-                ForEach(Filter.allCases) { Text(isCompact ? $0.shortTitle : $0.rawValue).tag($0) }
+                ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .fixedSize(horizontal: !isCompact, vertical: false)
+            .fixedSize()
         }
     }
 
@@ -96,10 +80,84 @@ struct AgendaView: View {
         .navigationTitle("Agenda")
     }
 
-    private var weekTitle: String {
-        let end = days.last ?? weekStart
-        return "\(Fmt.dayMonth(weekStart)) – \(Fmt.dayMonth(end)) \(cal.component(.year, from: end))"
+    #if os(iOS)
+    /// Lunedì–venerdì dell'anno scolastico (dai 30 giorni scorsi in poi), una pagina ciascuno.
+    private static let pageWeekdays = 2...6
+
+    private static func pageDays() -> [Date] {
+        let cal = CVDate.calendar
+        let range = CVDate.agendaRange()
+        var days: [Date] = []
+        var day = cal.startOfDay(for: range.start)
+        while day <= range.end {
+            if pageWeekdays.contains(cal.component(.weekday, from: day)) { days.append(day) }
+            day = cal.date(byAdding: .day, value: 1, to: day)!
+        }
+        return days
     }
+
+    /// Oggi, oppure il lunedì successivo nel fine settimana.
+    private static func defaultDay() -> Date {
+        let cal = CVDate.calendar
+        var day = cal.startOfDay(for: .now)
+        while !pageWeekdays.contains(cal.component(.weekday, from: day)) {
+            day = cal.date(byAdding: .day, value: 1, to: day)!
+        }
+        return day
+    }
+
+    private func weekDays(of day: Date) -> [Date] {
+        let monday = cal.dateInterval(of: .weekOfYear, for: day)!.start
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: monday) }
+            .filter { Self.pageWeekdays.contains(cal.component(.weekday, from: $0)) }
+    }
+
+    private var pager: some View {
+        let days = Self.pageDays()
+        let available = Set(days)
+        return VStack(spacing: 0) {
+            WeekStrip(days: weekDays(of: selectedDay), selection: $selectedDay, available: available)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+
+            TabView(selection: $selectedDay) {
+                ForEach(days, id: \.self) { day in
+                    ScrollView {
+                        DayPage(events: events(on: day), tasks: tasks(on: day))
+                            .padding(16)
+                    }
+                    .tag(day)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+        }
+        .navigationTitle("Agenda")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Oggi") { withAnimation(.smooth) { selectedDay = Self.defaultDay() } }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Mostra", selection: $filter) {
+                        ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                } label: {
+                    Label("Filtro", systemImage: filter == .all ? "line.3.horizontal.decrease.circle"
+                                                                : "line.3.horizontal.decrease.circle.fill")
+                }
+            }
+        }
+        .onAppear {
+            // Fuori dall'anno scolastico (es. d'estate) si parte dal giorno più vicino.
+            if !available.contains(selectedDay), let nearest = days.min(by: {
+                abs($0.timeIntervalSince(selectedDay)) < abs($1.timeIntervalSince(selectedDay))
+            }) {
+                selectedDay = nearest
+            }
+        }
+    }
+    #endif
 
     private func move(_ weeks: Int) {
         withAnimation(.smooth) { weekStart = cal.date(byAdding: .weekOfYear, value: weeks, to: weekStart)! }
@@ -169,6 +227,69 @@ private struct DayColumn: View {
         )
     }
 }
+
+#if os(iOS)
+/// La riga in alto: "Lun 29" … "Ven 3", il giorno scelto evidenziato.
+private struct WeekStrip: View {
+    let days: [Date]
+    @Binding var selection: Date
+    let available: Set<Date>
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(days, id: \.self) { day in
+                let isSelected = day == selection
+                let isToday = CVDate.calendar.isDateInToday(day)
+                Button {
+                    withAnimation(.smooth) { selection = day }
+                } label: {
+                    Text("\(Fmt.weekdayShort(day)) \(day.formatted(.dateTime.day()))")
+                        .font(.subheadline.weight(isSelected || isToday ? .semibold : .regular).monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : isToday ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background {
+                            if isSelected { Capsule().fill(Color.accentColor.gradient) }
+                        }
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .disabled(!available.contains(day))
+            }
+        }
+        .padding(4)
+        .glassEffect(.regular, in: .capsule)
+    }
+}
+
+/// Il contenuto di un giorno, a tutta larghezza.
+private struct DayPage: View {
+    @Environment(AppState.self) private var state
+    let events: [AgendaEvent]
+    let tasks: [ClassroomTask]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if events.isEmpty && tasks.isEmpty {
+                ContentUnavailableView("Niente in agenda", systemImage: "calendar")
+                    .padding(.top, 60)
+            }
+            ForEach(events) { event in
+                EventTile(event: event, subject: state.subject(for: event))
+                    .contextMenu {
+                        Button("Copia testo", systemImage: "doc.on.doc") { Clipboard.copy(event.text) }
+                    }
+            }
+            ForEach(tasks) { task in
+                TaskTile(task: task)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+#endif
 
 private struct EventTile: View {
     let event: AgendaEvent
