@@ -253,5 +253,9 @@ struct InsightsTests {
         let fromTimetable = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable, annualHours: nil)
         #expect(fromTimetable.annualHours == 5 * 33)
         #expect(fromTimetable.maxAbsentHours == 41)
+        // Esce durante l'IRC: il regolamento fissa il limite a 256 ore.
+        let leavingIRC = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable,
+                                      annualHours: AbsenceStats.instituteAnnualHoursLeavingIRC)
+        #expect(leavingIRC.maxAbsentHours == 256)
     }
 }
