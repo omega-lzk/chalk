@@ -246,7 +246,12 @@ struct InsightsTests {
         #expect(stats.hoursByAbsence[11] == 3) // tutto il giorno
         #expect(stats.hoursByAbsence[12] == 1) // entrata alla 2ª, evtValue assente
         #expect(stats.absentHours == 4)
-        #expect(stats.annualHours == 5 * 33)
-        #expect(stats.maxAbsentHours == 41)
+        #expect(stats.annualHours == 1056)
+        #expect(stats.maxAbsentHours == 264)
+        #expect(stats.ratioOfAnnual.map { ($0 * 1000).rounded(.down) } == 3) // 4/1056 = 0,37 %
+        // Senza monte ore d'istituto: dall'orario (5 ore a settimana × 33).
+        let fromTimetable = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable, annualHours: nil)
+        #expect(fromTimetable.annualHours == 5 * 33)
+        #expect(fromTimetable.maxAbsentHours == 41)
     }
 }
