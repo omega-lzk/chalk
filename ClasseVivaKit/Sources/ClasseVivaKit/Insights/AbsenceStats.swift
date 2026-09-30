@@ -10,20 +10,24 @@ public struct AbsenceStats: Sendable, Equatable {
     public let absentHours: Int
     /// Ore di lezione svolte finora (ogni ora contata una volta, anche con più docenti).
     public let heldHours: Int
-    /// Monte ore annuo: ore settimanali × 33 settimane.
+    /// Monte ore annuo: quello dell'istituto, altrimenti ore settimanali × 33 settimane.
     public let annualHours: Int?
     public let hoursByAbsence: [Int: Int]
 
     /// Oltre il 25% del monte ore l'anno non è valido (salvo deroghe).
     public static let limitRatio = 0.25
     public static let schoolWeeks = 33
+    /// ITT "Vito Volterra", San Donà di Piave: Regolamento d'Istituto, "Monte ore annuali ai fini
+    /// dell'ammissione allo scrutinio finale" (1056 ore, massimo 264 di assenza).
+    public static let instituteAnnualHours = 1056
 
     public var ratioOfHeld: Double? { heldHours > 0 ? Double(absentHours) / Double(heldHours) : nil }
     public var ratioOfAnnual: Double? { annualHours.map { Double(absentHours) / Double(max($0, 1)) } }
     public var maxAbsentHours: Int? { annualHours.map { Int((Double($0) * Self.limitRatio).rounded(.down)) } }
     public var remainingHours: Int? { maxAbsentHours.map { max(0, $0 - absentHours) } }
 
-    public init(absences: [Absence], lessons: [Lesson], timetable: Timetable?) {
+    public init(absences: [Absence], lessons: [Lesson], timetable: Timetable?,
+                annualHours: Int? = AbsenceStats.instituteAnnualHours) {
         // Ore svolte per giorno: posizioni orarie distinte.
         var hoursByDay: [String: Set<Int>] = [:]
         for lesson in lessons {
@@ -31,7 +35,7 @@ public struct AbsenceStats: Sendable, Equatable {
             for h in pos..<(pos + max(1, lesson.evtDuration ?? 1)) { hoursByDay[lesson.evtDate, default: []].insert(h) }
         }
         heldHours = hoursByDay.values.reduce(0) { $0 + $1.count }
-        annualHours = timetable.map { $0.weeklyHours * Self.schoolWeeks }
+        self.annualHours = annualHours ?? timetable.map { $0.weeklyHours * Self.schoolWeeks }
 
         func dayHours(_ absence: Absence) -> Set<Int> {
             if let hours = hoursByDay[absence.evtDate], !hours.isEmpty { return hours }
