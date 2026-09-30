@@ -40,7 +40,7 @@ struct AbsencesView: View {
         let stats = state.absenceStats
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                PageHeader(title: "Assenze", subtitle: "Anno scolastico in corso")
+                PageHeader(title: "Assenze")
 
                 HoursCard(stats: stats)
 
@@ -167,7 +167,7 @@ private struct HoursCard: View {
                             HStack {
                                 Text("\(stats.absentHours) di \(max) ore consentite (25% di \(annual))")
                                 Spacer()
-                                Text(remaining == 0 ? "Limite raggiunto" : "Ne restano \(remaining)")
+                                Text(remaining == 0 ? "Limite raggiunto" : "")
                                     .fontWeight(.semibold)
                                     .foregroundStyle(remaining == 0 ? Palette.test : .primary)
                             }
