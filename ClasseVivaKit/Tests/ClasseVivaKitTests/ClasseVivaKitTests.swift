@@ -294,3 +294,13 @@ struct DemoDataTests {
         #expect(stats.absentHours > 0)
     }
 }
+
+@Suite("Periodi")
+struct PeriodTests {
+    @Test func shortTitle() {
+        let period = Period(periodCode: "Q1", periodPos: 1, periodDesc: "PRIMO QUADRIMESTRE", isFinal: false,
+                            dateStart: nil, dateEnd: nil)
+        #expect(period.shortTitle == "1° quadrimestre")
+        #expect(period.title == "Primo Quadrimestre")
+    }
+}
