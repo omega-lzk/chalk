@@ -304,3 +304,73 @@ struct PeriodTests {
         #expect(period.title == "Primo Quadrimestre")
     }
 }
+
+@Suite("Libretto web")
+struct LibrettoWebTests {
+    @Test func configTopLevel() throws {
+        let json = #"{"enableJustA":true,"enableJustR":1,"enableJustU":false,"numDaysStopA":99,"otherInfo":[],"causals":[{"code":"A","usercode":"A","shortdesc":"Salute","longdesc":"Motivi di salute"},{"code":"B","shortdesc":"Famiglia"}]}"#
+        let config = try JSONDecoder().decode(LibrettoConfig.self, from: Data(json.utf8))
+        #expect(config.isEnabled)
+        #expect(config.allows(.absence))
+        #expect(config.allows(.delay))
+        #expect(!config.allows(.exit))
+        #expect(config.causals.map(\.title) == ["Motivi di salute", "Famiglia"])
+    }
+
+    @Test func configInParams() throws {
+        let json = #"{"params":[{"enableJustM":"0","maxPeriodDays":"10","autoApproveA":true}],"causals":[{"code":"C"}],"otherInfo":[{"id":3,"desc":"Certificato"}]}"#
+        let config = try JSONDecoder().decode(LibrettoConfig.self, from: Data(json.utf8))
+        #expect(!config.isEnabled)
+        #expect(!config.allows(.absence))
+        #expect(config.maxPeriodDays == 10)
+        #expect(config.autoApprove[.absence] == true)
+        #expect(config.causals.first?.title == "C")
+        #expect(config.otherInfo.first?.desc == "Certificato")
+    }
+
+    @Test func justificationsDecodeAndMatch() throws {
+        // id come stringa, booleani come 0/1: tollerati.
+        let json = #"[{"evtId":"5","evtType":0,"causalCode":"A","dateStart":"2025-10-02","dateEnd":"2025-10-03","reason":"febbre","isDeletable":1,"isRejected":false,"authorType":"G"}]"#
+        let items = try JSONDecoder().decode([LibrettoJustification].self, from: Data(json.utf8))
+        #expect(items.first?.id == 5)
+        #expect(items.first?.isDeletable == true)
+        #expect(items.first?.isRejected == false)
+        let absences = try fixture("absences", as: AbsencesEnvelope.self).events
+        #expect(items.first?.covers(absences[0]) == true)   // ABA0 del 3/10
+        #expect(items.first?.covers(absences[1]) == false)  // ritardo del 7/10
+    }
+
+    @Test func requestBody() throws {
+        let day = try #require(CVDate.day("2026-11-09"))
+        let time = try #require(CVDate.dateTime("2026-11-09T11:20:00+01:00"))
+        let absence = JustificationRequest(kind: .absence, causalCode: "B", start: day, reason: "  Visita  ", time: time, pickup: "Mamma")
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(absence)) as! [String: Any]
+        #expect(encoded["evtType"] as? Int == 0)
+        #expect(encoded["dateStart"] as? String == "2026-11-09")
+        #expect(encoded["dateEnd"] as? String == "2026-11-09")
+        #expect(encoded["reason"] as? String == "Visita")
+        #expect(encoded["time"] == nil)
+        #expect(encoded["pickup"] == nil)
+
+        let exit = JustificationRequest(kind: .exit, causalCode: "C", start: day, end: day.addingTimeInterval(86_400 * 3),
+                                        reason: "Uscita", otherInfo: [3], time: time, pickup: " Papà ")
+        let e = try JSONSerialization.jsonObject(with: JSONEncoder().encode(exit)) as! [String: Any]
+        #expect(e["evtType"] as? Int == 2)
+        #expect(e["dateEnd"] as? String == "2026-11-09") // ritardi e uscite: un giorno solo
+        #expect(e["time"] as? String == "11:20")
+        #expect(e["pickup"] as? String == "Papà")
+        #expect((e["otherInfo"] as? [[String: Int]])?.first?["id"] == 3)
+    }
+
+    @Test func formEncodesSpecialCharacters() {
+        let body = String(decoding: LibrettoWebClient.form(["uid": "G123", "pwd": "a&b=c+d è"]), as: UTF8.self)
+        #expect(body == "pwd=a%26b%3Dc%2Bd%20%C3%A8&uid=G123")
+    }
+
+    @Test func absenceJustificationState() throws {
+        let json = #"[{"evtId":1,"evtCode":"ABA0","evtDate":"2025-10-03","isJustified":false},{"evtId":2,"evtCode":"ABA0","evtDate":"2025-10-04","isJustified":false,"webJustifStatus":1},{"evtId":3,"evtCode":"ABR0","evtDate":"2025-10-05","isJustified":true,"webJustifStatus":1}]"#
+        let list = try JSONDecoder().decode([Absence].self, from: Data(json.utf8))
+        #expect(list.map(\.needsJustification) == [true, false, false])
+        #expect(list.map(\.isJustificationPending) == [false, true, false])
+    }
+}
