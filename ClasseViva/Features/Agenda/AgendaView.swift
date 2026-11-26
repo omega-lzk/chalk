@@ -67,7 +67,7 @@ struct AgendaView: View {
                 ScrollView([.horizontal, .vertical]) {
                     HStack(alignment: .top, spacing: spacing) {
                         ForEach(days, id: \.self) { day in
-                            DayColumn(day: day, events: events(on: day), tasks: tasks(on: day))
+                            DayColumn(day: day, lessons: state.lessons(on: day), events: events(on: day), tasks: tasks(on: day))
                                 .frame(width: width)
                         }
                     }
@@ -127,7 +127,7 @@ struct AgendaView: View {
             TabView(selection: $selectedDay) {
                 ForEach(days, id: \.self) { day in
                     ScrollView {
-                        DayPage(events: events(on: day), tasks: tasks(on: day))
+                        DayPage(lessons: state.lessons(on: day), events: events(on: day), tasks: tasks(on: day))
                             .padding(16)
                     }
                     .tag(day)
@@ -188,6 +188,7 @@ struct AgendaView: View {
 private struct DayColumn: View {
     @Environment(AppState.self) private var state
     let day: Date
+    let lessons: [DayLesson]
     let events: [AgendaEvent]
     let tasks: [ClassroomTask]
 
@@ -204,6 +205,14 @@ private struct DayColumn: View {
                     .background { if isToday { Capsule().fill(Color.accentColor.gradient) } }
             }
             .padding(.bottom, 2)
+
+            if !lessons.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(lessons) { LessonRow(lesson: $0, compact: true) }
+                }
+                .padding(.bottom, 4)
+                Divider()
+            }
 
             if events.isEmpty && tasks.isEmpty {
                 Text("Niente in agenda").font(.callout).foregroundStyle(.tertiary)
@@ -268,17 +277,33 @@ private struct WeekStrip: View {
     }
 }
 
-/// Il contenuto di un giorno, a tutta larghezza.
+/// Il contenuto di un giorno, a tutta larghezza: prima le ore di lezione, poi i compiti.
 private struct DayPage: View {
     @Environment(AppState.self) private var state
+    let lessons: [DayLesson]
     let events: [AgendaEvent]
     let tasks: [ClassroomTask]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if events.isEmpty && tasks.isEmpty {
+            if lessons.isEmpty && events.isEmpty && tasks.isEmpty {
                 ContentUnavailableView("Niente in agenda", systemImage: "calendar")
                     .padding(.top, 60)
+            }
+            if !lessons.isEmpty {
+                SectionLabel(title: "Lezioni")
+                VStack(spacing: 0) {
+                    ForEach(lessons) { lesson in
+                        LessonRow(lesson: lesson, compact: false)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                        if lesson.id != lessons.last?.id { Divider().padding(.leading, 66) }
+                    }
+                }
+                .tileBackground()
+            }
+            if !lessons.isEmpty && !(events.isEmpty && tasks.isEmpty) {
+                SectionLabel(title: "Compiti").padding(.top, 10)
             }
             ForEach(events) { event in
                 EventTile(event: event, subject: state.subject(for: event))
@@ -293,7 +318,83 @@ private struct DayPage: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
+
+/// Titolo piccolo di una parte della pagina ("Lezioni", "Compiti").
+private struct SectionLabel: View {
+    let title: String
+    var body: some View {
+        Text(title)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .textCase(.uppercase)
+            .padding(.leading, 4)
+    }
+}
 #endif
+
+/// Un'ora di lezione: ora e orario, materia, argomento, docenti. Grigia se è solo prevista dall'orario.
+private struct LessonRow: View {
+    let lesson: DayLesson
+    /// Colonna stretta del Mac: ora e materia sulla stessa riga.
+    let compact: Bool
+    @State private var expanded = false
+
+    private var tint: Color { lesson.isPlanned ? .secondary : Palette.subject(lesson.subject) }
+    private var topic: String { lesson.topics.joined(separator: "\n") }
+    private var isLong: Bool { topic.count > 90 || lesson.topics.count > 1 }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(lesson.hoursLabel)
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(lesson.isPlanned ? .secondary : .primary)
+                if let start = lesson.start, !compact {
+                    Text(Fmt.minutes(start)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: compact ? 38 : 44, alignment: .leading)
+
+            RoundedRectangle(cornerRadius: 1.5)
+                .fill(lesson.isPlanned ? AnyShapeStyle(.quaternary) : AnyShapeStyle(tint.gradient))
+                .frame(width: 3)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(lesson.subject)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(tint)
+                        .lineLimit(1)
+                    if let kind = lesson.kind { Pill(text: kind, tint: lesson.isPlanned ? .secondary : tint) }
+                    Spacer(minLength: 0)
+                    if compact, let start = lesson.start {
+                        Text(Fmt.minutes(start)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                }
+                if !topic.isEmpty {
+                    Text(topic)
+                        .font(.callout)
+                        .foregroundStyle(lesson.isPlanned ? .secondary : .primary)
+                        .lineLimit(expanded ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                if !lesson.teachers.isEmpty {
+                    Text(lesson.teachers.joined(separator: ", "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .contentShape(.rect)
+        .onTapGesture { if isLong { withAnimation(.smooth(duration: 0.25)) { expanded.toggle() } } }
+        .contextMenu {
+            if !topic.isEmpty { Button("Copia argomento", systemImage: "doc.on.doc") { Clipboard.copy(topic) } }
+        }
+    }
+}
 
 private struct EventTile: View {
     let event: AgendaEvent
@@ -357,7 +458,7 @@ private struct TaskTile: View {
         let tint = Palette.subject(task.subject)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
-                Image(systemName: "tray.and.arrow.up.fill").font(.caption2)
+                Image.symbol("classroom").font(.caption2)
                 Text(task.subject).lineLimit(1)
                 Spacer(minLength: 4)
                 if task.hasDueTime, let due = task.due { Text(Fmt.time(due)).monospacedDigit() }

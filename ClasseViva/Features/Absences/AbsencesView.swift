@@ -23,9 +23,9 @@ extension Absence.Kind {
 
     var tint: Color {
         switch self {
-        case .absence: Color(red: 0.90, green: 0.30, blue: 0.35)
-        case .delay, .shortDelay: Color(red: 0.95, green: 0.60, blue: 0.15)
-        case .exit: Color(red: 0.35, green: 0.45, blue: 0.95)
+        case .absence: Palette.negative
+        case .delay, .shortDelay: Palette.warning
+        case .exit: Palette.info
         case .other: .secondary
         }
     }
@@ -55,10 +55,10 @@ struct AbsencesView: View {
                     tile(absences.filter { $0.kind == .delay || $0.kind == .shortDelay }.count, "Ritardi", kind: .delay)
                     tile(absences.filter { $0.kind == .exit }.count, "Uscite", kind: .exit)
                     let pending = absences.filter { state.justificationState($0) == .toJustify }.count
-                    Card(tint: pending > 0 ? .orange : nil) {
+                    Card(tint: pending > 0 ? Palette.warning : nil) {
                         VStack(alignment: .leading, spacing: 4) {
                             Image(systemName: pending > 0 ? "exclamationmark.bubble.fill" : "checkmark.bubble.fill")
-                                .foregroundStyle(pending > 0 ? .orange : .green)
+                                .foregroundStyle(pending > 0 ? Palette.warning : Palette.positive)
                             Text("\(pending)").font(.system(size: 30, weight: .bold, design: .rounded))
                             Text("Da giustificare").font(.caption).foregroundStyle(.secondary)
                         }
@@ -169,23 +169,23 @@ struct AbsencesView: View {
     @ViewBuilder private func justification(_ absence: Absence) -> some View {
         switch state.justificationState(absence) {
         case .justified:
-            Pill(text: absence.justifReasonDesc?.capitalizedFirst ?? "Giustificata", tint: .green)
+            Pill(text: absence.justifReasonDesc?.capitalizedFirst ?? "Giustificata", tint: Palette.positive)
         case .pending:
-            Pill(text: "In attesa", tint: .blue)
+            Pill(text: "In attesa", tint: Palette.info)
         case .rejected(let reason):
             HStack(spacing: 6) {
-                Pill(text: "Rifiutata", tint: .red).help(reason ?? "")
+                Pill(text: "Rifiutata", tint: Palette.negative).help(reason ?? "")
                 if state.canJustify(absence) { justifyButton(absence) }
             }
         case .toJustify:
-            if state.canJustify(absence) { justifyButton(absence) } else { Pill(text: "Da giustificare", tint: .orange) }
+            if state.canJustify(absence) { justifyButton(absence) } else { Pill(text: "Da giustificare", tint: Palette.warning) }
         }
     }
 
     private func justifyButton(_ absence: Absence) -> some View {
         Button("Giustifica") { justifying = absence }
             .buttonStyle(.borderedProminent)
-            .tint(.orange)
+            .tint(Palette.warning)
             .controlSize(.small)
     }
 }
@@ -198,11 +198,11 @@ private struct LibrettoAccessCard: View {
     let parent: () -> Void
 
     var body: some View {
-        Card(tint: .orange) {
+        Card(tint: Palette.warning) {
             VStack(alignment: .leading, spacing: 12) {
-                CardHeader(title: "Giustificazioni", symbol: "signature", tint: .orange)
+                CardHeader(title: "Giustificazioni", symbol: "signature", tint: Palette.warning)
                 if let error = state.librettoError, state.librettoAccess != .student {
-                    Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                    Text(error).font(.callout).foregroundStyle(Palette.negative).fixedSize(horizontal: false, vertical: true)
                 }
                 let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                                        : AnyLayout(HStackLayout(spacing: 10))
@@ -212,7 +212,7 @@ private struct LibrettoAccessCard: View {
                             .frame(maxWidth: isCompact ? .infinity : nil)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(.orange)
+                    .tint(Palette.warning)
                     Button(action: parent) {
                         Label("Accesso genitore", systemImage: "person.2")
                             .frame(maxWidth: isCompact ? .infinity : nil)
@@ -288,7 +288,7 @@ private struct JustificationsCard: View {
                     Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(2)
                 }
                 if case .rejected(let reason?) = state.status(of: item), !reason.isEmpty {
-                    Text(reason).font(.caption).foregroundStyle(.red)
+                    Text(reason).font(.caption).foregroundStyle(Palette.negative)
                 }
             }
             Spacer(minLength: 8)
@@ -319,9 +319,9 @@ private struct JustificationsCard: View {
 
     @ViewBuilder private func status(_ item: LibrettoJustification) -> some View {
         switch state.status(of: item) {
-        case .pending: Pill(text: "In attesa", tint: .blue)
-        case .approved: Pill(text: "Approvata", tint: .green)
-        case .rejected: Pill(text: "Rifiutata", tint: .red)
+        case .pending: Pill(text: "In attesa", tint: Palette.info)
+        case .approved: Pill(text: "Approvata", tint: Palette.positive)
+        case .rejected: Pill(text: "Rifiutata", tint: Palette.negative)
         }
     }
 }

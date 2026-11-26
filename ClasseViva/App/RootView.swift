@@ -48,7 +48,7 @@ struct MainView: View {
             List(selection: Binding($state.section)) {
                 Section {
                     ForEach(AppSection.allCases) { section in
-                        Label(section.title, systemImage: section.symbol)
+                        section.label
                             .badge(badge(for: section))
                             .tag(section)
                     }
@@ -112,9 +112,9 @@ struct MainView: View {
         @Bindable var state = state
         return TabView(selection: $state.section) {
             ForEach(AppSection.allCases) { section in
-                Tab(section.title, systemImage: section.symbol, value: section) {
+                Tab(value: section) {
                     stack { SectionView(section: section) }
-                }
+                } label: { section.label }
                 .badge(badge(for: section))
             }
         }
@@ -124,9 +124,9 @@ struct MainView: View {
     private var phoneTabs: some View {
         TabView(selection: $phoneTab) {
             ForEach(Self.phoneSections) { section in
-                Tab(section.title, systemImage: section.symbol, value: PhoneTab.section(section)) {
+                Tab(value: PhoneTab.section(section)) {
                     stack { SectionView(section: section) }
-                }
+                } label: { section.label }
                 .badge(badge(for: section))
             }
             Tab("Altro", systemImage: "ellipsis", value: PhoneTab.more) {
@@ -134,7 +134,7 @@ struct MainView: View {
                     List {
                         ForEach(Self.moreSections) { section in
                             NavigationLink(value: section) {
-                                Label(section.title, systemImage: section.symbol)
+                                section.label
                             }
                             .badge(badge(for: section))
                         }
@@ -229,7 +229,7 @@ private struct SidebarFooter: View {
                     .foregroundStyle(.secondary)
             } else if state.calendarError != nil {
                 Label("Calendario non sincronizzato", systemImage: "calendar.badge.exclamationmark")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Palette.warning)
             }
             if let updated = state.snapshot.updatedAt {
                 Text("Aggiornato \(updated.formatted(.relative(presentation: .named).locale(Fmt.locale)))")
@@ -251,7 +251,7 @@ private struct ErrorBanner: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
             Text(message).font(.callout)
             Button("Chiudi", systemImage: "xmark", action: dismiss)
                 .labelStyle(.iconOnly)
