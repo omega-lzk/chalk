@@ -286,7 +286,10 @@ final class AppState {
         guard let classDesc else { return nil }
         do {
             guard let file = try await TimetableSource.fetch(from: notices, client: client) else { return nil }
-            let timetable = try TimetableParser.parse(url: file, classDesc: classDesc)
+            // Lettura del PDF fuori dal thread principale: sull'iPhone bloccava l'interfaccia per secondi.
+            let timetable = try await Task.detached(priority: .utility) {
+                try TimetableParser.parse(url: file, classDesc: classDesc)
+            }.value
             Log.app.info("orario \(timetable.className, privacy: .public): \(timetable.weeklyHours, privacy: .public) ore")
             return timetable
         } catch {
