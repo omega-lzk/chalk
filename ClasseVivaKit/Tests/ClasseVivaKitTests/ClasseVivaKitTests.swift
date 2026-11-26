@@ -259,3 +259,48 @@ struct InsightsTests {
         #expect(leavingIRC.maxAbsentHours == 256)
     }
 }
+
+@Suite("Dati demo")
+struct DemoDataTests {
+    /// La demo deve riempire tutte le sezioni: se un modello cambia e il JSON non si decodifica più, fallisce qui.
+    @Test(arguments: ["2026-09-30T10:00:00+02:00", "2026-09-01T08:00:00+02:00", "2027-01-15T18:00:00+01:00"])
+    func fillsEverySection(_ when: String) throws {
+        let now = try #require(CVDate.dateTime(when))
+        let snapshot = DemoData.snapshot(now: now)
+        #expect(snapshot.timetable?.weeklyHours == 32)
+        #expect(snapshot.timetable?.weekdays == [2, 3, 4, 5, 6])
+        #expect(snapshot.agenda.count > 10)
+        #expect(snapshot.agenda.contains { $0.category == .test })
+        #expect(snapshot.agenda.contains { $0.category == .homework })
+        #expect(snapshot.grades.filter(\.countsTowardAverage).count > 20)
+        #expect(snapshot.grades.average != nil)
+        #expect(snapshot.absences.count == 5)
+        #expect(snapshot.notices.contains { !$0.isRead })
+        #expect(snapshot.classroom.contains { !$0.isDone })
+        #expect(snapshot.periods.count == 2)
+        #expect(snapshot.classDesc == DemoData.className)
+
+        // Le materie delle annotazioni si ricavano dai docenti inventati.
+        let resolver = SubjectResolver(timetable: snapshot.timetable, lessons: snapshot.yearLessons)
+        let verifica = try #require(snapshot.agenda.first { $0.text.hasPrefix("Verifica scritta") })
+        #expect(resolver.subject(for: verifica) == "Matematica")
+    }
+
+    @Test func absenceHoursFromDemo() {
+        let now = CVDate.dateTime("2026-11-20T10:00:00+01:00")!
+        let snapshot = DemoData.snapshot(now: now)
+        let stats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: snapshot.timetable)
+        #expect(stats.heldHours > 0)
+        #expect(stats.absentHours > 0)
+    }
+}
+
+@Suite("Periodi")
+struct PeriodTests {
+    @Test func shortTitle() {
+        let period = Period(periodCode: "Q1", periodPos: 1, periodDesc: "PRIMO QUADRIMESTRE", isFinal: false,
+                            dateStart: nil, dateEnd: nil)
+        #expect(period.shortTitle == "1° quadrimestre")
+        #expect(period.title == "Primo Quadrimestre")
+    }
+}
