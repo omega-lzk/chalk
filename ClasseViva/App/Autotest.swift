@@ -39,10 +39,12 @@ final class HangMonitor: @unchecked Sendable {
 
 /// Autotest della CI (`-autotest` sul simulatore): percorso completo come al primo accesso, con dati di
 /// un anno intero, salvataggio e sincronizzazione del Calendario veri. Stampa il resoconto e chiude l'app:
-/// codice 1 se l'interfaccia si è bloccata più di mezzo secondo.
+/// codice 1 se l'interfaccia si è bloccata più di un secondo. Il simulatore della CI gira su Mac virtuali
+/// senza accelerazione grafica: il primo disegno di una schermata costa lì molto più che su un iPhone,
+/// quindi i rallentamenti tra 250 ms e 1 s vengono riportati ma non fanno fallire la build.
 @MainActor
 enum Autotest {
-    static let limitMilliseconds = 500
+    static let limitMilliseconds = 1000
 
     static func run(_ state: AppState) async {
         let monitor = HangMonitor()
