@@ -238,6 +238,8 @@ public struct NoticeReply: Codable, Sendable, Hashable {
     public var replText: String?
     public var replSign: Bool?
 
+    enum CodingKeys: String, CodingKey { case replJoin, replText, replSign }
+
     public init(replJoin: Bool? = nil, replText: String? = nil, replSign: Bool? = nil) {
         self.replJoin = replJoin
         self.replText = replText
