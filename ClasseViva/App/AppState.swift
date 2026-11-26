@@ -620,7 +620,8 @@ final class AppState {
 
     /// Apre la nota sul registro (risulta letta, come dal sito) e ne tiene il testo.
     func read(_ note: DisciplinaryNote) async throws {
-        let text = isDemo ? nil : try await client.read(note)
+        var text: String?
+        if !isDemo { text = try await client.read(note) }
         guard let index = snapshot.notes.firstIndex(where: { $0.evtId == note.evtId }) else { return }
         snapshot.notes[index].readStatus = true
         if let text { snapshot.notes[index].evtText = text }
