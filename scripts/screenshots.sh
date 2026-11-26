@@ -30,7 +30,7 @@ if best: print(best[1])
 }
 
 shoot_ios() {
-  local kind="$1" prefix="$2" udid
+  local kind="$1" prefix="$2" appearance="${3:-light}" udid
   udid="$(simulator "$kind")"
   if [[ -z "$udid" ]]; then echo "nessun simulatore $kind"; return; fi
   echo "▸ $kind: $udid"
@@ -38,6 +38,7 @@ shoot_ios() {
   xcrun simctl bootstatus "$udid" -b >/dev/null
   xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 \
     --wifiBars 3 --cellularBars 4 2>/dev/null
+  xcrun simctl ui "$udid" appearance "$appearance" 2>/dev/null
   xcrun simctl install "$udid" "$DD/Build/Products/Debug-iphonesimulator/ClasseViva.app"
   # Il primo avvio è lento (e il sistema mostra i suoi avvisi): uno a vuoto.
   xcrun simctl launch "$udid" "$BUNDLE_ID" -demo >/dev/null
@@ -72,6 +73,8 @@ shoot_mac() {
 
 if [[ -d "$DD/Build/Products/Debug-iphonesimulator/ClasseViva.app" ]]; then
   shoot_ios iPhone iphone
+  # Anche in modalità scura: alcuni effetti (il vetro) si comportano diversamente.
+  shoot_ios iPhone iphone-dark dark
   shoot_ios iPad ipad
 else
   echo "app iOS non compilata"
