@@ -18,7 +18,7 @@ struct GradesView: View {
     @Environment(\.isCompact) private var isCompact
 
     private var filtered: [Grade] {
-        state.snapshot.grades.filter { periodPos == nil || $0.periodPos == periodPos }
+        state.grades.filter { periodPos == nil || $0.periodPos == periodPos }
     }
 
     /// Tutte le materie della classe (dall'orario), anche senza voti, più quelle che compaiono nei voti.
@@ -26,7 +26,7 @@ struct GradesView: View {
         let byName = Dictionary(grouping: filtered) { SubjectNames.base($0.subject) }
         var names = Set(byName.keys)
         for slot in state.snapshot.timetable?.slots ?? [] { names.insert(SubjectNames.base(slot.subject)) }
-        names.remove("Supplenza")
+        names.subtract(["Supplenza", "Religione", "Sostegno"])
         return names.map { SubjectSummary(name: $0, grades: byName[$0] ?? []) }
             .sorted { a, b in
                 if a.grades.isEmpty != b.grades.isEmpty { return !a.grades.isEmpty }
