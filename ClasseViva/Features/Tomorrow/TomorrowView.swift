@@ -344,7 +344,7 @@ private struct StatsStrip: View {
         let unread = state.snapshot.notices.filter { !$0.isRead }.count
         let lastGrade = state.snapshot.grades.first
 
-        GlassEffectContainer(spacing: 12) {
+        Group {
             TileRow(spacing: 12) {
                 Stat(value: Fmt.average(average), label: "Media generale", tint: Palette.grade(average)) { state.section = .grades }
                 if let lastGrade {
@@ -378,7 +378,7 @@ private struct StatsStrip: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
+            .tileBackground()
         }
     }
 }
