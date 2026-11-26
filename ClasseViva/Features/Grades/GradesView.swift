@@ -139,7 +139,7 @@ private struct SummaryStrip: View {
         let best = graded.max { ($0.average ?? 0) < ($1.average ?? 0) }
         let below = graded.filter { ($0.average ?? 10) < 6 }
         let last = grades.first
-        GlassEffectContainer(spacing: 12) {
+        Group {
             TileRow(spacing: 12) {
                 tile(Fmt.average(overall), "Media generale", tint: Palette.grade(overall))
                 tile(best.map { Fmt.average($0.average) } ?? "–", best.map { "Migliore · \($0.name)" } ?? "Migliore materia",
@@ -162,7 +162,7 @@ private struct SummaryStrip: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        .tileBackground()
     }
 }
 
