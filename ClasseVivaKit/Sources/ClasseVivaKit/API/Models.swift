@@ -146,9 +146,15 @@ public struct Absence: Codable, Sendable, Hashable, Identifiable {
     public let evtValue: Int?
     public let isJustified: Bool?
     public let justifReasonDesc: String?
+    /// Giustificazione inviata dal libretto web: 1 = in attesa che il docente la approvi.
+    public let webJustifStatus: Int?
 
     public var id: Int { evtId }
     public var date: Date? { CVDate.day(evtDate) }
+
+    /// Da giustificare e senza una richiesta già in attesa.
+    public var needsJustification: Bool { isJustified == false && webJustifStatus != 1 }
+    public var isJustificationPending: Bool { isJustified != true && webJustifStatus == 1 }
 
     public enum Kind: Sendable, CaseIterable { case absence, delay, shortDelay, exit, other }
 

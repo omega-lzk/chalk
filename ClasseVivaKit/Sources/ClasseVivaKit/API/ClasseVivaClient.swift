@@ -164,7 +164,7 @@ public actor ClasseVivaClient {
         return dir
     }()
 
-    private static func dump(_ data: Data, path: String, contentType: String?) {
+    static func dump(_ data: Data, path: String, contentType: String?) {
         guard let dir = dumpDirectory else { return }
         let ext = contentType?.contains("json") == true ? "json" : (contentType?.contains("pdf") == true ? "pdf" : "bin")
         let name = path.replacingOccurrences(of: "/", with: "_")

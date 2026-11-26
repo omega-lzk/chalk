@@ -223,6 +223,27 @@ public enum DemoData {
         return result
     }
 
+    // MARK: Libretto web
+
+    /// Le causali tipiche delle scuole ClasseViva.
+    public static let librettoConfig = LibrettoConfig(causals: [
+        LibrettoCausal(code: "A", shortdesc: "Salute", longdesc: "Motivi di salute"),
+        LibrettoCausal(code: "AC", shortdesc: "Salute + certificato", longdesc: "Motivi di salute con certificato medico"),
+        LibrettoCausal(code: "B", shortdesc: "Famiglia", longdesc: "Motivi di famiglia"),
+        LibrettoCausal(code: "C", shortdesc: "Altro", longdesc: "Altri motivi"),
+        LibrettoCausal(code: "D", shortdesc: "Trasporti", longdesc: "Problemi di trasporto")
+    ])
+
+    /// Nella demo l'invio non va in rete: la giustificazione compare "in attesa" come farebbe quella vera.
+    public static func justification(for request: JustificationRequest, id: Int) -> LibrettoJustification {
+        let json: [String: Any] = [
+            "evtId": id, "evtType": request.evtType.rawValue, "causalCode": request.causalCode,
+            "dateStart": request.dateStart, "dateEnd": request.dateEnd, "reason": request.reason,
+            "isEditable": true, "isDeletable": true, "isRejected": false, "authorType": "G"
+        ]
+        return try! JSONDecoder().decode(LibrettoJustification.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
     // MARK: Bacheca
 
     private static func notices(now: Date) -> [[String: Any]] {
