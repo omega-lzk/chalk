@@ -35,6 +35,7 @@ struct AbsencesView: View {
     @Environment(AppState.self) private var state
     @Environment(\.isCompact) private var isCompact
     @State private var justifying: Absence?
+    @State private var creating = false
     @State private var withdrawing: LibrettoJustification?
     @State private var withdrawError: String?
 
@@ -62,6 +63,10 @@ struct AbsencesView: View {
                     }
                 }
 
+                if !state.justifications.isEmpty {
+                    JustificationsCard(withdraw: { withdrawing = $0 })
+                }
+
                 if absences.isEmpty {
                     ContentUnavailableView("Presenza perfetta", systemImage: "hand.thumbsup",
                                            description: Text("Nessuna assenza, ritardo o uscita registrati."))
@@ -83,8 +88,19 @@ struct AbsencesView: View {
         }
         .navigationTitle("Assenze")
         .task { await state.loadLibretto() }
+        .toolbar {
+            if state.canCreateJustifications {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Nuova giustificazione", systemImage: "plus") { creating = true }
+                        .help("Nuova giustificazione, anche in anticipo")
+                }
+            }
+        }
         .sheet(item: $justifying) { absence in
             JustifySheet(absence: absence)
+        }
+        .sheet(isPresented: $creating) {
+            JustifySheet(absence: nil)
         }
         .confirmationDialog("Annullare la giustificazione?", isPresented: Binding(
             get: { withdrawing != nil }, set: { if !$0 { withdrawing = nil } }
@@ -141,19 +157,7 @@ struct AbsencesView: View {
         case .justified:
             Pill(text: absence.justifReasonDesc?.capitalizedFirst ?? "Giustificata", tint: .green)
         case .pending:
-            let sent = state.justification(for: absence)
-            Menu {
-                if let sent, sent.isDeletable {
-                    Button("Annulla giustificazione", systemImage: "arrow.uturn.backward", role: .destructive) { withdrawing = sent }
-                }
-            } label: {
-                Pill(text: "In attesa", tint: .blue)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .disabled(sent?.isDeletable != true)
+            Pill(text: "In attesa", tint: .blue)
         case .rejected(let reason):
             HStack(spacing: 6) {
                 Pill(text: "Rifiutata", tint: .red).help(reason ?? "")
@@ -169,6 +173,79 @@ struct AbsencesView: View {
             .buttonStyle(.borderedProminent)
             .tint(.orange)
             .controlSize(.small)
+    }
+}
+
+/// Le giustificazioni inviate dal libretto web (anche in anticipo): stato e annullamento.
+private struct JustificationsCard: View {
+    @Environment(AppState.self) private var state
+    let withdraw: (LibrettoJustification) -> Void
+
+    var body: some View {
+        let items = state.sortedJustifications
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Giustificazioni").font(.title3.weight(.semibold))
+            Card(padding: 6) {
+                VStack(spacing: 0) {
+                    ForEach(items) { item in
+                        row(item)
+                        if item.id != items.last?.id { Divider().padding(.leading, 60) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func row(_ item: LibrettoJustification) -> some View {
+        let kind = (item.evtType ?? .absence).absenceKind
+        let causal = state.librettoConfig?.causals.first { $0.code == item.causalCode }?.title ?? item.causalCode
+        return HStack(alignment: .top, spacing: 14) {
+            Image(systemName: kind.symbol)
+                .foregroundStyle(kind.tint)
+                .frame(width: 34, height: 34)
+                .background(kind.tint.opacity(0.13), in: .rect(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(kind.title).font(.headline)
+                Text(dates(item)).font(.caption).foregroundStyle(.secondary)
+                if let detail = [causal, item.reason].compactMap({ $0?.nilIfEmpty }).joined(separator: " · ").nilIfEmpty {
+                    Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                }
+                if case .rejected(let reason?) = state.status(of: item), !reason.isEmpty {
+                    Text(reason).font(.caption).foregroundStyle(.red)
+                }
+            }
+            Spacer(minLength: 8)
+            status(item)
+            if item.isDeletable {
+                Menu {
+                    Button("Annulla giustificazione", systemImage: "arrow.uturn.backward", role: .destructive) { withdraw(item) }
+                } label: {
+                    Image(systemName: "ellipsis.circle").foregroundStyle(.secondary)
+                }
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
+                .menuIndicator(.hidden)
+                .fixedSize()
+            }
+        }
+        .padding(12)
+    }
+
+    /// "Lunedì 23 novembre", "dal 23 al 25 novembre", con l'ora per ritardi e uscite.
+    private func dates(_ item: LibrettoJustification) -> String {
+        guard let start = item.startDate else { return item.dateStart ?? "" }
+        var text = Fmt.long(start)
+        if let end = item.endDate, end > start { text = "Dal \(Fmt.dayMonth(start)) al \(Fmt.dayMonth(end))" }
+        if let time = item.time?.nilIfEmpty { text += " · \(time)" }
+        return text
+    }
+
+    @ViewBuilder private func status(_ item: LibrettoJustification) -> some View {
+        switch state.status(of: item) {
+        case .pending: Pill(text: "In attesa", tint: .blue)
+        case .approved: Pill(text: "Approvata", tint: .green)
+        case .rejected: Pill(text: "Rifiutata", tint: .red)
+        }
     }
 }
 

@@ -234,6 +234,15 @@ public enum DemoData {
         LibrettoCausal(code: "D", shortdesc: "Trasporti", longdesc: "Problemi di trasporto")
     ])
 
+    /// Una giustificazione già inviata in anticipo: un'uscita fra qualche giorno di scuola.
+    public static func justifications(now: Date = .now) -> [LibrettoJustification] {
+        let day = schoolDays(3, 10, now: now)[1]
+        let time = cal.date(byAdding: .minute, value: 11 * 60 + 10, to: day)!
+        let request = JustificationRequest(kind: .exit, causalCode: "B", start: day, reason: "Visita medica già prenotata",
+                                           time: time, pickup: "Mamma")
+        return [justification(for: request, id: 980_001)]
+    }
+
     /// Nella demo l'invio non va in rete: la giustificazione compare "in attesa" come farebbe quella vera.
     public static func justification(for request: JustificationRequest, id: Int) -> LibrettoJustification {
         let json: [String: Any] = [
