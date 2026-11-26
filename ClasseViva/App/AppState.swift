@@ -521,10 +521,33 @@ final class AppState {
         justifications.first { $0.covers(absence) }
     }
 
+    enum SentJustificationStatus: Equatable {
+        case pending, approved, rejected(String?)
+    }
+
+    /// Approvata quando l'evento corrispondente risulta giustificato sul registro.
+    func status(of justification: LibrettoJustification) -> SentJustificationStatus {
+        if justification.isRejected { return .rejected(justification.rejectReason) }
+        if snapshot.absences.contains(where: { justification.covers($0) && $0.isJustified == true }) { return .approved }
+        return .pending
+    }
+
+    /// Le più recenti (e quelle in anticipo) in cima.
+    var sortedJustifications: [LibrettoJustification] {
+        justifications.sorted { ($0.startDate ?? .distantPast, $0.id) > ($1.startDate ?? .distantPast, $1.id) }
+    }
+
+    /// Il libretto web è attivo per questo account: si possono creare giustificazioni.
+    var canCreateJustifications: Bool {
+        guard let config = librettoConfig else { return false }
+        return JustificationKind.allCases.contains(where: config.allows)
+    }
+
     /// Configurazione e giustificazioni inviate. Si carica aprendo Assenze (fa un login web a parte).
     func loadLibretto() async {
         if isDemo {
             librettoConfig = DemoData.librettoConfig
+            if justifications.isEmpty { justifications = DemoData.justifications() }
             return
         }
         guard let credentials = KeychainStore.load(), let studentId = await client.session?.studentId else { return }
