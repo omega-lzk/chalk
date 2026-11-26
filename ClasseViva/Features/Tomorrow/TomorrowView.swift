@@ -339,7 +339,7 @@ private struct StatsStrip: View {
     @Environment(AppState.self) private var state
 
     var body: some View {
-        let average = state.grades.average
+        let average = state.grades.generalAverage
         let stats = state.absenceStats
         let unread = state.snapshot.notices.filter { !$0.isRead }.count
         let lastGrade = state.grades.first

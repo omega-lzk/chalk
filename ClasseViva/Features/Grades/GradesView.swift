@@ -134,7 +134,7 @@ private struct SummaryStrip: View {
     let subjects: [SubjectSummary]
 
     var body: some View {
-        let overall = grades.average
+        let overall = grades.generalAverage
         let graded = subjects.filter { $0.average != nil }
         let best = graded.max { ($0.average ?? 0) < ($1.average ?? 0) }
         let below = graded.filter { ($0.average ?? 10) < 6 }
@@ -196,21 +196,14 @@ private struct GeneralGradesChart: View {
             .sorted { ($0.grade.date ?? .distantPast) < ($1.grade.date ?? .distantPast) }
     }
 
+    /// Come la "Media generale" in alto: a ogni voto, la media delle medie delle materie fino a quel giorno.
     private var trend: [OverallTrendPoint] {
-        var total = 0.0
-        var totalWeight = 0.0
-
-        return points
-            .filter(\.grade.countsTowardAverage)
-            .enumerated()
-            .compactMap { index, point in
-                guard let value = point.grade.decimalValue, let date = point.grade.date else { return nil }
-                // Stessi pesi della "Media generale" in alto (peso mancante o nullo = 1).
-                let weight = (point.grade.weightFactor ?? 1) > 0 ? (point.grade.weightFactor ?? 1) : 1
-                total += value * weight
-                totalWeight += weight
-                return OverallTrendPoint(date: date, average: total / totalWeight, index: index)
-            }
+        let counted = points.filter(\.grade.countsTowardAverage)
+        return counted.indices.compactMap { index in
+            guard let date = counted[index].grade.date,
+                  let average = counted[...index].map(\.grade).generalAverage else { return nil }
+            return OverallTrendPoint(date: date, average: average, index: index)
+        }
     }
 
     var body: some View {

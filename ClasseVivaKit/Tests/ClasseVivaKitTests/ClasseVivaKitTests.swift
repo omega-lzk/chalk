@@ -530,3 +530,19 @@ struct NotesDocumentsTests {
         #expect(SubjectNames.name(forClasseViva: "TECNOLOGIE E PROGETTAZIONE DI SISTEMI INFORMATICI E DI TELECOMUNICAZIONI") == "TPSIT")
     }
 }
+
+@Suite("Media generale")
+struct GeneralAverageTests {
+    /// Come ClasseViva: media delle medie delle materie, pesi in percentuale, voti "noAverage" esclusi.
+    @Test func averageOfSubjectAverages() throws {
+        func grade(_ id: Int, _ subject: String, _ value: Double, weight: Double = 100, noAverage: Bool = false) -> String {
+            #"{"evtId":\#(id),"evtDate":"2025-10-10","subjectDesc":"\#(subject)","decimalValue":\#(value),"weightFactor":\#(weight),"noAverage":\#(noAverage),"color":"green"}"#
+        }
+        let json = "[" + [grade(1, "MATEMATICA", 8), grade(2, "MATEMATICA", 8), grade(3, "MATEMATICA", 8),
+                          grade(4, "STORIA", 4), grade(5, "STORIA", 10, noAverage: true),
+                          grade(6, "INGLESE", 6, weight: 50), grade(7, "INGLESE", 9, weight: 100)].joined(separator: ",") + "]"
+        let grades = try JSONDecoder().decode([Grade].self, from: Data(json.utf8))
+        // Matematica 8, Storia 4, Inglese (6·50 + 9·100) / 150 = 8 → (8 + 4 + 8) / 3
+        #expect(abs((grades.generalAverage ?? 0) - 20.0 / 3) < 1e-9)
+    }
+}

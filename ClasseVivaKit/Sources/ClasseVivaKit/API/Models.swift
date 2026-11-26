@@ -111,6 +111,8 @@ public struct Grade: Codable, Sendable, Hashable, Identifiable {
     public let periodDesc: String?
     public let componentDesc: String?
     public let weightFactor: Double?
+    /// Il docente l'ha escluso dalla media (oltre ai voti blu).
+    public let noAverage: Bool?
 
     public var id: Int { evtId }
     public var date: Date? { CVDate.day(evtDate) }
@@ -118,7 +120,7 @@ public struct Grade: Codable, Sendable, Hashable, Identifiable {
 
     /// Un voto "conta" se ha un valore numerico, non è annullato e non è blu (non fa media).
     public var countsTowardAverage: Bool {
-        decimalValue != nil && canceled != true && color?.lowercased() != "blue"
+        decimalValue != nil && canceled != true && noAverage != true && color?.lowercased() != "blue"
     }
 }
 
@@ -126,13 +128,24 @@ struct GradesEnvelope: Decodable { let grades: [Grade] }
 
 public extension Array where Element == Grade {
     /// Media ponderata sui voti che fanno media; nil se non ce ne sono.
+    /// Il peso arriva in percentuale (100 = peso pieno): un peso mancante vale come pieno.
     var average: Double? {
         let valid = filter(\.countsTowardAverage)
-        let weights = valid.map { ($0.weightFactor ?? 1) > 0 ? ($0.weightFactor ?? 1) : 1 }
+        let full = valid.contains { ($0.weightFactor ?? 0) > 1 } ? 100.0 : 1.0
+        let weights = valid.map { ($0.weightFactor ?? 0) > 0 ? $0.weightFactor! : full }
         let total = weights.reduce(0, +)
         guard total > 0 else { return nil }
         let sum = zip(valid, weights).reduce(0) { $0 + ($1.0.decimalValue ?? 0) * $1.1 }
         return sum / total
+    }
+
+    /// Media generale come la calcola ClasseViva: la media delle medie delle materie
+    /// (ogni materia pesa uguale, qualunque sia il numero dei suoi voti).
+    var generalAverage: Double? {
+        let bySubject = Dictionary(grouping: self) { SubjectNames.base($0.subject) }
+        let averages = bySubject.values.compactMap(\.average)
+        guard !averages.isEmpty else { return nil }
+        return averages.reduce(0, +) / Double(averages.count)
     }
 }
 
