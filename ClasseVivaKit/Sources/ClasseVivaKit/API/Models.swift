@@ -259,6 +259,3 @@ extension String {
         return t.isEmpty ? nil : t
     }
 }
-// Backward compatibility for stray references
-public typealias AgendaLesson = Lesson
-
