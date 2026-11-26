@@ -8,7 +8,7 @@ import BackgroundTasks
 #endif
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case tomorrow, agenda, homework, grades, absences, noticeboard
+    case tomorrow, agenda, homework, grades, absences, notes, documents, noticeboard
 
     var id: Self { self }
 
@@ -19,6 +19,8 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .homework: "Classroom"
         case .grades: "Voti"
         case .absences: "Assenze"
+        case .notes: "Note"
+        case .documents: "Pagelle"
         case .noticeboard: "Bacheca"
         }
     }
@@ -30,6 +32,8 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .homework: "classroom"
         case .grades: "chart.line.uptrend.xyaxis"
         case .absences: "figure.walk.departure"
+        case .notes: "exclamationmark.bubble"
+        case .documents: "doc.text"
         case .noticeboard: "megaphone"
         }
     }
@@ -48,6 +52,9 @@ enum IRCChoice: String, CaseIterable, Identifiable {
         case .leaves: "Esco da scuola"
         }
     }
+
+    /// Chi non si avvale della religione.
+    var isNonAdherent: Bool { self != .attends }
 
     var annualHours: Int {
         self == .leaves ? AbsenceStats.instituteAnnualHoursLeavingIRC : AbsenceStats.instituteAnnualHours
@@ -287,6 +294,8 @@ final class AppState {
             async let notices = client.noticeboard()
             async let periods = client.periods()
             async let card = try? client.card()
+            async let notes = try? client.notes()
+            async let documents = try? client.documents()
 
             var next = snapshot
             next.agenda = try await agenda.sorted { ($0.begin ?? .distantPast) < ($1.begin ?? .distantPast) }
@@ -296,6 +305,19 @@ final class AppState {
             next.notices = try await notices.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
             next.periods = try await periods
             if let card = await card { next.card = card }
+            if let notes = await notes {
+                // Il testo di una nota aperta dall'app resta anche se l'elenco lo manda vuoto.
+                let known = Dictionary(next.notes.map { ($0.evtId, $0.evtText) }, uniquingKeysWith: { a, _ in a })
+                next.notes = notes.map { note in
+                    var note = note
+                    if note.text.isEmpty, let text = known[note.evtId] ?? nil { note.evtText = text }
+                    return note
+                }
+            }
+            if let documents = await documents {
+                next.documents = documents.documents
+                next.schoolReports = documents.reports
+            }
             if let session = await client.session, !session.displayName.isEmpty {
                 next.studentName = session.displayName
             }
@@ -546,6 +568,9 @@ final class AppState {
 
     // MARK: Presa visione e adesione
 
+    /// Voti senza religione: la sezione Voti e le medie la escludono sempre (si valuta con un giudizio).
+    var grades: [Grade] { snapshot.grades.filter { SubjectNames.base($0.subject) != "Religione" } }
+
     /// Ancora da confermare: chiede presa visione o adesione e non risulta già data.
     func needsConfirmation(_ notice: Notice) -> Bool {
         let reply = snapshot.noticeReplies[notice.pubId]
@@ -586,6 +611,19 @@ final class AppState {
         if let index = snapshot.notices.firstIndex(where: { $0.pubId == notice.pubId }) {
             snapshot.notices[index].readStatus = true
         }
+        persist(snapshot)
+    }
+
+    // MARK: Note
+
+    var unreadNotes: Int { snapshot.notes.filter { !$0.isRead }.count }
+
+    /// Apre la nota sul registro (risulta letta, come dal sito) e ne tiene il testo.
+    func read(_ note: DisciplinaryNote) async throws {
+        let text = isDemo ? nil : try await client.read(note)
+        guard let index = snapshot.notes.firstIndex(where: { $0.evtId == note.evtId }) else { return }
+        snapshot.notes[index].readStatus = true
+        if let text { snapshot.notes[index].evtText = text }
         persist(snapshot)
     }
 
