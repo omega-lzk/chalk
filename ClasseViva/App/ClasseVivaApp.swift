@@ -16,7 +16,10 @@ struct ClasseVivaApp: App {
                 .environment(state)
                 .tint(Palette.event)
                 .frame(minWidth: 900, minHeight: 600)
-                .task { await state.bootstrap() }
+                .task {
+                    await state.bootstrap()
+                    if state.isAutotest { await Autotest.run(state) }
+                }
         }
         .defaultSize(width: 1180, height: 780)
         .windowToolbarStyle(.unified)
@@ -43,7 +46,10 @@ struct ClasseVivaApp: App {
             RootView()
                 .environment(state)
                 .tint(Palette.event)
-                .task { await state.bootstrap() }
+                .task {
+                    await state.bootstrap()
+                    if state.isAutotest { await Autotest.run(state) }
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
