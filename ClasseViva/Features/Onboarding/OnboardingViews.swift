@@ -137,77 +137,85 @@ struct CalendarOnboardingView: View {
         ZStack {
             OnboardingBackground()
 
-            VStack(spacing: 24) {
-                VStack(spacing: 10) {
-                    Image(systemName: "calendar.badge.plus")
-                        .font(.system(size: 40, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 84, height: 84)
-                        .glassEffect(.regular.tint(.white.opacity(0.15)), in: .rect(cornerRadius: 24))
-                    Text(state.studentFirstName.isEmpty ? "Benvenuto!" : "Ciao \(state.studentFirstName)!")
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Text("Porta agenda e compiti nell'app Calendario:\nli vedrai su iPhone, Mac e Apple Watch.")
-                        .multilineTextAlignment(.center)
-                        .font(.title3)
-                        .foregroundStyle(.white.opacity(0.85))
-                }
+            // Scorrevole: su un iPhone piccolo il riquadro supera lo schermo e i pulsanti finirebbero fuori.
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(spacing: 24) {
+                        VStack(spacing: 10) {
+                            Image(systemName: "calendar.badge.plus")
+                                .font(.system(size: 40, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 84, height: 84)
+                                .glassEffect(.regular.tint(.white.opacity(0.15)), in: .rect(cornerRadius: 24))
+                            Text(state.studentFirstName.isEmpty ? "Benvenuto!" : "Ciao \(state.studentFirstName)!")
+                                .font(.system(size: 30, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white)
+                            Text("Porta agenda e compiti nell'app Calendario:\nli vedrai su iPhone, Mac e Apple Watch.")
+                                .multilineTextAlignment(.center)
+                                .font(.title3)
+                                .foregroundStyle(.white.opacity(0.85))
+                        }
 
-                VStack(alignment: .leading, spacing: 16) {
-                    FeatureRow(symbol: "calendar", tint: Palette.event,
-                               title: "ClasseViva – Agenda", detail: "Verifiche, compiti assegnati e annotazioni, con la materia")
-                    FeatureRow(symbol: "book.closed.fill", tint: Palette.homework,
-                               title: "ClasseViva – Compiti", detail: "Le consegne di Google Classroom, con avviso la sera prima")
+                        VStack(alignment: .leading, spacing: 16) {
+                            FeatureRow(symbol: "calendar", tint: Palette.event,
+                                       title: "ClasseViva – Agenda", detail: "Verifiche, compiti assegnati e annotazioni, con la materia")
+                            FeatureRow(symbol: "book.closed.fill", tint: Palette.homework,
+                                       title: "ClasseViva – Compiti", detail: "Le consegne di Google Classroom, con avviso la sera prima")
 
-                    Divider()
+                            Divider()
 
-                    if granted {
-                        Toggle("Includi i compiti di Classroom", isOn: $includeHomework)
-                        if sources.count > 1 {
-                            Picker("Account", selection: $sourceID) {
-                                Text("Automatico").tag("")
-                                ForEach(sources) { Text($0.title).tag($0.id) }
+                            if granted {
+                                Toggle("Includi i compiti di Classroom", isOn: $includeHomework)
+                                if sources.count > 1 {
+                                    Picker("Account", selection: $sourceID) {
+                                        Text("Automatico").tag("")
+                                        ForEach(sources) { Text($0.title).tag($0.id) }
+                                    }
+                                }
+                                Button {
+                                    Task { await state.finishCalendarOnboarding(enableSync: true) }
+                                } label: {
+                                    Text("Sincronizza e inizia").frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.glassProminent)
+                                .controlSize(.large)
+                                .keyboardShortcut(.defaultAction)
+                            } else {
+                                if denied {
+                                    Text(CalendarSyncError.accessDenied.localizedDescription)
+                                        .font(.callout)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Button {
+                                    Task {
+                                        granted = await state.calendar.requestAccess()
+                                        denied = !granted
+                                        if granted { sources = state.calendar.availableSources() }
+                                    }
+                                } label: {
+                                    Text("Consenti accesso al Calendario").frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.glassProminent)
+                                .controlSize(.large)
+                                .keyboardShortcut(.defaultAction)
                             }
-                        }
-                        Button {
-                            Task { await state.finishCalendarOnboarding(enableSync: true) }
-                        } label: {
-                            Text("Sincronizza e inizia").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glassProminent)
-                        .controlSize(.large)
-                        .keyboardShortcut(.defaultAction)
-                    } else {
-                        if denied {
-                            Text(CalendarSyncError.accessDenied.localizedDescription)
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                        }
-                        Button {
-                            Task {
-                                granted = await state.calendar.requestAccess()
-                                denied = !granted
-                                if granted { sources = state.calendar.availableSources() }
-                            }
-                        } label: {
-                            Text("Consenti accesso al Calendario").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glassProminent)
-                        .controlSize(.large)
-                        .keyboardShortcut(.defaultAction)
-                    }
 
-                    Button("Non ora") {
-                        Task { await state.finishCalendarOnboarding(enableSync: false) }
+                            Button("Non ora") {
+                                Task { await state.finishCalendarOnboarding(enableSync: false) }
+                            }
+                            .buttonStyle(.borderless)
+                            .frame(maxWidth: .infinity)
+                        }
+                        .padding(24)
+                        .frame(maxWidth: 420)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 28))
                     }
-                    .buttonStyle(.borderless)
-                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 32)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
                 }
-                .padding(24)
-                .frame(maxWidth: 420)
-                .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(.horizontal, 20)
         }
         .onAppear {
             granted = state.calendar.hasAccess
