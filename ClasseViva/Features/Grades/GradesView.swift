@@ -61,6 +61,7 @@ struct GradesView: View {
             VStack(alignment: .leading, spacing: 18) {
                 header
                 SummaryStrip(grades: filtered, subjects: subjects)
+                GeneralGradesChart(grades: filtered, subjects: subjects)
                 if subjects.isEmpty {
                     ContentUnavailableView("Nessun voto", systemImage: "star",
                                            description: Text("I voti compariranno qui appena i docenti li registrano."))
@@ -90,31 +91,38 @@ struct GradesView: View {
     private var regularBody: some View {
         let subjects = subjects
         let selected = subjects.first { $0.name == selection } ?? subjects.first { !$0.grades.isEmpty } ?? subjects.first
-        return VStack(alignment: .leading, spacing: 18) {
-            header
+        return ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 18) {
+                header
 
-            SummaryStrip(grades: filtered, subjects: subjects)
+                SummaryStrip(grades: filtered, subjects: subjects)
+                GeneralGradesChart(grades: filtered, subjects: subjects)
 
-            if subjects.isEmpty {
-                ContentUnavailableView("Nessun voto", systemImage: "star",
-                                       description: Text("I voti compariranno qui appena i docenti li registrano."))
-            } else {
-                HStack(alignment: .top, spacing: 18) {
-                    SubjectList(subjects: subjects, selection: selected?.name) { name in
-                        withAnimation(.smooth(duration: 0.25)) { selection = name }
+                if subjects.isEmpty {
+                    ContentUnavailableView("Nessun voto", systemImage: "star",
+                                           description: Text("I voti compariranno qui appena i docenti li registrano."))
+                } else {
+                    HStack(alignment: .top, spacing: 18) {
+                        SubjectList(subjects: subjects, selection: selected?.name) { name in
+                            withAnimation(.smooth(duration: 0.25)) { selection = name }
+                        }
+                        .frame(width: 300)
+                        .frame(minHeight: 520, maxHeight: 520)
+
+                        if let selected {
+                            SubjectDetail(subject: selected)
+                                .id(selected.name)
+                                .frame(minHeight: 520)
+                                .transition(.opacity)
+                        }
                     }
-                    .frame(width: 300)
-
-                    if let selected {
-                        SubjectDetail(subject: selected)
-                            .id(selected.name)
-                            .transition(.opacity)
-                    }
+                    .frame(minHeight: 520, alignment: .top)
                 }
-                .frame(maxHeight: .infinity, alignment: .top)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .pagePadding()
+        .scrollIndicators(.visible)
         .navigationTitle("Voti")
     }
 }
@@ -155,6 +163,135 @@ private struct SummaryStrip: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .glassEffect(.regular, in: .rect(cornerRadius: 18))
+    }
+}
+
+// MARK: - Andamento generale
+
+private struct GradePlotPoint: Identifiable {
+    let grade: Grade
+    let subject: String
+
+    var id: Int { grade.id }
+}
+
+private struct OverallTrendPoint: Identifiable {
+    let date: Date
+    let average: Double
+    let index: Int
+
+    var id: Int { index }
+}
+
+private struct GeneralGradesChart: View {
+    let grades: [Grade]
+    let subjects: [SubjectSummary]
+    @Environment(\.isCompact) private var isCompact
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var points: [GradePlotPoint] {
+        grades
+            .filter { $0.decimalValue != nil && $0.canceled != true && $0.date != nil }
+            .map { GradePlotPoint(grade: $0, subject: SubjectNames.base($0.subject)) }
+            .sorted { ($0.grade.date ?? .distantPast) < ($1.grade.date ?? .distantPast) }
+    }
+
+    private var trend: [OverallTrendPoint] {
+        var total = 0.0
+        var totalWeight = 0.0
+
+        return points
+            .filter(\.grade.countsTowardAverage)
+            .enumerated()
+            .compactMap { index, point in
+                guard let value = point.grade.decimalValue, let date = point.grade.date else { return nil }
+                let weight = max(point.grade.weightFactor ?? 1, 1)
+                total += value * weight
+                totalWeight += weight
+                return OverallTrendPoint(date: date, average: total / totalWeight, index: index)
+            }
+    }
+
+    var body: some View {
+        if points.isEmpty {
+            EmptyView()
+        } else {
+            let trendColor = colorScheme == .dark ? Color.white : Color.black
+            Card(tint: Palette.grade(trend.last?.average), padding: 14) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Chart {
+                        RuleMark(y: .value("Sufficienza", 6))
+                            .foregroundStyle(.secondary.opacity(0.45))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+
+                        ForEach(points) { point in
+                            if let date = point.grade.date, let value = point.grade.decimalValue {
+                                LineMark(
+                                    x: .value("Data", date),
+                                    y: .value("Voto", value),
+                                    series: .value("Materia", point.subject)
+                                )
+                                .interpolationMethod(.monotone)
+                                .foregroundStyle(Palette.subject(point.subject).opacity(0.72))
+                                .lineStyle(StrokeStyle(lineWidth: 1.5))
+
+                                PointMark(
+                                    x: .value("Data", date),
+                                    y: .value("Voto", value)
+                                )
+                                .foregroundStyle(Palette.subject(point.subject))
+                                .symbolSize(38)
+                            }
+                        }
+
+                        // Disegnata per ultima: resta visivamente sopra alle serie delle materie.
+                        ForEach(trend) { point in
+                            LineMark(
+                                x: .value("Data", point.date),
+                                y: .value("Media generale", point.average),
+                                series: .value("Serie", "Media generale")
+                            )
+                            .interpolationMethod(.monotone)
+                            .foregroundStyle(trendColor)
+                            .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+
+                            PointMark(
+                                x: .value("Data", point.date),
+                                y: .value("Media generale", point.average)
+                            )
+                            .foregroundStyle(trendColor)
+                            .symbolSize(48)
+                        }
+                    }
+                    .chartYScale(domain: 0...10)
+                    .chartYAxis { AxisMarks(values: [0, 2, 4, 6, 8, 10]) }
+                    .chartLegend(.hidden)
+                    .frame(height: isCompact ? 230 : 270)
+
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 12) {
+                            legendDot("Media generale", color: trendColor)
+                            ForEach(subjects.filter { subject in
+                                points.contains(where: { $0.subject == subject.name })
+                            }) { subject in
+                                legendDot(subject.name, color: subject.color)
+                            }
+                        }
+                    }
+                    .scrollIndicators(.never)
+                }
+            }
+        }
+    }
+
+    private func legendDot(_ title: String, color: Color) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
     }
 }
 

@@ -62,17 +62,17 @@ scripts/test.sh
 
 ## Google Classroom
 
-Serve un Client ID OAuth di tipo **iOS** con Bundle ID `local.classeviva.mac` e la Google Classroom API attiva
+Serve un Client ID OAuth di tipo **iOS** con Bundle ID `me.eurus.newreg` e la Google Classroom API attiva
 (lo stesso Client ID vale per Mac, iPhone e iPad).
 L'app spiega i passaggi nella sezione Compiti. Pubblica la schermata di consenso: in modalità "Test" Google revoca l'accesso ogni 7 giorni.
 
 ## Debug
 
 ```bash
-/usr/bin/log stream --predicate 'subsystem == "local.classeviva.mac"' --level debug
+/usr/bin/log stream --predicate 'subsystem == "me.eurus.newreg"' --level debug
 ```
 
 Con `open --env CLASSEVIVA_DUMP=1 ClasseViva.app` le risposte grezze dell'API vengono salvate in
-`~/Library/Containers/local.classeviva.mac/Data/Library/Caches/ClasseViva/raw/`.
+`~/Library/Containers/me.eurus.newreg/Data/Library/Caches/ClasseViva/raw/`.
 
 Se Spaggiari cambia gli header dell'API, aggiorna `ClasseVivaKit/Sources/ClasseVivaKit/API/APIConstants.swift`.
