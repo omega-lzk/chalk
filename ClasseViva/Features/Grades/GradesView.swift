@@ -205,7 +205,8 @@ private struct GeneralGradesChart: View {
             .enumerated()
             .compactMap { index, point in
                 guard let value = point.grade.decimalValue, let date = point.grade.date else { return nil }
-                let weight = max(point.grade.weightFactor ?? 1, 1)
+                // Stessi pesi della "Media generale" in alto (peso mancante o nullo = 1).
+                let weight = (point.grade.weightFactor ?? 1) > 0 ? (point.grade.weightFactor ?? 1) : 1
                 total += value * weight
                 totalWeight += weight
                 return OverallTrendPoint(date: date, average: total / totalWeight, index: index)
