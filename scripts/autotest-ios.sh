@@ -1,6 +1,6 @@
 #!/bin/bash
 # Autotest sul simulatore iPhone: avvia l'app con -autotest (dati demo di un anno, salvataggio e Calendario
-# veri), aspetta il resoconto e fallisce se l'interfaccia si è bloccata più di mezzo secondo.
+# veri), aspetta il resoconto e fallisce se l'interfaccia si è bloccata più di un secondo.
 # Uso: scripts/autotest-ios.sh   (dopo aver compilato per il simulatore in build/DD)
 set -uo pipefail
 cd "$(dirname "$0")/.."

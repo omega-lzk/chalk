@@ -1,7 +1,7 @@
 name: CI
 
 # A ogni push: test del pacchetto, build per macOS e per il simulatore iOS, autotest su iPhone simulato
-# (percorso completo con dati di un anno; fallisce se l'interfaccia si blocca più di mezzo secondo).
+# (percorso completo con dati di un anno; fallisce se l'interfaccia si blocca più di un secondo).
 # Screenshot della demo (~12 minuti, i minuti macOS contano ×10) solo su richiesta:
 # "[shots]" nel messaggio del commit, oppure avvio manuale da Actions › CI › Run workflow.
 # Gli screenshot finiscono nel branch `ci-screenshots` (solo dati inventati).
