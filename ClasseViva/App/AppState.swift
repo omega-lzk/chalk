@@ -172,7 +172,13 @@ final class AppState {
         // Su iOS può partire sia dalla finestra sia da un aggiornamento in background.
         guard phase == .launching, !isBootstrapping else { return }
         if isDemo {
-            loadDemo()
+            // L'autotest genera un anno di dati: fuori dal thread principale, come il caricamento vero.
+            if isAutotest {
+                let full = await Task.detached(priority: .userInitiated) { DemoData.snapshot(full: true) }.value
+                loadDemo(full)
+            } else {
+                loadDemo()
+            }
             return
         }
         isBootstrapping = true
@@ -188,8 +194,8 @@ final class AppState {
         await refresh()
     }
 
-    func loadDemo() {
-        snapshot = DemoData.snapshot(full: isAutotest)
+    func loadDemo(_ data: Snapshot? = nil) {
+        snapshot = data ?? DemoData.snapshot(full: isAutotest)
         classroomEmail = "giulia.esempio@scuola.example"
         section = Self.launchSection ?? .tomorrow
         // L'autotest parte dalla schermata del Calendario, come un primo accesso vero.
