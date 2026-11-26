@@ -8,9 +8,10 @@ on:
   push:
     branches: [main, main-1zi8sm]
 
+# Niente cancel-in-progress: un push senza [ipa] (job saltato) non deve annullare un IPA in costruzione.
 concurrency:
   group: ipa-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   ipa:
