@@ -84,12 +84,16 @@ struct AgendaView: View {
     /// Lunedì–venerdì dell'anno scolastico (dai 30 giorni scorsi in poi), una pagina ciascuno.
     private static let pageWeekdays = 2...6
 
+    /// Quattro settimane indietro e dieci avanti: abbastanza per sfogliare, poche pagine da preparare.
     private static func pageDays() -> [Date] {
         let cal = CVDate.calendar
         let range = CVDate.agendaRange()
+        let today = cal.startOfDay(for: .now)
+        let first = max(cal.startOfDay(for: range.start), cal.date(byAdding: .day, value: -28, to: today)!)
+        let last = min(range.end, cal.date(byAdding: .day, value: 70, to: today)!)
         var days: [Date] = []
-        var day = cal.startOfDay(for: range.start)
-        while day <= range.end {
+        var day = first
+        while day <= last {
             if pageWeekdays.contains(cal.component(.weekday, from: day)) { days.append(day) }
             day = cal.date(byAdding: .day, value: 1, to: day)!
         }
