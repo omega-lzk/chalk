@@ -203,7 +203,26 @@ public enum DemoData {
         ]
     }
 
-    /// Le lezioni firmate dall'inizio dell'anno: servono per ore svolte e materie dei docenti.
+    /// Argomenti inventati, per materia: scorrono giorno dopo giorno.
+    private static let topics: [String: [String]] = [
+        "ITA": ["I Promessi sposi: capitoli 7 e 8", "Analisi del testo: \"Il cinque maggio\"", "Il romanzo storico",
+                "Correzione del tema argomentativo"],
+        "STO": ["La Restaurazione e il Congresso di Vienna", "I moti del 1820-21", "Il Risorgimento: Mazzini e Garibaldi"],
+        "MAT": ["Funzioni esponenziali", "Logaritmi e proprietà", "Equazioni logaritmiche: esercizi", "Correzione della verifica"],
+        "INF": ["Modello relazionale e chiavi", "SQL: SELECT con JOIN", "Forme normali: 1NF, 2NF, 3NF", "GROUP BY e HAVING"],
+        "L.INF": ["Laboratorio: creazione del database della biblioteca", "Laboratorio: query su MySQL"],
+        "SISRETI": ["Il modello ISO/OSI", "Indirizzamento IPv4 e subnetting", "Protocolli di livello trasporto: TCP e UDP"],
+        "L.SIS.RETI": ["Laboratorio: configurazione di uno switch con Packet Tracer", "Laboratorio: cablaggio e test dei cavi"],
+        "TPSIT": ["Processi e thread", "Socket TCP in Java", "Architettura client/server"],
+        "L.TPSIT": ["Laboratorio: server multithread", "Laboratorio: chat con i socket"],
+        "TELECOM": ["Segnali analogici e digitali", "Modulazione AM e FM", "L'oscilloscopio: misure"],
+        "ING": ["Unit 4: present perfect vs past simple", "Reading: \"The digital revolution\"", "Listening and vocabulary"],
+        "Sc.Mot.": ["Pallavolo: fondamentali", "Test di resistenza", "Atletica: corsa veloce"],
+        "REL": ["Etica e tecnologia", "Il volontariato"]
+    ]
+
+    /// Le lezioni firmate dall'inizio dell'anno (più le prime due ore di oggi): servono per l'Agenda,
+    /// le ore svolte e le materie dei docenti.
     private static func lessons(now: Date, full: Bool = false) -> [[String: Any]] {
         let start = CVDate.schoolYearStart(containing: now)
         let back = max(0, cal.dateComponents([.day], from: start, to: cal.startOfDay(for: now)).day ?? 0)
@@ -211,15 +230,24 @@ public enum DemoData {
         var id = 600_000
         let days = full ? 150 : min(back, 60)
         guard days > 0 else { return [] }
-        for date in schoolDays(-days, -1, now: now) {
+        for (index, date) in (schoolDays(-days, 0, now: now)).enumerated() {
+            let isToday = cal.isDate(date, inSameDayAs: now)
             var hour = 1
             for (code, span, teachers, _) in week[cal.component(.weekday, from: date)] ?? [] {
-                id += 1
-                result.append([
-                    "evtId": id, "evtDate": dayString(date), "classDesc": className, "evtCode": "LSF0",
-                    "evtHPos": hour, "evtDuration": span, "authorName": teachers[0],
-                    "subjectDesc": SubjectNames.name(forCode: code).uppercased(), "lessonType": "Lezione"
-                ])
+                if isToday && hour > 2 { break }
+                let list = topics[code] ?? []
+                let topic = list.isEmpty ? nil : list[(index + hour) % list.count]
+                for (position, teacher) in teachers.enumerated() {
+                    id += 1
+                    var lesson: [String: Any] = [
+                        "evtId": id, "evtDate": dayString(date), "classDesc": className, "evtCode": "LSF0",
+                        "evtHPos": hour, "evtDuration": span, "authorName": teacher,
+                        "subjectDesc": SubjectNames.base(SubjectNames.name(forCode: code)).uppercased(),
+                        "lessonType": position == 0 ? (code.hasPrefix("L.") ? "Laboratorio" : "Lezione") : "Compresenza"
+                    ]
+                    if let topic { lesson["lessonArg"] = topic }
+                    result.append(lesson)
+                }
                 hour += span
             }
         }

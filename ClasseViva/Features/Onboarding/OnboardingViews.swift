@@ -75,7 +75,7 @@ struct LoginView: View {
                     if let error {
                         Label(error, systemImage: "exclamationmark.circle.fill")
                             .font(.callout)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Palette.negative)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .transition(.opacity)
                     }

@@ -54,12 +54,14 @@ shoot_ios() {
 # Sul Mac è l'app a salvare la propria finestra (vedi WindowSnapshot.swift): la scrive nel suo
 # contenitore sandbox, da cui la si copia.
 shoot_mac() {
+  local prefix="${1:-mac}" extra=()
+  [[ "$prefix" == *dark* ]] && extra=(-dark)
   local app="$DD/Build/Products/Debug/ClasseViva.app"
   [[ -d "$app" ]] || { echo "app Mac non compilata"; return; }
-  echo "▸ Mac"
+  echo "▸ $prefix"
   for section in "${SECTIONS[@]}"; do
     # Avviata direttamente (non con `open`) per vedere nel log dove scrive l'immagine.
-    "$app/Contents/MacOS/ClasseViva" -demo -section "$section" -snapshot "snapshot-$section.png" &
+    "$app/Contents/MacOS/ClasseViva" -demo -section "$section" -snapshot "snapshot-$section.png" ${extra[@]+"${extra[@]}"} &
     local pid=$!
     for _ in $(seq 1 30); do kill -0 $pid 2>/dev/null || break; sleep 1; done
     kill $pid 2>/dev/null
@@ -67,17 +69,19 @@ shoot_mac() {
     local file
     file=$(ls -t "$HOME/Library/Containers/$BUNDLE_ID/Data/Library/Caches/snapshot-$section.png" \
                  "$HOME/Library/Caches/snapshot-$section.png" 2>/dev/null | head -1)
-    if [[ -n "$file" ]]; then mv "$file" "$OUT/mac-$section.png"; else echo "manca mac-$section"; fi
+    if [[ -n "$file" ]]; then mv "$file" "$OUT/$prefix-$section.png"; else echo "manca $prefix-$section"; fi
   done
 }
 
 if [[ -d "$DD/Build/Products/Debug-iphonesimulator/ClasseViva.app" ]]; then
-  shoot_ios iPhone iphone
-  # Anche in modalità scura: alcuni effetti (il vetro) si comportano diversamente.
+  # Prima la modalità scura: è il tema principale.
   shoot_ios iPhone iphone-dark dark
+  shoot_ios iPad ipad-dark dark
+  shoot_ios iPhone iphone
   shoot_ios iPad ipad
 else
   echo "app iOS non compilata"
 fi
-shoot_mac
+shoot_mac mac-dark
+shoot_mac mac
 ls -1 "$OUT"

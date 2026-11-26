@@ -90,7 +90,7 @@ private struct DeliveriesCard: View {
         Card(tint: Palette.homework) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    CardHeader(title: "Compiti da consegnare", symbol: "book.closed.fill", tint: Palette.homework)
+                    CardHeader(title: "Classroom", symbol: "classroom", tint: Palette.homework)
                     if !tasks.isEmpty { ProgressRing(done: done, total: tasks.count) }
                 }
                 if !state.isClassroomConnected {
@@ -142,10 +142,10 @@ private struct ProgressRing: View {
                 Circle().stroke(.quaternary, lineWidth: 4)
                 Circle()
                     .trim(from: 0, to: progress)
-                    .stroke(progress == 1 ? Color.green : Palette.homework, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .stroke(progress == 1 ? Palette.positive : Palette.homework, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 if progress == 1 {
-                    Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.green)
+                    Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(Palette.positive)
                 }
             }
             .frame(width: 22, height: 22)
@@ -291,7 +291,7 @@ private struct DayLine: View {
                     }
                     ForEach(tasks) { task in
                         UpcomingItem(symbol: state.isDone(task) ? "checkmark.circle.fill" : "tray.and.arrow.up.fill",
-                                     tint: state.isDone(task) ? .green : Palette.homework,
+                                     tint: state.isDone(task) ? Palette.positive : Palette.homework,
                                      kind: "Consegna", subject: task.subject, text: task.title)
                     }
                 }

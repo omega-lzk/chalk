@@ -393,3 +393,73 @@ struct WebSessionTests {
         #expect(try JSONDecoder().decode([WebSessionCookie].self, from: data) == session)
     }
 }
+
+@Suite("Ore del giorno")
+struct DayLessonsTests {
+    private func lesson(_ id: Int, hour: Int, duration: Int = 1, subject: String, teacher: String,
+                        topic: String? = nil, type: String = "Lezione") -> Lesson {
+        Lesson(evtId: id, evtDate: "2026-11-23", classDesc: "4C INFORMATICA", evtCode: "LSF0", evtHPos: hour,
+               evtDuration: duration, authorName: teacher, subjectId: nil, subjectDesc: subject,
+               lessonType: type, lessonArg: topic)
+    }
+
+    private func slot(_ hour: Int, span: Int = 1, code: String, teacher: String = "ROSSI MARIA") -> TimetableSlot {
+        let start = 8 * 60 + 10 + (hour - 1) * 60
+        return TimetableSlot(weekday: 2, hour: hour, span: span, code: code, teachers: [teacher], room: nil,
+                             start: start, end: start + span * 60)
+    }
+
+    /// Docente e compresenza firmano la stessa ora: una riga con due docenti e gli argomenti di entrambi.
+    @Test func mergesCoTeachers() {
+        let result = DayLessons.build(signed: [
+            lesson(1, hour: 3, subject: "INFORMATICA", teacher: "VERDI ANNA", topic: "Query SQL"),
+            lesson(2, hour: 3, subject: "INFORMATICA", teacher: "SARTORI DAVIDE", topic: "Query SQL", type: "Compresenza")
+        ])
+        #expect(result.count == 1)
+        #expect(result[0].teachers == ["Verdi Anna", "Sartori Davide"])
+        #expect(result[0].topics == ["Query SQL"])
+        #expect(result[0].kind == "Compresenza")
+        #expect(result[0].hoursLabel == "3ª")
+    }
+
+    /// Due ore della stessa materia (firmate una per una o con durata 2) diventano un blocco "1ª–2ª".
+    @Test func joinsConsecutiveHours() {
+        let separate = DayLessons.build(signed: [
+            lesson(1, hour: 1, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Logaritmi"),
+            lesson(2, hour: 2, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Logaritmi"),
+            lesson(3, hour: 3, subject: "STORIA", teacher: "ROSSI MARIA")
+        ])
+        #expect(separate.map(\.hoursLabel) == ["1ª–2ª", "3ª"])
+        #expect(separate[0].subject == "Matematica")
+        let long = DayLessons.build(signed: [lesson(1, hour: 4, duration: 2, subject: "INGLESE", teacher: "FONTANA ELENA")])
+        #expect(long.map(\.hoursLabel) == ["4ª–5ª"])
+    }
+
+    /// Argomenti diversi sulle due ore restano due righe.
+    @Test func keepsDifferentTopicsApart() {
+        let result = DayLessons.build(signed: [
+            lesson(1, hour: 1, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Correzione verifica"),
+            lesson(2, hour: 2, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Logaritmi")
+        ])
+        #expect(result.count == 2)
+    }
+
+    /// Oggi: le ore già firmate più quelle ancora da fare, prese dall'orario.
+    @Test func fillsPlannedHours() {
+        let timetable = Timetable(className: "4C", title: "", slots: [slot(1, span: 2, code: "ITA"), slot(3, code: "MAT")])
+        let result = DayLessons.build(signed: [lesson(1, hour: 1, subject: "LINGUA E LETTERATURA ITALIANA", teacher: "ROSSI MARIA")],
+                                      planned: timetable.slots(on: 2), timetable: timetable, weekday: 2)
+        #expect(result.map(\.hoursLabel) == ["1ª", "2ª", "3ª"])
+        #expect(result.map(\.isPlanned) == [false, true, true])
+        #expect(result[0].start == 490)
+        #expect(result[1].start == 550)
+        #expect(result[2].subject == "Matematica")
+    }
+
+    @Test func roundsToHalfGrade() {
+        let cases: [(Double, Double)] = [(5.45, 5.5), (5.24, 5), (5.25, 5.5), (5.74, 5.5), (5.75, 6), (9.8, 10), (6, 6), (3.1, 3)]
+        for (value, expected) in cases {
+            #expect(GradeRounding.halfStep(value) == expected, "\(value)")
+        }
+    }
+}

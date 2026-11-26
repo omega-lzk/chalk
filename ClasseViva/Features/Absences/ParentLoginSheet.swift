@@ -24,7 +24,7 @@ struct ParentLoginSheet: View {
                 if let error {
                     Section {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Palette.negative)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
