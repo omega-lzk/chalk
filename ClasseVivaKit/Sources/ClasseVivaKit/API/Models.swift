@@ -189,6 +189,11 @@ public struct Lesson: Codable, Sendable, Hashable, Identifiable {
     public var id: Int { evtId }
     public var subject: String { subjectDesc?.nonEmpty.map(SubjectNames.name(forClasseViva:)) ?? "Lezione" }
     public var date: Date? { CVDate.day(evtDate) }
+
+    /// Ora firmata dall'insegnante di sostegno (tipo di lezione o materia "Sostegno").
+    public var isSupport: Bool {
+        [lessonType, subjectDesc].contains { $0?.localizedCaseInsensitiveContains("sostegno") == true }
+    }
 }
 
 struct LessonsEnvelope: Decodable { let lessons: [Lesson] }
@@ -206,6 +211,11 @@ public struct Notice: Codable, Sendable, Hashable, Identifiable {
     public let cntValidFrom: String?
     public let cntValidTo: String?
     public let attachments: [Attachment]?
+    /// Cosa chiede la comunicazione: presa visione, adesione, una risposta scritta, un file.
+    public let needSign: Bool?
+    public let needJoin: Bool?
+    public let needReply: Bool?
+    public let needFile: Bool?
 
     public struct Attachment: Codable, Sendable, Hashable, Identifiable {
         public let fileName: String?
@@ -217,6 +227,41 @@ public struct Notice: Codable, Sendable, Hashable, Identifiable {
     public var date: Date? { CVDate.dateTime(pubDT) ?? CVDate.day(cntValidFrom) }
     public var title: String { cntTitle?.nonEmpty ?? "Comunicazione" }
     public var isRead: Bool { readStatus ?? false }
+
+    /// Chiede presa visione o adesione (le due cose che si fanno dall'app).
+    public var asksConfirmation: Bool { needSign == true || needJoin == true }
+}
+
+/// Cosa lo studente ha già risposto a una comunicazione: arriva solo aprendola (`noticeboard/read`).
+public struct NoticeReply: Codable, Sendable, Hashable {
+    public var replJoin: Bool?
+    public var replText: String?
+    public var replSign: Bool?
+
+    public init(replJoin: Bool? = nil, replText: String? = nil, replSign: Bool? = nil) {
+        self.replJoin = replJoin
+        self.replText = replText
+        self.replSign = replSign
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        replJoin = Self.flag(c, .replJoin)
+        replSign = Self.flag(c, .replSign)
+        replText = try? c.decodeIfPresent(String.self, forKey: .replText)
+    }
+
+    /// Il server manda booleani, ma a volte 0/1 o "0"/"1".
+    private static func flag(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> Bool? {
+        if let value = try? c.decodeIfPresent(Bool.self, forKey: key) { return value }
+        if let value = try? c.decodeIfPresent(Int.self, forKey: key) { return value != 0 }
+        if let value = try? c.decodeIfPresent(String.self, forKey: key) { return value == "1" || value.lowercased() == "true" }
+        return nil
+    }
+}
+
+struct NoticeReadEnvelope: Decodable {
+    let reply: NoticeReply?
 }
 
 struct NoticeboardEnvelope: Decodable { let items: [Notice] }

@@ -304,10 +304,12 @@ public enum DemoData {
         return rows.enumerated().map { index, row -> [String: Any] in
             let (back, title, category, read, files) = row
             let attachments: [[String: Any]] = files.enumerated().map { ["fileName": $1, "attachNum": $0 + 1] }
+            // L'assemblea chiede la presa visione, l'uscita didattica l'adesione.
             return [
                 "pubId": 500_000 + index, "pubDT": dateTime(day(-back, from: now), minutes: 9 * 60), "readStatus": read,
                 "evtCode": "CF", "cntTitle": title, "cntCategory": category, "cntHasAttach": !files.isEmpty,
-                "attachments": attachments
+                "attachments": attachments, "needSign": index == 0, "needJoin": index == 1,
+                "needReply": false, "needFile": false
             ]
         }
     }

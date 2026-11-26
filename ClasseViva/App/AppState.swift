@@ -70,6 +70,7 @@ enum Prefs {
     static let googleClientID = "googleClientID"
     static let googleClientSecret = "googleClientSecret"
     static let ircChoice = "ircChoice"
+    static let showSupportLessons = "showSupportLessons"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
@@ -95,6 +96,14 @@ final class AppState {
     var calendarError: String?
     /// Compiti Classroom segnati come fatti solo nell'app (es. quelli senza consegna).
     var doneTasks: Set<String> = []
+
+    /// Ore firmate dall'insegnante di sostegno in Agenda: nascoste se non le si chiede.
+    var showSupportLessons = false {
+        didSet {
+            defaults.set(showSupportLessons, forKey: Prefs.showSupportLessons)
+            rebuildDerived()
+        }
+    }
 
     var ircChoice: IRCChoice = .attends {
         didSet {
@@ -161,6 +170,7 @@ final class AppState {
         isAutotest = demo && AppState.launchedInAutotest
         Prefs.register()
         ircChoice = defaults.string(forKey: Prefs.ircChoice).flatMap { IRCChoice(rawValue: $0) } ?? .attends
+        showSupportLessons = defaults.bool(forKey: Prefs.showSupportLessons)
         if demo { return }
         doneTasks = Set(defaults.stringArray(forKey: Prefs.doneHomework) ?? [])
         if let tokens = GoogleOAuth.storedTokens(), let clientID = googleClientID {
@@ -296,6 +306,7 @@ final class AppState {
             snapshot = next
             persist(next)
             lastError = nil
+            await loadNoticeReplies()
         } catch {
             Log.app.error("aggiornamento fallito: \(error.localizedDescription, privacy: .public)")
             lastError = error.localizedDescription
@@ -336,7 +347,10 @@ final class AppState {
         agendaByDay = Dictionary(grouping: snapshot.agenda.filter { $0.begin != nil }) { cal.startOfDay(for: $0.begin!) }
         tasksByDay = Dictionary(grouping: snapshot.classroom.filter { $0.dueDay != nil }) { $0.dueDay! }
         let timetable = snapshot.timetable
-        signedByDay = Dictionary(grouping: snapshot.yearLessons.filter { $0.date != nil }) { cal.startOfDay(for: $0.date!) }
+        let showSupport = showSupportLessons
+        signedByDay = Dictionary(grouping: snapshot.yearLessons.filter { $0.date != nil && (showSupport || !$0.isSupport) }) {
+            cal.startOfDay(for: $0.date!)
+        }
         lessonsByDay = Dictionary(uniqueKeysWithValues: signedByDay.map { day, lessons in
             (day, DayLessons.build(signed: lessons, timetable: timetable, weekday: cal.component(.weekday, from: day)))
         })
@@ -528,6 +542,51 @@ final class AppState {
         } catch {
             classroomError = error.localizedDescription
         }
+    }
+
+    // MARK: Presa visione e adesione
+
+    /// Ancora da confermare: chiede presa visione o adesione e non risulta già data.
+    func needsConfirmation(_ notice: Notice) -> Bool {
+        let reply = snapshot.noticeReplies[notice.pubId]
+        return (notice.needSign == true && reply?.replSign != true) || (notice.needJoin == true && reply?.replJoin != true)
+    }
+
+    var noticesToConfirm: [Notice] { snapshot.notices.filter(needsConfirmation) }
+
+    /// Le risposte già date arrivano solo aprendo la comunicazione, che la segna come letta: si chiedono
+    /// quindi soltanto per quelle già lette (le altre restano "da confermare" finché non le si apre).
+    private func loadNoticeReplies() async {
+        guard !isDemo else { return }
+        let pending = snapshot.notices.filter { $0.asksConfirmation && $0.isRead && needsConfirmation($0) }.prefix(15)
+        guard !pending.isEmpty else { return }
+        var replies = snapshot.noticeReplies
+        for notice in pending {
+            if let reply = try? await client.reply(to: notice) { replies[notice.pubId] = reply }
+        }
+        guard replies != snapshot.noticeReplies else { return }
+        snapshot.noticeReplies = replies
+        persist(snapshot)
+    }
+
+    /// Conferma presa visione o adesione. Nella demo resta tutto nell'app.
+    func answer(_ notice: Notice, with answer: ClasseVivaClient.NoticeAnswer) async throws {
+        let reply: NoticeReply
+        if isDemo {
+            var local = snapshot.noticeReplies[notice.pubId] ?? NoticeReply()
+            switch answer {
+            case .sign(let accept): local.replSign = accept
+            case .join: local.replJoin = true
+            }
+            reply = local
+        } else {
+            reply = try await client.answer(notice, with: answer)
+        }
+        snapshot.noticeReplies[notice.pubId] = reply
+        if let index = snapshot.notices.firstIndex(where: { $0.pubId == notice.pubId }) {
+            snapshot.notices[index].readStatus = true
+        }
+        persist(snapshot)
     }
 
     /// Aprendo un allegato il server segna la circolare come letta: lo si rispecchia subito.
