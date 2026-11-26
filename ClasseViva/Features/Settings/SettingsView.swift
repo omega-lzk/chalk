@@ -94,7 +94,7 @@ private struct CalendarSettings: View {
                         Button("Concedi…") {
                             Task {
                                 if await state.calendar.requestAccess() {
-                                    sources = state.calendar.availableSources()
+                                    sources = await state.calendar.availableSources()
                                     await state.syncCalendar()
                                 } else if let url = URL(string: Self.privacySettingsURL) {
                                     openURL(url)
@@ -143,14 +143,14 @@ private struct CalendarSettings: View {
             .disabled(!enabled || !state.calendar.hasAccess)
         }
         .formStyle(.grouped)
-        .onAppear { if state.calendar.hasAccess { sources = state.calendar.availableSources() } }
+        .task { if state.calendar.hasAccess { sources = await state.calendar.availableSources() } }
         .onChange(of: enabled) { if enabled { Task { await state.syncCalendar() } } }
         .onChange(of: includeHomework) { Task { await state.syncCalendar() } }
         .onChange(of: homeworkHour) { Task { await state.syncCalendar() } }
         .onChange(of: eventMinutes) { Task { await state.syncCalendar() } }
         .confirmationDialog("Rimuovere i calendari ClasseViva?", isPresented: $confirmRemove) {
             Button("Rimuovi", role: .destructive) {
-                try? state.calendar.removeCalendars()
+                Task { try? await state.calendar.removeCalendars() }
                 enabled = false
                 state.lastSyncReport = nil
             }
