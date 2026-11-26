@@ -3,19 +3,35 @@ import SwiftUI
 
 // MARK: - Colori
 
+extension Color {
+    /// Un colore con due varianti: una per il tema chiaro e una, più luminosa e meno satura, per lo scuro.
+    /// Il tema scuro è quello principale: le varianti scure sono pensate per leggersi sul nero.
+    init(light: (Double, Double, Double), dark: (Double, Double, Double)) {
+        let l = Color(red: light.0, green: light.1, blue: light.2)
+        let d = Color(red: dark.0, green: dark.1, blue: dark.2)
+        #if os(iOS)
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(d) : UIColor(l) })
+        #else
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(d) : NSColor(l)
+        })
+        #endif
+    }
+}
+
 enum Palette {
     /// Tavolozza curata per le materie: tinte distinguibili, sature ma non accese.
     private static let subjects: [Color] = [
-        Color(red: 0.36, green: 0.42, blue: 0.96), // indaco
-        Color(red: 0.96, green: 0.52, blue: 0.22), // arancio
-        Color(red: 0.18, green: 0.70, blue: 0.56), // verde acqua
-        Color(red: 0.88, green: 0.30, blue: 0.48), // lampone
-        Color(red: 0.55, green: 0.38, blue: 0.92), // viola
-        Color(red: 0.14, green: 0.62, blue: 0.86), // azzurro
-        Color(red: 0.86, green: 0.66, blue: 0.10), // senape
-        Color(red: 0.42, green: 0.66, blue: 0.24), // verde oliva
-        Color(red: 0.80, green: 0.36, blue: 0.24), // terracotta
-        Color(red: 0.32, green: 0.52, blue: 0.62)  // ardesia
+        Color(light: (0.36, 0.42, 0.96), dark: (0.53, 0.60, 1.00)), // indaco
+        Color(light: (0.93, 0.48, 0.16), dark: (1.00, 0.64, 0.36)), // arancio
+        Color(light: (0.13, 0.62, 0.50), dark: (0.30, 0.82, 0.68)), // verde acqua
+        Color(light: (0.86, 0.27, 0.46), dark: (1.00, 0.47, 0.62)), // lampone
+        Color(light: (0.53, 0.36, 0.90), dark: (0.70, 0.56, 1.00)), // viola
+        Color(light: (0.11, 0.56, 0.82), dark: (0.36, 0.74, 1.00)), // azzurro
+        Color(light: (0.76, 0.57, 0.04), dark: (0.96, 0.78, 0.30)), // senape
+        Color(light: (0.36, 0.60, 0.20), dark: (0.58, 0.80, 0.40)), // verde oliva
+        Color(light: (0.78, 0.33, 0.22), dark: (0.98, 0.54, 0.42)), // terracotta
+        Color(light: (0.30, 0.49, 0.60), dark: (0.54, 0.72, 0.84))  // ardesia
     ]
 
     /// Stesso nome → stesso colore, a ogni avvio (hashValue di Swift è casuale, quindi djb2).
@@ -25,29 +41,55 @@ enum Palette {
         return subjects[Int(hash % UInt64(subjects.count))]
     }
 
+    // Colori di stato, usati in tutta l'app al posto di quelli di sistema.
+    static let positive = Color(light: (0.15, 0.62, 0.33), dark: (0.36, 0.85, 0.52))
+    static let caution = Color(light: (0.80, 0.56, 0.00), dark: (1.00, 0.80, 0.27))
+    static let warning = Color(light: (0.91, 0.47, 0.07), dark: (1.00, 0.65, 0.30))
+    static let negative = Color(light: (0.85, 0.20, 0.23), dark: (1.00, 0.43, 0.42))
+    static let info = Color(light: (0.20, 0.42, 0.92), dark: (0.47, 0.64, 1.00))
+
+    /// Rosso sotto il 5, giallo per i voti che iniziano per 5, verde dal 6 in su.
     static func grade(_ value: Double?) -> Color {
         guard let value else { return .secondary }
         switch value {
-        case ..<5.5: return Color(red: 0.90, green: 0.26, blue: 0.27)
-        case ..<6: return Color(red: 0.95, green: 0.50, blue: 0.20)
-        case ..<6.5: return Color(red: 0.90, green: 0.68, blue: 0.10)
-        default: return Color(red: 0.20, green: 0.70, blue: 0.40)
+        case ..<5: return negative
+        case ..<6: return caution
+        default: return positive
         }
     }
 
-    /// Verde fino al 15% di ore perse, poi ambra, rosso oltre il 25% (limite di legge).
+    /// Verde fino al 15% di ore perse, poi arancio, rosso oltre il 25% (limite di legge).
     static func absenceTint(_ ratio: Double?) -> Color {
         guard let ratio else { return .secondary }
         switch ratio {
-        case ..<0.15: return Color(red: 0.20, green: 0.70, blue: 0.40)
-        case ..<0.25: return Color(red: 0.95, green: 0.60, blue: 0.15)
-        default: return Color(red: 0.90, green: 0.26, blue: 0.27)
+        case ..<0.15: return positive
+        case ..<0.25: return warning
+        default: return negative
         }
     }
 
-    static let homework = Color(red: 0.98, green: 0.55, blue: 0.20)
-    static let test = Color(red: 0.90, green: 0.30, blue: 0.40)
-    static let event = Color(red: 0.36, green: 0.42, blue: 0.96)
+    static let homework = warning
+    static let test = Color(light: (0.86, 0.24, 0.36), dark: (1.00, 0.47, 0.56))
+    static let event = Color(light: (0.36, 0.42, 0.96), dark: (0.53, 0.60, 1.00))
+}
+
+// MARK: - Simboli
+
+extension Image {
+    /// Simboli disegnati apposta per l'app, nel catalogo degli asset.
+    static let customSymbols: Set<String> = ["classroom"]
+
+    /// Un SF Symbol, oppure uno dei simboli dell'app (es. "classroom"): si colorano allo stesso modo.
+    static func symbol(_ name: String) -> Image {
+        customSymbols.contains(name) ? Image(name) : Image(systemName: name)
+    }
+}
+
+extension AppSection {
+    var icon: Image { .symbol(symbol) }
+
+    /// Etichetta per barra laterale, schede e menu: stesso tipo per tutti, così le barre di sistema la riconoscono.
+    var label: Label<Text, Image> { Label { Text(title) } icon: { icon } }
 }
 
 // MARK: - Formattazione
@@ -100,6 +142,11 @@ enum Fmt {
         if cal.isDateInTomorrow(date) { return "Domani" }
         if cal.isDateInYesterday(date) { return "Ieri" }
         return long(date)
+    }
+
+    /// Voto arrotondato al mezzo: 5,5 → "5,5", 6 → "6".
+    static func halfGrade(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
     }
 
     static func average(_ value: Double?) -> String {
@@ -223,7 +270,7 @@ struct CardHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol)
+            Image.symbol(symbol)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
@@ -244,13 +291,45 @@ struct GradeBadge: View {
     var size: CGFloat = 40
 
     var body: some View {
-        let color = grade.countsTowardAverage ? Palette.grade(grade.decimalValue) : Color.blue
+        let color = grade.countsTowardAverage ? Palette.grade(grade.decimalValue) : Palette.info
         Text(grade.displayValue ?? "–")
             .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
             .foregroundStyle(color)
             .frame(width: size, height: size)
             .background(color.opacity(0.14), in: .rect(cornerRadius: size * 0.3, style: .continuous))
             .strikethrough(grade.canceled == true)
+    }
+}
+
+/// Media di una materia arrotondata al mezzo voto, dentro un anello che si riempie fino a quel voto
+/// (10 = cerchio intero, 7,5 = tre quarti) con il colore del voto.
+struct GradeRing: View {
+    let average: Double?
+    var size: CGFloat = 44
+
+    var body: some View {
+        let rounded = average.map(GradeRounding.halfStep)
+        let color = Palette.grade(rounded)
+        let line = size * 0.1
+        ZStack {
+            // Traccia tenue: sul nero un grigio pieno pesa troppo.
+            Circle().stroke(color.opacity(rounded == nil ? 0.15 : 0.2), lineWidth: line)
+            if let rounded {
+                Circle()
+                    .trim(from: 0, to: min(max(rounded / 10, 0), 1))
+                    .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            Text(rounded.map(Fmt.halfGrade) ?? "–")
+                .font(.system(size: size * 0.34, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(rounded == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(color))
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+                .padding(line)
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(rounded.map { "Media \(Fmt.halfGrade($0))" } ?? "Nessun voto")
     }
 }
 
@@ -352,7 +431,7 @@ extension ClassroomTask {
 
     var statusTint: Color {
         switch state {
-        case .turnedIn, .returned: .green
+        case .turnedIn, .returned: Palette.positive
         default: isMissing ? Palette.test : Palette.homework
         }
     }
@@ -417,7 +496,7 @@ struct DoneToggle: View {
         Button(action: action) {
             Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                 .font(.title3)
-                .foregroundStyle(isOn ? AnyShapeStyle(Color.green) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(isOn ? AnyShapeStyle(Palette.positive) : AnyShapeStyle(.tertiary))
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.plain)
@@ -496,11 +575,13 @@ extension AppState {
 
 extension View {
     /// Ambiente dell'app (stato demo, layout compatto su iPhone, colore) per un `#Preview`.
-    func previewEnvironment(section: AppSection = .tomorrow) -> some View {
+    /// Parte in modalità scura, il tema principale.
+    func previewEnvironment(section: AppSection = .tomorrow, scheme: ColorScheme = .dark) -> some View {
         environment(AppState.preview(section: section))
             .modifier(CompactLayoutReader())
             .environment(\.timeZone, CVDate.timeZone)
             .tint(Palette.event)
+            .preferredColorScheme(scheme)
     }
 }
 #endif

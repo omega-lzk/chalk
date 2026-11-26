@@ -10,6 +10,8 @@ enum WindowSnapshot {
         let args = ProcessInfo.processInfo.arguments
         guard AppState.launchedInDemo, let index = args.firstIndex(of: "-snapshot"), index + 1 < args.count else { return }
         let url = URL.cachesDirectory.appending(path: args[index + 1])
+        // `-dark`: screenshot in modalità scura, il tema principale.
+        if args.contains("-dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
         Task { @MainActor in
             defer { NSApp.terminate(nil) }
             NSApp.activate()
