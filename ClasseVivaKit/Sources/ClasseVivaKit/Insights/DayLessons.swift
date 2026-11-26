@@ -121,9 +121,11 @@ public enum DayLessons {
 // MARK: - Voti
 
 public enum GradeRounding {
-    /// Al mezzo voto più vicino, senza più e meno: 5,45 → 5,5; 5,24 → 5; 5,25 → 5,5; 5,75 → 6.
+    /// Al mezzo voto, senza più e meno: prima al decimo, poi al mezzo voto superiore.
+    /// 5,45 → 5,5 → 5,5; 5,55 → 5,6 → 6; 5,04 → 5,0 → 5; 5,2 → 5,5.
     public static func halfStep(_ value: Double) -> Double {
-        ((value * 2) + 1e-9).rounded(.toNearestOrAwayFromZero) / 2
+        let tenths = ((value * 10) + 1e-9).rounded(.toNearestOrAwayFromZero) / 10
+        return ((tenths * 2) - 1e-9).rounded(.up) / 2
     }
 }
 

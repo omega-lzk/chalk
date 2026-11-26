@@ -29,14 +29,25 @@ public struct AbsenceStats: Sendable, Equatable {
     public var maxAbsentHours: Int? { annualHours.map { Int((Double($0) * Self.limitRatio).rounded(.down)) } }
     public var remainingHours: Int? { maxAbsentHours.map { max(0, $0 - absentHours) } }
 
+    /// - Parameter excludingReligion: chi esce da scuola durante l'IRC: le ore di religione non sono sue,
+    ///   quindi non contano né fra le ore svolte né fra quelle di assenza (un giorno di assenza vale
+    ///   le ore di quel giorno senza religione).
     public init(absences: [Absence], lessons: [Lesson], timetable: Timetable?,
-                annualHours: Int? = AbsenceStats.instituteAnnualHours) {
+                annualHours: Int? = AbsenceStats.instituteAnnualHours, excludingReligion: Bool = false) {
         // Ore svolte per giorno: posizioni orarie distinte.
         var hoursByDay: [String: Set<Int>] = [:]
+        var religionByDay: [String: Set<Int>] = [:]
         for lesson in lessons {
             guard let pos = lesson.evtHPos else { continue }
-            for h in pos..<(pos + max(1, lesson.evtDuration ?? 1)) { hoursByDay[lesson.evtDate, default: []].insert(h) }
+            let range = pos..<(pos + max(1, lesson.evtDuration ?? 1))
+            if excludingReligion && SubjectNames.base(lesson.subject) == "Religione" {
+                religionByDay[lesson.evtDate, default: []].formUnion(range)
+            } else {
+                hoursByDay[lesson.evtDate, default: []].formUnion(range)
+            }
         }
+        // Un'ora firmata sia da religione sia da un'altra materia resta un'ora di lezione.
+        for (day, hours) in religionByDay { religionByDay[day] = hours.subtracting(hoursByDay[day] ?? []) }
         heldHours = hoursByDay.values.reduce(0) { $0 + $1.count }
         self.annualHours = annualHours ?? timetable.map { $0.weeklyHours * Self.schoolWeeks }
 
@@ -44,7 +55,9 @@ public struct AbsenceStats: Sendable, Equatable {
             if let hours = hoursByDay[absence.evtDate], !hours.isEmpty { return hours }
             guard let timetable, let date = absence.date else { return [] }
             let weekday = CVDate.calendar.component(.weekday, from: date)
-            return Set(timetable.slots(on: weekday).flatMap { $0.hour..<($0.hour + $0.span) })
+            return Set(timetable.slots(on: weekday)
+                .filter { !excludingReligion || SubjectNames.base($0.subject) != "Religione" }
+                .flatMap { $0.hour..<($0.hour + $0.span) })
         }
 
         var byAbsence: [Int: Int] = [:]
@@ -54,9 +67,13 @@ public struct AbsenceStats: Sendable, Equatable {
             case .absence:
                 hours = dayHours(absence).count
             case .delay:
-                hours = absence.evtValue ?? dayHours(absence).filter { $0 < (absence.evtHPos ?? 1) }.count
+                let religion = (religionByDay[absence.evtDate] ?? []).filter { $0 < (absence.evtHPos ?? 1) }.count
+                hours = absence.evtValue.map { max(0, $0 - religion) }
+                    ?? dayHours(absence).filter { $0 < (absence.evtHPos ?? 1) }.count
             case .exit:
-                hours = absence.evtValue ?? dayHours(absence).filter { $0 >= (absence.evtHPos ?? 99) }.count
+                let religion = (religionByDay[absence.evtDate] ?? []).filter { $0 >= (absence.evtHPos ?? 99) }.count
+                hours = absence.evtValue.map { max(0, $0 - religion) }
+                    ?? dayHours(absence).filter { $0 >= (absence.evtHPos ?? 99) }.count
             case .shortDelay, .other:
                 hours = 0
             }
