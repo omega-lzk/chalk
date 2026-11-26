@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 OUT="${1:-build/screenshots}"
 DD="${DERIVED_DATA:-build/DD}"
-BUNDLE_ID="local.classeviva.mac"
+BUNDLE_ID="me.eurus.newreg"
 SECTIONS=(tomorrow agenda homework grades absences noticeboard)
 mkdir -p "$OUT"
 
