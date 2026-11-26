@@ -20,6 +20,7 @@ struct RootView: View {
         }
         .animation(.smooth(duration: 0.35), value: state.phase)
         .modifier(CompactLayoutReader())
+        .environment(\.timeZone, CVDate.timeZone)
     }
 }
 
@@ -261,3 +262,9 @@ private struct ErrorBanner: View {
         .glassEffect(.regular, in: .capsule)
     }
 }
+
+#if DEBUG
+#Preview("App") {
+    RootView().previewEnvironment()
+}
+#endif

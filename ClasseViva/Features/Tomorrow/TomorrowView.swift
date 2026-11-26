@@ -275,7 +275,7 @@ private struct DayLine: View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(Fmt.weekdayShort(day)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                Text(day.formatted(.dateTime.day())).font(.system(.title2, design: .rounded).weight(.bold))
+                Text(Fmt.dayNumber(day)).font(.system(.title2, design: .rounded).weight(.bold))
             }
             .frame(width: 44, alignment: .leading)
 
@@ -382,3 +382,9 @@ private struct StatsStrip: View {
         }
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { TomorrowView() }.previewEnvironment()
+}
+#endif

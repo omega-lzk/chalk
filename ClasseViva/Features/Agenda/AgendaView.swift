@@ -193,7 +193,7 @@ private struct DayColumn: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(Fmt.weekday(day)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                Text(day.formatted(.dateTime.day()))
+                Text(Fmt.dayNumber(day))
                     .font(.system(size: 20, weight: .bold, design: .rounded))
                     .foregroundStyle(isToday ? .white : .primary)
                     .padding(.horizontal, isToday ? 7 : 0)
@@ -243,7 +243,7 @@ private struct WeekStrip: View {
                 Button {
                     withAnimation(.smooth) { selection = day }
                 } label: {
-                    Text("\(Fmt.weekdayShort(day)) \(day.formatted(.dateTime.day()))")
+                    Text("\(Fmt.weekdayShort(day)) \(Fmt.dayNumber(day))")
                         .font(.subheadline.weight(isSelected || isToday ? .semibold : .regular).monospacedDigit())
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -374,3 +374,9 @@ private struct TaskTile: View {
         .help("Consegna su Google Classroom")
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { AgendaView() }.previewEnvironment(section: .agenda)
+}
+#endif

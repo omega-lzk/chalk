@@ -61,6 +61,10 @@ struct ClasseVivaApp: App {
 
 #if os(macOS)
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        WindowSnapshot.scheduleIfRequested()
+    }
+
     /// Chiudendo la finestra l'app resta attiva e continua a sincronizzare il calendario.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }

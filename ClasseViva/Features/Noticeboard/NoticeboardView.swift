@@ -113,6 +113,10 @@ struct NoticeboardView: View {
 
     /// Scarica l'allegato in una cartella temporanea e lo apre con l'app predefinita (su iOS in anteprima).
     private func open(_ notice: Notice, _ attachment: Notice.Attachment) {
+        guard !state.isDemo else {
+            error = "Nella demo gli allegati non sono disponibili."
+            return
+        }
         opening = attachment.attachNum + notice.pubId * 100
         Task {
             defer { opening = nil }
@@ -133,3 +137,9 @@ struct NoticeboardView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { NoticeboardView() }.previewEnvironment(section: .noticeboard)
+}
+#endif

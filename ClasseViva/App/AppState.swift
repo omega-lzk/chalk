@@ -122,10 +122,27 @@ final class AppState {
     private let defaults = UserDefaults.standard
     @ObservationIgnored private var isBootstrapping = false
 
-    init() {
+    /// Modalità demo (`-demo` all'avvio, anteprime di Xcode, screenshot della CI): dati inventati,
+    /// niente rete, niente Calendario, niente cache su disco né Portachiavi.
+    let isDemo: Bool
+
+    static var launchedInDemo: Bool {
+        ProcessInfo.processInfo.arguments.contains("-demo") || ProcessInfo.processInfo.environment["CLASSEVIVA_DEMO"] == "1"
+    }
+
+    /// `-section agenda` all'avvio apre direttamente quella sezione (per gli screenshot).
+    private static var launchSection: AppSection? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "-section"), index + 1 < args.count else { return nil }
+        return AppSection(rawValue: args[index + 1])
+    }
+
+    init(demo: Bool = AppState.launchedInDemo) {
+        isDemo = demo
         Prefs.register()
-        doneTasks = Set(defaults.stringArray(forKey: Prefs.doneHomework) ?? [])
         ircChoice = defaults.string(forKey: Prefs.ircChoice).flatMap { IRCChoice(rawValue: $0) } ?? .attends
+        if demo { return }
+        doneTasks = Set(defaults.stringArray(forKey: Prefs.doneHomework) ?? [])
         if let tokens = GoogleOAuth.storedTokens(), let clientID = googleClientID {
             classroom = ClassroomClient(clientID: clientID, clientSecret: googleClientSecret, tokens: tokens)
             classroomEmail = tokens.email
@@ -137,6 +154,10 @@ final class AppState {
     func bootstrap() async {
         // Su iOS può partire sia dalla finestra sia da un aggiornamento in background.
         guard phase == .launching, !isBootstrapping else { return }
+        if isDemo {
+            loadDemo()
+            return
+        }
         isBootstrapping = true
         defer { isBootstrapping = false }
         snapshot = SnapshotStore.load()
@@ -148,6 +169,19 @@ final class AppState {
         phase = defaults.bool(forKey: Prefs.onboardingDone) ? .ready : .calendarOnboarding
         startScheduler()
         await refresh()
+    }
+
+    func loadDemo() {
+        snapshot = DemoData.snapshot()
+        classroomEmail = "giulia.esempio@scuola.example"
+        section = Self.launchSection ?? .tomorrow
+        phase = .ready
+    }
+
+    /// Salva la cache su disco, tranne in demo (non deve sovrascrivere i dati veri).
+    private func persist(_ snapshot: Snapshot) {
+        guard !isDemo else { return }
+        persist(snapshot)
     }
 
     func login(uid: String, password: String) async throws {
@@ -169,6 +203,10 @@ final class AppState {
     }
 
     func logout(removeCalendars: Bool) async {
+        if isDemo {
+            loadDemo()
+            return
+        }
         stopScheduler()
         await client.logout()
         KeychainStore.delete()
@@ -185,7 +223,7 @@ final class AppState {
     // MARK: Dati
 
     func refresh() async {
-        guard !isRefreshing, phase == .ready || phase == .calendarOnboarding else { return }
+        guard !isDemo, !isRefreshing, phase == .ready || phase == .calendarOnboarding else { return }
         isRefreshing = true
         defer { isRefreshing = false }
 
@@ -218,7 +256,7 @@ final class AppState {
             }
             next.updatedAt = now
             snapshot = next
-            SnapshotStore.save(next)
+            persist(next)
             lastError = nil
         } catch {
             Log.app.error("aggiornamento fallito: \(error.localizedDescription, privacy: .public)")
@@ -264,7 +302,7 @@ final class AppState {
     }
 
     func syncCalendar() async {
-        guard defaults.bool(forKey: Prefs.calendarSyncEnabled), !snapshot.agenda.isEmpty else { return }
+        guard !isDemo, defaults.bool(forKey: Prefs.calendarSyncEnabled), !snapshot.agenda.isEmpty else { return }
         // Permesso mai chiesto (o azzerato da macOS dopo un aggiornamento dell'app): si chiede ora.
         if !calendar.hasAccess, !calendar.accessWasDenied {
             _ = await calendar.requestAccess()
@@ -345,7 +383,7 @@ final class AppState {
 
     /// iOS decide quando: di solito ogni qualche ora, più spesso se l'app viene usata.
     func scheduleBackgroundRefresh() {
-        guard phase == .ready else { return }
+        guard !isDemo, phase == .ready else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.backgroundRefreshID)
         request.earliestBeginDate = .now.addingTimeInterval(30 * 60)
         do {
@@ -383,7 +421,7 @@ final class AppState {
         defaults.string(forKey: Prefs.googleClientSecret)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
     }
 
-    var isClassroomConnected: Bool { classroom != nil }
+    var isClassroomConnected: Bool { classroom != nil || isDemo }
 
     /// Primo passo del collegamento: l'URL da aprire nella finestra di accesso di Google.
     func classroomRequest() throws -> GoogleOAuth.Request {
@@ -414,18 +452,18 @@ final class AppState {
         classroomEmail = nil
         snapshot.classroom = []
         snapshot.classroomUpdatedAt = nil
-        SnapshotStore.save(snapshot)
+        persist(snapshot)
         await syncCalendar()
     }
 
     func refreshClassroom() async {
-        guard let classroom else { return }
+        guard !isDemo, let classroom else { return }
         let since = CVDate.calendar.date(byAdding: .day, value: -30, to: CVDate.calendar.startOfDay(for: .now))!
         do {
             let tasks = try await classroom.tasks(since: since)
             snapshot.classroom = tasks
             snapshot.classroomUpdatedAt = .now
-            SnapshotStore.save(snapshot)
+            persist(snapshot)
             classroomError = nil
             Log.app.info("classroom: \(tasks.count, privacy: .public) compiti")
         } catch GoogleAuthError.notConnected {
@@ -443,7 +481,7 @@ final class AppState {
         guard let index = snapshot.notices.firstIndex(where: { $0.pubId == notice.pubId }),
               !snapshot.notices[index].isRead else { return }
         snapshot.notices[index].readStatus = true
-        SnapshotStore.save(snapshot)
+        persist(snapshot)
     }
 
     // MARK: Compiti
@@ -452,6 +490,7 @@ final class AppState {
 
     func toggleDone(_ task: ClassroomTask) {
         if doneTasks.contains(task.id) { doneTasks.remove(task.id) } else { doneTasks.insert(task.id) }
+        guard !isDemo else { return }
         defaults.set(Array(doneTasks), forKey: Prefs.doneHomework)
         Task { await syncCalendar() }
     }
