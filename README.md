@@ -60,6 +60,17 @@ Test:
 scripts/test.sh
 ```
 
+## Libretto web (giustificazioni)
+
+Da **Assenze**, accanto a ogni evento da giustificare c'è **Giustifica**: causale, motivo e, per ritardi e uscite,
+l'orario (e chi ha ritirato lo studente). Prima dell'invio l'app chiede conferma. Le giustificazioni in attesa si
+possono annullare finché la scuola lo permette. Serve un account abilitato (genitore o studente maggiorenne) e una
+scuola che usa il libretto web: altrimenti il pulsante non compare.
+
+Il libretto web non è nell'API dell'app (`/rest/v1`, token) ma in quella del sito (`/rest/w1`), con il login web
+(cookie solo in memoria, stesse credenziali). Il formato è ricostruito dalla documentazione non ufficiale: con
+`CLASSEVIVA_DUMP=1` le risposte grezze finiscono nella cache come `w1-…`, utili se qualcosa non torna.
+
 ## Google Classroom
 
 Serve un Client ID OAuth di tipo **iOS** con Bundle ID `me.eurus.newreg` e la Google Classroom API attiva

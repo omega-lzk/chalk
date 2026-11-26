@@ -109,6 +109,12 @@ final class AppState {
     var isConnectingClassroom = false
     private var classroom: ClassroomClient?
 
+    // Libretto web (giustificazioni online)
+    let libretto = LibrettoWebClient()
+    var librettoConfig: LibrettoConfig?
+    var justifications: [LibrettoJustification] = []
+    var librettoError: String?
+
     // Dati derivati, ricalcolati quando cambia lo snapshot.
     private(set) var resolver = SubjectResolver(timetable: nil, lessons: [])
     private(set) var absenceStats = AbsenceStats(absences: [], lessons: [], timetable: nil)
@@ -209,6 +215,9 @@ final class AppState {
         }
         stopScheduler()
         await client.logout()
+        await libretto.setCredentials(nil)
+        librettoConfig = nil
+        justifications = []
         KeychainStore.delete()
         SnapshotStore.clear()
         if removeCalendars, calendar.hasAccess { try? calendar.removeCalendars() }
@@ -482,6 +491,81 @@ final class AppState {
               !snapshot.notices[index].isRead else { return }
         snapshot.notices[index].readStatus = true
         persist(snapshot)
+    }
+
+    // MARK: Libretto web
+
+    enum JustificationState: Equatable {
+        case justified, pending, rejected(String?), toJustify
+    }
+
+    func justificationState(_ absence: Absence) -> JustificationState {
+        if absence.isJustified == true { return .justified }
+        if let sent = justifications.first(where: { $0.covers(absence) }) {
+            return sent.isRejected ? .rejected(sent.rejectReason) : .pending
+        }
+        if absence.webJustifStatus == 1 { return .pending }
+        return absence.isJustified == false ? .toJustify : .justified
+    }
+
+    /// Si può giustificare dall'app: la scuola usa il libretto web e permette questo tipo di evento.
+    func canJustify(_ absence: Absence) -> Bool {
+        guard let config = librettoConfig, let kind = JustificationKind(absence.kind), config.allows(kind) else { return false }
+        switch justificationState(absence) {
+        case .toJustify, .rejected: return true
+        case .justified, .pending: return false
+        }
+    }
+
+    func justification(for absence: Absence) -> LibrettoJustification? {
+        justifications.first { $0.covers(absence) }
+    }
+
+    /// Configurazione e giustificazioni inviate. Si carica aprendo Assenze (fa un login web a parte).
+    func loadLibretto() async {
+        if isDemo {
+            librettoConfig = DemoData.librettoConfig
+            return
+        }
+        guard let credentials = KeychainStore.load(), let studentId = await client.session?.studentId else { return }
+        await libretto.setCredentials(credentials)
+        do {
+            librettoConfig = try await libretto.config(studentId: studentId)
+            justifications = (try? await libretto.justifications(studentId: studentId)) ?? justifications
+            librettoError = nil
+        } catch {
+            Log.app.error("libretto web: \(error.localizedDescription, privacy: .public)")
+            librettoConfig = nil
+            librettoError = error.localizedDescription
+        }
+    }
+
+    func submitJustification(_ request: JustificationRequest) async throws {
+        if isDemo {
+            justifications.append(DemoData.justification(for: request, id: 990_000 + justifications.count))
+            return
+        }
+        guard let studentId = await client.session?.studentId else { throw ClasseVivaError.notLoggedIn }
+        try await libretto.submit(request, studentId: studentId)
+        await reloadAfterJustification(studentId: studentId)
+    }
+
+    func deleteJustification(_ justification: LibrettoJustification) async throws {
+        if isDemo {
+            justifications.removeAll { $0.id == justification.id }
+            return
+        }
+        guard let studentId = await client.session?.studentId else { throw ClasseVivaError.notLoggedIn }
+        try await libretto.delete(id: justification.id, studentId: studentId)
+        await reloadAfterJustification(studentId: studentId)
+    }
+
+    private func reloadAfterJustification(studentId: String) async {
+        justifications = (try? await libretto.justifications(studentId: studentId)) ?? justifications
+        if let absences = try? await client.absences() {
+            snapshot.absences = absences.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            persist(snapshot)
+        }
     }
 
     // MARK: Compiti

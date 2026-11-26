@@ -34,6 +34,9 @@ extension Absence.Kind {
 struct AbsencesView: View {
     @Environment(AppState.self) private var state
     @Environment(\.isCompact) private var isCompact
+    @State private var justifying: Absence?
+    @State private var withdrawing: LibrettoJustification?
+    @State private var withdrawError: String?
 
     var body: some View {
         let absences = state.snapshot.absences
@@ -48,7 +51,7 @@ struct AbsencesView: View {
                     tile(absences.filter { $0.kind == .absence }.count, "Giorni di assenza", kind: .absence)
                     tile(absences.filter { $0.kind == .delay || $0.kind == .shortDelay }.count, "Ritardi", kind: .delay)
                     tile(absences.filter { $0.kind == .exit }.count, "Uscite", kind: .exit)
-                    let pending = absences.filter { $0.isJustified == false }.count
+                    let pending = absences.filter { state.justificationState($0) == .toJustify }.count
                     Card(tint: pending > 0 ? .orange : nil) {
                         VStack(alignment: .leading, spacing: 4) {
                             Image(systemName: pending > 0 ? "exclamationmark.bubble.fill" : "checkmark.bubble.fill")
@@ -79,6 +82,26 @@ struct AbsencesView: View {
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Assenze")
+        .task { await state.loadLibretto() }
+        .sheet(item: $justifying) { absence in
+            JustifySheet(absence: absence)
+        }
+        .confirmationDialog("Annullare la giustificazione?", isPresented: Binding(
+            get: { withdrawing != nil }, set: { if !$0 { withdrawing = nil } }
+        ), presenting: withdrawing) { justification in
+            Button("Annulla giustificazione", role: .destructive) {
+                Task {
+                    do { try await state.deleteJustification(justification) } catch { withdrawError = error.localizedDescription }
+                }
+            }
+        }
+        .alert("Non è stato possibile annullarla", isPresented: Binding(
+            get: { withdrawError != nil }, set: { if !$0 { withdrawError = nil } }
+        )) {
+            Button("OK") { withdrawError = nil }
+        } message: {
+            Text(withdrawError ?? "")
+        }
     }
 
     private func tile(_ count: Int, _ label: String, kind: Absence.Kind) -> some View {
@@ -114,11 +137,38 @@ struct AbsencesView: View {
     }
 
     @ViewBuilder private func justification(_ absence: Absence) -> some View {
-        if absence.isJustified == true {
+        switch state.justificationState(absence) {
+        case .justified:
             Pill(text: absence.justifReasonDesc?.capitalizedFirst ?? "Giustificata", tint: .green)
-        } else {
-            Pill(text: "Da giustificare", tint: .orange)
+        case .pending:
+            let sent = state.justification(for: absence)
+            Menu {
+                if let sent, sent.isDeletable {
+                    Button("Annulla giustificazione", systemImage: "arrow.uturn.backward", role: .destructive) { withdrawing = sent }
+                }
+            } label: {
+                Pill(text: "In attesa", tint: .blue)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .disabled(sent?.isDeletable != true)
+        case .rejected(let reason):
+            HStack(spacing: 6) {
+                Pill(text: "Rifiutata", tint: .red).help(reason ?? "")
+                if state.canJustify(absence) { justifyButton(absence) }
+            }
+        case .toJustify:
+            if state.canJustify(absence) { justifyButton(absence) } else { Pill(text: "Da giustificare", tint: .orange) }
         }
+    }
+
+    private func justifyButton(_ absence: Absence) -> some View {
+        Button("Giustifica") { justifying = absence }
+            .buttonStyle(.borderedProminent)
+            .tint(.orange)
+            .controlSize(.small)
     }
 }
 
