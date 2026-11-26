@@ -190,7 +190,7 @@ struct CalendarOnboardingView: View {
                                     Task {
                                         granted = await state.calendar.requestAccess()
                                         denied = !granted
-                                        if granted { sources = state.calendar.availableSources() }
+                                        if granted { sources = await state.calendar.availableSources() }
                                     }
                                 } label: {
                                     Text("Consenti accesso al Calendario").frame(maxWidth: .infinity)
@@ -220,7 +220,7 @@ struct CalendarOnboardingView: View {
         .onAppear {
             granted = state.calendar.hasAccess
             denied = state.calendar.accessWasDenied
-            if granted { sources = state.calendar.availableSources() }
+            if granted { Task { sources = await state.calendar.availableSources() } }
         }
     }
 }

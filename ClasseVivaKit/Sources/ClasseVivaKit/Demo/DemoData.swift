@@ -6,15 +6,17 @@ import Foundation
 public enum DemoData {
     public static let className = "4C INFORMATICA"
 
-    public static func snapshot(now: Date = .now) -> Snapshot {
+    /// `full`: volumi da anno scolastico vero (agenda fino a giugno, mesi di lezioni, tante circolari),
+    /// per l'autotest della CI che cerca i blocchi dell'interfaccia.
+    public static func snapshot(now: Date = .now, full: Bool = false) -> Snapshot {
         let json: [String: Any] = [
             "studentName": "Giulia Esempio",
             "card": ["firstName": "GIULIA", "lastName": "ESEMPIO", "schName": "Istituto Tecnico", "schDedication": "Demo"],
-            "agenda": agenda(now: now),
+            "agenda": agenda(now: now, full: full),
             "grades": grades(now: now),
             "absences": absences(now: now),
-            "yearLessons": lessons(now: now),
-            "notices": notices(now: now),
+            "yearLessons": lessons(now: now, full: full),
+            "notices": notices(now: now, full: full),
             "periods": periods(now: now),
             "timetable": timetable
         ]
@@ -115,10 +117,10 @@ public enum DemoData {
         (Teacher.informatica, "Studiare le forme normali (1NF, 2NF, 3NF)", false)
     ]
 
-    private static func agenda(now: Date) -> [[String: Any]] {
+    private static func agenda(now: Date, full: Bool = false) -> [[String: Any]] {
         var events: [[String: Any]] = []
         var id = 900_000
-        for (index, date) in schoolDays(-14, 28, now: now).enumerated() {
+        for (index, date) in (full ? schoolDays(-30, 220, now: now) : schoolDays(-14, 28, now: now)).enumerated() {
             // Uno o due eventi al giorno, qualche giorno libero.
             let picks = index % 4 == 3 ? [] : index % 3 == 0 ? [index, index + 5] : [index]
             for pick in picks {
@@ -202,13 +204,14 @@ public enum DemoData {
     }
 
     /// Le lezioni firmate dall'inizio dell'anno: servono per ore svolte e materie dei docenti.
-    private static func lessons(now: Date) -> [[String: Any]] {
+    private static func lessons(now: Date, full: Bool = false) -> [[String: Any]] {
         let start = CVDate.schoolYearStart(containing: now)
         let back = max(0, cal.dateComponents([.day], from: start, to: cal.startOfDay(for: now)).day ?? 0)
         var result: [[String: Any]] = []
         var id = 600_000
-        guard back > 0 else { return [] }
-        for date in schoolDays(-min(back, 60), -1, now: now) {
+        let days = full ? 150 : min(back, 60)
+        guard days > 0 else { return [] }
+        for date in schoolDays(-days, -1, now: now) {
             var hour = 1
             for (code, span, teachers, _) in week[cal.component(.weekday, from: date)] ?? [] {
                 id += 1
@@ -255,14 +258,21 @@ public enum DemoData {
 
     // MARK: Bacheca
 
-    private static func notices(now: Date) -> [[String: Any]] {
-        let rows: [(Int, String, String, Bool, [String])] = [
+    private static func notices(now: Date, full: Bool = false) -> [[String: Any]] {
+        var rows: [(Int, String, String, Bool, [String])] = [
             (1, "Assemblea di istituto", "Circolare", false, ["Circolare_assemblea.pdf"]),
             (3, "Uscita didattica al museo della scienza: autorizzazione", "Circolare", false, ["Autorizzazione.pdf", "Programma.pdf"]),
             (6, "Orario dal 15 settembre", "Circolare", true, ["Orario_Classi.pdf"]),
             (9, "Colloqui con i docenti: calendario", "Comunicazione", true, []),
             (15, "Sportello di matematica", "Comunicazione", true, ["Sportello.pdf"])
         ]
+        if full {
+            // Un anno di circolari: tante, quasi tutte lette.
+            for i in 0..<120 {
+                let files = i % 2 == 0 ? ["Circolare_\(300 - i).pdf"] : []
+                rows.append((20 + i, "Circolare n. \(300 - i)", i % 3 == 0 ? "Comunicazione" : "Circolare", true, files))
+            }
+        }
         return rows.enumerated().map { index, row -> [String: Any] in
             let (back, title, category, read, files) = row
             let attachments: [[String: Any]] = files.enumerated().map { ["fileName": $1, "attachNum": $0 + 1] }

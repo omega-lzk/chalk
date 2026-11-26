@@ -63,3 +63,12 @@ public enum SnapshotStore {
         try? FileManager.default.removeItem(at: url)
     }
 }
+
+/// Scrive lo snapshot su disco fuori dal thread principale, una scrittura alla volta.
+public actor SnapshotWriter {
+    public init() {}
+
+    public func save(_ snapshot: Snapshot) {
+        SnapshotStore.save(snapshot)
+    }
+}

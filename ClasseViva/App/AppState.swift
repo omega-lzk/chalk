@@ -118,6 +118,9 @@ final class AppState {
     // Dati derivati, ricalcolati quando cambia lo snapshot.
     private(set) var resolver = SubjectResolver(timetable: nil, lessons: [])
     private(set) var absenceStats = AbsenceStats(absences: [], lessons: [], timetable: nil)
+    /// Agenda e compiti per giorno (mezzanotte): le viste li chiedono giorno per giorno a ogni ridisegno.
+    private(set) var agendaByDay: [Date: [AgendaEvent]] = [:]
+    private(set) var tasksByDay: [Date: [ClassroomTask]] = [:]
     @ObservationIgnored private var subjectCache: [Int: String] = [:]
 
     let client = ClasseVivaClient()
@@ -131,10 +134,17 @@ final class AppState {
     /// Modalità demo (`-demo` all'avvio, anteprime di Xcode, screenshot della CI): dati inventati,
     /// niente rete, niente Calendario, niente cache su disco né Portachiavi.
     let isDemo: Bool
+    /// Test automatico della CI (`-autotest`, solo sul simulatore): dati demo di un anno intero, ma con
+    /// salvataggio su disco e sincronizzazione del Calendario veri, per trovare i blocchi dell'interfaccia.
+    let isAutotest: Bool
+    private let snapshotWriter = SnapshotWriter()
 
     static var launchedInDemo: Bool {
         ProcessInfo.processInfo.arguments.contains("-demo") || ProcessInfo.processInfo.environment["CLASSEVIVA_DEMO"] == "1"
+            || launchedInAutotest
     }
+
+    static var launchedInAutotest: Bool { ProcessInfo.processInfo.arguments.contains("-autotest") }
 
     /// `-section agenda` all'avvio apre direttamente quella sezione (per gli screenshot).
     private static var launchSection: AppSection? {
@@ -145,6 +155,7 @@ final class AppState {
 
     init(demo: Bool = AppState.launchedInDemo) {
         isDemo = demo
+        isAutotest = demo && AppState.launchedInAutotest
         Prefs.register()
         ircChoice = defaults.string(forKey: Prefs.ircChoice).flatMap { IRCChoice(rawValue: $0) } ?? .attends
         if demo { return }
@@ -166,7 +177,7 @@ final class AppState {
         }
         isBootstrapping = true
         defer { isBootstrapping = false }
-        snapshot = SnapshotStore.load()
+        snapshot = await Task.detached(priority: .userInitiated) { SnapshotStore.load() }.value
         guard let credentials = KeychainStore.load() else {
             phase = .loggedOut
             return
@@ -178,16 +189,21 @@ final class AppState {
     }
 
     func loadDemo() {
-        snapshot = DemoData.snapshot()
+        snapshot = DemoData.snapshot(full: isAutotest)
         classroomEmail = "giulia.esempio@scuola.example"
         section = Self.launchSection ?? .tomorrow
-        phase = .ready
+        // L'autotest parte dalla schermata del Calendario, come un primo accesso vero.
+        phase = isAutotest ? .calendarOnboarding : .ready
     }
+
+    /// Per l'autotest: salva come dopo un aggiornamento vero.
+    func saveSnapshot() { persist(snapshot) }
 
     /// Salva la cache su disco, tranne in demo (non deve sovrascrivere i dati veri).
     private func persist(_ snapshot: Snapshot) {
-        guard !isDemo else { return }
-        persist(snapshot)
+        guard !isDemo || isAutotest else { return }
+        // Scrittura su disco in background: lo snapshot di un anno intero è qualche MB di JSON.
+        Task { await snapshotWriter.save(snapshot) }
     }
 
     func login(uid: String, password: String) async throws {
@@ -220,7 +236,7 @@ final class AppState {
         justifications = []
         KeychainStore.delete()
         SnapshotStore.clear()
-        if removeCalendars, calendar.hasAccess { try? calendar.removeCalendars() }
+        if removeCalendars, calendar.hasAccess { try? await calendar.removeCalendars() }
         defaults.removeObject(forKey: Prefs.onboardingDone)
         snapshot = Snapshot()
         lastSyncReport = nil
@@ -303,6 +319,9 @@ final class AppState {
         absenceStats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: snapshot.timetable,
                                     annualHours: ircChoice.annualHours)
         subjectCache = [:]
+        let cal = CVDate.calendar
+        agendaByDay = Dictionary(grouping: snapshot.agenda.filter { $0.begin != nil }) { cal.startOfDay(for: $0.begin!) }
+        tasksByDay = Dictionary(grouping: snapshot.classroom.filter { $0.dueDay != nil }) { $0.dueDay! }
     }
 
     /// Materia di un'annotazione (ricavata da docente e orario), memorizzata.
@@ -314,7 +333,7 @@ final class AppState {
     }
 
     func syncCalendar() async {
-        guard !isDemo, defaults.bool(forKey: Prefs.calendarSyncEnabled), !snapshot.agenda.isEmpty else { return }
+        guard !isDemo || isAutotest, defaults.bool(forKey: Prefs.calendarSyncEnabled), !snapshot.agenda.isEmpty else { return }
         // Permesso mai chiesto (o azzerato da macOS dopo un aggiornamento dell'app): si chiede ora.
         if !calendar.hasAccess, !calendar.accessWasDenied {
             _ = await calendar.requestAccess()
@@ -327,10 +346,15 @@ final class AppState {
         let end = CVDate.calendar.date(byAdding: .day, value: 1, to: range.end)!
         let options = syncOptions
         let resolver = self.resolver
-        let specs = SyncPlanner.specs(from: snapshot.agenda, options: options) { resolver.subject(for: $0) }
-            + SyncPlanner.specs(from: classroomTasksForSync, options: options)
+        let agenda = snapshot.agenda
+        let tasks = classroomTasksForSync
+        // Anche la preparazione (materie, hash) fuori dal thread principale.
+        let specs = await Task.detached(priority: .utility) {
+            SyncPlanner.specs(from: agenda, options: options) { resolver.subject(for: $0) }
+                + SyncPlanner.specs(from: tasks, options: options)
+        }.value
         do {
-            lastSyncReport = try calendar.sync(
+            lastSyncReport = try await calendar.sync(
                 specs,
                 window: DateInterval(start: range.start, end: end),
                 options: options,
@@ -606,7 +630,7 @@ final class AppState {
     }
 
     func tasks(dueOn day: Date) -> [ClassroomTask] {
-        snapshot.classroom.filter { $0.dueDay.map { CVDate.calendar.isDate($0, inSameDayAs: day) } ?? false }
+        tasksByDay[CVDate.calendar.startOfDay(for: day)] ?? []
     }
 
     /// Scaduti e non consegnati.
@@ -651,7 +675,7 @@ final class AppState {
     }
 
     func items(on day: Date) -> [AgendaEvent] {
-        snapshot.agenda.filter { $0.begin.map { CVDate.calendar.isDate($0, inSameDayAs: day) } ?? false }
+        agendaByDay[CVDate.calendar.startOfDay(for: day)] ?? []
     }
 
     var studentFirstName: String {
