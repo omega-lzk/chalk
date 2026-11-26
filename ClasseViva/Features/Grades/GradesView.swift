@@ -42,9 +42,9 @@ struct GradesView: View {
         PageHeader(title: "Voti") {
             if !state.snapshot.periods.isEmpty {
                 Picker("Periodo", selection: $periodPos) {
-                    Text("Tutto l'anno").tag(Int?.none)
+                    Text(isCompact ? "Anno" : "Tutto l'anno").tag(Int?.none)
                     ForEach(state.snapshot.periods.filter { $0.isFinal != true }) { period in
-                        Text(period.title).tag(Int?.some(period.periodPos))
+                        Text(isCompact ? period.shortTitle : period.title).tag(Int?.some(period.periodPos))
                     }
                 }
                 .pickerStyle(.segmented)
@@ -457,3 +457,9 @@ private struct GradeLine: View {
         .padding(12)
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { GradesView() }.previewEnvironment(section: .grades)
+}
+#endif
