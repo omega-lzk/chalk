@@ -227,6 +227,7 @@ private struct AccountSettings: View {
                 Picker("Ora di religione", selection: $state.ircChoice) {
                     ForEach(IRCChoice.allCases) { Text($0.title).tag($0) }
                 }
+                Toggle("Ore di sostegno in Agenda", isOn: $state.showSupportLessons)
             }
             Section {
                 #if os(macOS)
