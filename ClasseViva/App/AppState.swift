@@ -363,7 +363,7 @@ final class AppState {
     private func rebuildDerived() {
         resolver = SubjectResolver(timetable: snapshot.timetable, lessons: snapshot.yearLessons)
         absenceStats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: snapshot.timetable,
-                                    annualHours: ircChoice.annualHours)
+                                    annualHours: ircChoice.annualHours, excludingReligion: ircChoice == .leaves)
         subjectCache = [:]
         let cal = CVDate.calendar
         agendaByDay = Dictionary(grouping: snapshot.agenda.filter { $0.begin != nil }) { cal.startOfDay(for: $0.begin!) }
@@ -864,7 +864,9 @@ final class AppState {
         let day = cal.startOfDay(for: day)
         let weekday = cal.component(.weekday, from: day)
         let signed = lessonsByDay[day] ?? []
-        guard day >= cal.startOfDay(for: .now), let timetable = snapshot.timetable else { return signed }
+        // Le ore non firmate si mostrano in grigio da oggi in poi, e nei giorni passati con almeno una firma
+        // (un docente che non ha ancora firmato). Un giorno passato senza firme resta vuoto: festa, gita, sciopero.
+        guard day >= cal.startOfDay(for: .now) || !signed.isEmpty, let timetable = snapshot.timetable else { return signed }
         let planned = timetable.slots(on: weekday)
         guard !planned.isEmpty else { return signed }
         return DayLessons.build(signed: signedByDay[day] ?? [], planned: planned, timetable: timetable, weekday: weekday)

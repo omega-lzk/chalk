@@ -309,7 +309,8 @@ struct GradeRing: View {
 
     var body: some View {
         let rounded = average.map(GradeRounding.halfStep)
-        let color = Palette.grade(rounded)
+        // Un 5,6 arrotondato a 6 non è sufficiente: resta del colore del 5.
+        let color = Palette.grade(rounded.map { average.map { $0 < 6 } == true ? min($0, 5.5) : $0 })
         let line = size * 0.1
         ZStack {
             // Traccia tenue: sul nero un grigio pieno pesa troppo.

@@ -258,6 +258,24 @@ struct InsightsTests {
                                       annualHours: AbsenceStats.instituteAnnualHoursLeavingIRC)
         #expect(leavingIRC.maxAbsentHours == 256)
     }
+
+    /// Chi esce durante l'IRC: l'ora di religione non è né svolta né persa.
+    @Test func religionHoursForStudentsLeaving() {
+        func lesson(_ id: Int, _ date: String, _ hour: Int, _ subject: String) -> Lesson {
+            Lesson(evtId: id, evtDate: date, classDesc: nil, evtCode: "LSF0", evtHPos: hour, evtDuration: 1,
+                   authorName: nil, subjectId: nil, subjectDesc: subject, lessonType: nil, lessonArg: nil)
+        }
+        let lessons = [lesson(1, "2025-10-03", 1, "MATEMATICA"), lesson(2, "2025-10-03", 2, "RELIGIONE CATTOLICA"),
+                       lesson(3, "2025-10-03", 3, "STORIA")]
+        let json = #"[{"evtId":11,"evtCode":"ABA0","evtDate":"2025-10-03","isJustified":true}]"#
+        let absences = try! JSONDecoder().decode([Absence].self, from: Data(json.utf8))
+        let attends = AbsenceStats(absences: absences, lessons: lessons, timetable: nil)
+        #expect(attends.absentHours == 3)
+        let leaving = AbsenceStats(absences: absences, lessons: lessons, timetable: nil,
+                                   annualHours: AbsenceStats.instituteAnnualHoursLeavingIRC, excludingReligion: true)
+        #expect(leaving.absentHours == 2)
+        #expect(leaving.heldHours == 2)
+    }
 }
 
 @Suite("Dati demo")
@@ -457,7 +475,7 @@ struct DayLessonsTests {
     }
 
     @Test func roundsToHalfGrade() {
-        let cases: [(Double, Double)] = [(5.45, 5.5), (5.24, 5), (5.25, 5.5), (5.74, 5.5), (5.75, 6), (9.8, 10), (6, 6), (3.1, 3)]
+        let cases: [(Double, Double)] = [(5.45, 5.5), (5.5, 5.5), (5.55, 6), (5.74, 6), (5.04, 5), (5.2, 5.5), (9.8, 10), (6, 6), (7.0, 7), (3.1, 3.5)]
         for (value, expected) in cases {
             #expect(GradeRounding.halfStep(value) == expected, "\(value)")
         }
