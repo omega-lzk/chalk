@@ -154,6 +154,13 @@ struct PagePadding: ViewModifier {
 extension View {
     func pagePadding() -> some View { modifier(PagePadding()) }
 
+    /// Fondo dei riquadri numerici (media, assenze…). Niente vetro: su iPhone, in griglia, il contenitore del
+    /// vetro fondeva i riquadri vicini e in modalità scura ne copriva il testo.
+    func tileBackground() -> some View {
+        background(.background.secondary, in: .rect(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.separator.opacity(0.6), lineWidth: 0.5))
+    }
+
     /// Codici, email e Client ID: niente maiuscola automatica né correttore.
     func plainTextEntry() -> some View {
         #if os(iOS)
