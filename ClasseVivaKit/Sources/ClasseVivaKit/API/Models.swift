@@ -227,6 +227,12 @@ public struct Period: Codable, Sendable, Hashable, Identifiable {
 
     public var id: Int { periodPos }
     public var title: String { periodDesc?.nonEmpty?.localizedCapitalized ?? "Periodo \(periodPos)" }
+
+    /// "PRIMO QUADRIMESTRE" → "1° quadrimestre", per i selettori stretti.
+    public var shortTitle: String {
+        let last = periodDesc?.split(separator: " ").last.map { $0.lowercased() } ?? "periodo"
+        return "\(periodPos)° \(last)"
+    }
 }
 
 struct PeriodsEnvelope: Decodable { let periods: [Period] }
