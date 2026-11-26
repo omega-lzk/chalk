@@ -188,6 +188,8 @@ struct MainView: View {
             return state.tasks(dueOn: state.nextSchoolDay).filter { !state.isDone($0) }.count + state.missingTasks.count
         case .tomorrow:
             return state.items(on: state.nextSchoolDay).filter { $0.category == .test }.count
+        case .notes:
+            return state.unreadNotes
         case .noticeboard:
             return state.snapshot.notices.filter { !$0.isRead || state.needsConfirmation($0) }.count
         default:
@@ -206,6 +208,8 @@ private struct SectionView: View {
         case .homework: HomeworkView()
         case .grades: GradesView()
         case .absences: AbsencesView()
+        case .notes: NotesView()
+        case .documents: DocumentsView()
         case .noticeboard: NoticeboardView()
         }
     }

@@ -18,6 +18,9 @@ public enum DemoData {
             "yearLessons": lessons(now: now, full: full),
             "notices": notices(now: now, full: full),
             "periods": periods(now: now),
+            "notes": notes(now: now),
+            "documents": [["hash": "demo-pagella-1", "desc": "Pagella 1° quadrimestre"]],
+            "schoolReports": [["desc": "Esito scrutinio finale (anno precedente)", "viewLink": "https://web.spaggiari.eu/"]],
             "timetable": timetable
         ]
         let data = try! JSONSerialization.data(withJSONObject: json)
@@ -252,6 +255,19 @@ public enum DemoData {
             }
         }
         return result
+    }
+
+    // MARK: Note
+
+    private static func notes(now: Date) -> [[String: Any]] {
+        [
+            ["evtId": 810_001, "evtDate": dayString(day(-4, from: now)), "authorName": Teacher.tpsit, "readStatus": false,
+             "evtText": "Lo studente non ha portato il materiale di laboratorio richiesto.", "category": "NTTE"],
+            ["evtId": 810_002, "evtDate": dayString(day(-35, from: now)), "authorName": Teacher.matematica, "readStatus": true,
+             "evtText": "Ottima partecipazione durante la correzione della verifica.", "category": "NTTE"],
+            ["evtId": 810_003, "evtDate": dayString(day(-50, from: now)), "authorName": Teacher.inglese, "readStatus": true,
+             "evtText": "Uso del cellulare durante la lezione.", "category": "NTCL"]
+        ]
     }
 
     // MARK: Libretto web

@@ -43,7 +43,8 @@ public enum SubjectNames {
         let upper = desc.uppercased().trimmingCharacters(in: .whitespaces)
         if let known = classeViva[upper] { return known }
         if upper.hasPrefix("RELIGIONE") { return "Religione" }
-        if upper.hasPrefix("TECNOLOGIE E PROGETTAZIONE") { return "TPSIT" }
+        // "Tecnologie e progettazione…" oppure "Tecnologie e tecniche di progettazione di sistemi informatici…".
+        if upper.hasPrefix("TECNOLOGIE E PROGETTAZIONE") || upper.contains("PROGETTAZIONE DI SISTEMI INFORMATICI") { return "TPSIT" }
         let lower = upper.lowercased()
         return lower.prefix(1).uppercased() + lower.dropFirst()
     }

@@ -21,7 +21,6 @@ extension JustificationKind {
 
 /// Giustificazione dal libretto web: causale, motivo e, per ritardi e uscite, l'orario.
 /// Con un evento del registro è già compilata; senza (tasto +) si sceglie tipo e data, anche futura.
-/// Prima dell'invio chiede conferma: finisce sul registro elettronico.
 struct JustifySheet: View {
     /// L'evento da giustificare; nil per una giustificazione nuova, anche in anticipo.
     let absence: Absence?
@@ -36,7 +35,6 @@ struct JustifySheet: View {
     @State private var pickup = ""
     @State private var otherInfo: Set<Int> = []
     @State private var isSending = false
-    @State private var confirm = false
     @State private var error: String?
 
     private let cal = CVDate.calendar
@@ -118,14 +116,9 @@ struct JustifySheet: View {
                     if isSending {
                         ProgressView().controlSize(.small)
                     } else {
-                        Button("Invia") { confirm = true }.disabled(!isComplete)
+                        Button("Invia") { Task { await send() } }.disabled(!isComplete)
                     }
                 }
-            }
-            .confirmationDialog("Inviare la giustificazione?", isPresented: $confirm) {
-                Button("Invia") { Task { await send() } }
-            } message: {
-                Text("Viene registrata sul registro elettronico.")
             }
         }
         #if os(macOS)

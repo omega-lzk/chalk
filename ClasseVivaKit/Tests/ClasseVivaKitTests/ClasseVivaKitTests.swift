@@ -489,3 +489,26 @@ struct NoticeAndSupportTests {
         #expect(!lesson(type: "Compresenza", subject: "INFORMATICA").isSupport)
     }
 }
+
+@Suite("Note, documenti, materie")
+struct NotesDocumentsTests {
+    @Test func demoHasNotesAndDocuments() {
+        let snapshot = DemoData.snapshot()
+        #expect(snapshot.notes.count == 3)
+        #expect(snapshot.notes.contains { $0.kind == .disciplinary })
+        #expect(snapshot.documents.first?.title == "Pagella 1° quadrimestre")
+        #expect(snapshot.schoolReports.first?.url != nil)
+    }
+
+    @Test func documentsEnvelope() throws {
+        let json = #"{"documents":[{"hash":"abc","desc":"Pagella"}],"schoolReports":[{"desc":"Scrutinio","confirmLink":null,"viewLink":"https://web.spaggiari.eu/x"}]}"#
+        let envelope = try JSONDecoder().decode(DocumentsEnvelope.self, from: Data(json.utf8))
+        #expect(envelope.documents?.first?.hash == "abc")
+        #expect(envelope.schoolReports?.first?.url?.host() == "web.spaggiari.eu")
+    }
+
+    @Test func tpsitLongNameIsTPSIT() {
+        #expect(SubjectNames.name(forClasseViva: "TECNOLOGIE E TECNICHE DI PROGETTAZIONE DI SISTEMI INFORMATICI E TELECOMUNICAZIONI") == "TPSIT")
+        #expect(SubjectNames.name(forClasseViva: "TECNOLOGIE E PROGETTAZIONE DI SISTEMI INFORMATICI E DI TELECOMUNICAZIONI") == "TPSIT")
+    }
+}

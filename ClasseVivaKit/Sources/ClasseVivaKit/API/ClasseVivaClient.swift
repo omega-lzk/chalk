@@ -132,6 +132,11 @@ public actor ClasseVivaClient {
     }
 
     /// Chiamata autenticata sotto `students/{id}/`; al primo 401 rifà il login e riprova.
+    /// Per le estensioni del client in altri file.
+    func rawStudentData(_ path: String, method: String = "GET") async throws -> Data {
+        try await studentData(path, method: method)
+    }
+
     private func studentData(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
         var session = try await validSession()
         for attempt in 0..<2 {

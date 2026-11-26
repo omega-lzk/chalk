@@ -13,6 +13,9 @@ public struct Snapshot: Codable, Sendable, Equatable {
     /// Risposte già date alle comunicazioni che chiedono presa visione o adesione, per `pubId`.
     public var noticeReplies: [Int: NoticeReply] = [:]
     public var periods: [Period] = []
+    public var notes: [DisciplinaryNote] = []
+    public var documents: [SchoolDocument] = []
+    public var schoolReports: [SchoolReport] = []
     public var timetable: Timetable?
     public var classroom: [ClassroomTask] = []
     public var classroomUpdatedAt: Date?
@@ -32,6 +35,9 @@ public struct Snapshot: Codable, Sendable, Equatable {
         notices = (try? c.decodeIfPresent([Notice].self, forKey: .notices)) ?? []
         noticeReplies = (try? c.decodeIfPresent([Int: NoticeReply].self, forKey: .noticeReplies)) ?? [:]
         periods = (try? c.decodeIfPresent([Period].self, forKey: .periods)) ?? []
+        notes = (try? c.decodeIfPresent([DisciplinaryNote].self, forKey: .notes)) ?? []
+        documents = (try? c.decodeIfPresent([SchoolDocument].self, forKey: .documents)) ?? []
+        schoolReports = (try? c.decodeIfPresent([SchoolReport].self, forKey: .schoolReports)) ?? []
         timetable = try? c.decodeIfPresent(Timetable.self, forKey: .timetable)
         classroom = (try? c.decodeIfPresent([ClassroomTask].self, forKey: .classroom)) ?? []
         classroomUpdatedAt = try? c.decodeIfPresent(Date.self, forKey: .classroomUpdatedAt)
