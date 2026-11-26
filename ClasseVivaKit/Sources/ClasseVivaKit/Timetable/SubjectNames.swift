@@ -16,7 +16,7 @@ public enum SubjectNames {
     private static let classeViva: [String: String] = [
         "LINGUA E LETTERATURA ITALIANA": "Italiano", "LINGUA INGLESE": "Inglese",
         "SCIENZE MOTORIE E SPORTIVE": "Scienze motorie", "RELIGIONE CATTOLICA": "Religione",
-        "RELIGIONE": "Religione", "COMPLEMENTI DI MATEMATICA": "Complementi di matematica",
+        "RELIGIONE": "Religione", "COMPLEMENTI DI MATEMATICA": "Complementi di matematica", "TPSIT": "TPSIT",
         "TECNOLOGIE E PROGETTAZIONE DI SISTEMI INFORMATICI E DI TELECOMUNICAZIONI": "TPSIT"
     ]
 
