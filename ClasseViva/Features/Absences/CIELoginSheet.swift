@@ -30,7 +30,7 @@ struct CIELoginSheet: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Palette.negative)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(.regularMaterial)

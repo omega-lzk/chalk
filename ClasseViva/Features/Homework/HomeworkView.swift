@@ -34,7 +34,7 @@ struct HomeworkView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                PageHeader(title: "Compiti") {
+                PageHeader(title: "Classroom") {
                     if state.isClassroomConnected {
                         Picker("Mostra", selection: $scope) {
                             ForEach(Scope.allCases, id: \.self) { Text($0.rawValue) }
@@ -50,7 +50,7 @@ struct HomeworkView: View {
                 } else {
                     if let error = state.classroomError {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Palette.warning)
                     }
                     if scope == .upcoming, !state.missingTasks.isEmpty {
                         section(title: "Scaduti, non consegnati", tint: Palette.test, items: state.missingTasks, showDate: true)
@@ -72,7 +72,7 @@ struct HomeworkView: View {
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .navigationTitle("Compiti")
+        .navigationTitle("Classroom")
     }
 
     private func section(title: String, tint: Color?, items: [ClassroomTask], showDate: Bool) -> some View {
@@ -111,7 +111,7 @@ struct ClassroomSetupCard: View {
         Card(tint: Palette.homework) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
-                    Image(systemName: "graduationcap.fill")
+                    Image("classroom")
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 48, height: 48)
@@ -146,7 +146,7 @@ struct ClassroomSetupCard: View {
                 if let message = error ?? state.classroomError {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Palette.warning)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 

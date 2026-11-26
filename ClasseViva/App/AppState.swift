@@ -16,7 +16,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         switch self {
         case .tomorrow: "Domani"
         case .agenda: "Agenda"
-        case .homework: "Compiti"
+        case .homework: "Classroom"
         case .grades: "Voti"
         case .absences: "Assenze"
         case .noticeboard: "Bacheca"
@@ -27,7 +27,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         switch self {
         case .tomorrow: "sunrise"
         case .agenda: "calendar"
-        case .homework: "book.closed"
+        case .homework: "classroom"
         case .grades: "chart.line.uptrend.xyaxis"
         case .absences: "figure.walk.departure"
         case .noticeboard: "megaphone"
@@ -121,6 +121,9 @@ final class AppState {
     /// Agenda e compiti per giorno (mezzanotte): le viste li chiedono giorno per giorno a ogni ridisegno.
     private(set) var agendaByDay: [Date: [AgendaEvent]] = [:]
     private(set) var tasksByDay: [Date: [ClassroomTask]] = [:]
+    /// Lezioni firmate per giorno: così come arrivano e già unite in ore e blocchi (vedi `DayLessons`).
+    private var signedByDay: [Date: [Lesson]] = [:]
+    private var lessonsByDay: [Date: [DayLesson]] = [:]
     @ObservationIgnored private var subjectCache: [Int: String] = [:]
 
     let client = ClasseVivaClient()
@@ -332,6 +335,11 @@ final class AppState {
         let cal = CVDate.calendar
         agendaByDay = Dictionary(grouping: snapshot.agenda.filter { $0.begin != nil }) { cal.startOfDay(for: $0.begin!) }
         tasksByDay = Dictionary(grouping: snapshot.classroom.filter { $0.dueDay != nil }) { $0.dueDay! }
+        let timetable = snapshot.timetable
+        signedByDay = Dictionary(grouping: snapshot.yearLessons.filter { $0.date != nil }) { cal.startOfDay(for: $0.date!) }
+        lessonsByDay = Dictionary(uniqueKeysWithValues: signedByDay.map { day, lessons in
+            (day, DayLessons.build(signed: lessons, timetable: timetable, weekday: cal.component(.weekday, from: day)))
+        })
     }
 
     /// Materia di un'annotazione (ricavata da docente e orario), memorizzata.
@@ -750,6 +758,18 @@ final class AppState {
             day = cal.date(byAdding: .day, value: 1, to: day)!
         }
         return day
+    }
+
+    /// Le ore di lezione di un giorno: quelle firmate e, da oggi in poi, quelle che l'orario prevede ancora.
+    func lessons(on day: Date) -> [DayLesson] {
+        let cal = CVDate.calendar
+        let day = cal.startOfDay(for: day)
+        let weekday = cal.component(.weekday, from: day)
+        let signed = lessonsByDay[day] ?? []
+        guard day >= cal.startOfDay(for: .now), let timetable = snapshot.timetable else { return signed }
+        let planned = timetable.slots(on: weekday)
+        guard !planned.isEmpty else { return signed }
+        return DayLessons.build(signed: signedByDay[day] ?? [], planned: planned, timetable: timetable, weekday: weekday)
     }
 
     func items(on day: Date) -> [AgendaEvent] {

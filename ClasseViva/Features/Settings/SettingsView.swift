@@ -89,7 +89,7 @@ private struct CalendarSettings: View {
                 if enabled && !state.calendar.hasAccess {
                     HStack {
                         Label("Accesso al Calendario non concesso", systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Palette.warning)
                         Spacer()
                         Button("Concedi…") {
                             Task {
@@ -107,7 +107,7 @@ private struct CalendarSettings: View {
                 if let report = state.lastSyncReport {
                     Text("Ultima sincronizzazione \(report.date.formatted(.relative(presentation: .named).locale(Fmt.locale))): \(report.summary.lowercased()).")
                 } else if let error = state.calendarError {
-                    Text(error).foregroundStyle(.orange)
+                    Text(error).foregroundStyle(Palette.warning)
                 }
             }
 
@@ -176,7 +176,7 @@ private struct ClassroomSettings: View {
                                        value: updated.formatted(.relative(presentation: .named).locale(Fmt.locale)))
                     }
                     if let error = state.classroomError {
-                        Text(error).foregroundStyle(.orange)
+                        Text(error).foregroundStyle(Palette.warning)
                     }
                 }
                 Section {

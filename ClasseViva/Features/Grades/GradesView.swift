@@ -338,9 +338,7 @@ private struct SubjectRow: View {
                 }
             }
             Spacer(minLength: 4)
-            Text(Fmt.average(subject.average))
-                .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
-                .foregroundStyle(subject.average == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Palette.grade(subject.average)))
+            GradeRing(average: subject.average, size: 44)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -440,7 +438,7 @@ private struct GradeLine: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(grade.componentDesc?.capitalizedFirst ?? "Valutazione").font(.headline)
-                    if !grade.countsTowardAverage { Pill(text: "Non fa media", tint: .blue) }
+                    if !grade.countsTowardAverage { Pill(text: "Non fa media", tint: Palette.info) }
                 }
                 if let date = grade.date {
                     Text(Fmt.long(date)).font(.caption).foregroundStyle(.secondary)
