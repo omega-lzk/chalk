@@ -463,3 +463,29 @@ struct DayLessonsTests {
         }
     }
 }
+
+@Suite("Bacheca e sostegno")
+struct NoticeAndSupportTests {
+    @Test func noticeFlagsAndReply() throws {
+        let json = #"{"pubId":1,"evtCode":"CF","readStatus":true,"cntTitle":"Assemblea","needSign":true,"needJoin":false,"needReply":false,"needFile":false}"#
+        let notice = try JSONDecoder().decode(Notice.self, from: Data(json.utf8))
+        #expect(notice.asksConfirmation)
+        let read = #"{"item":{"title":"x","text":"y"},"reply":{"replJoin":false,"replText":null,"replFile":null,"replSign":1}}"#
+        let reply = try #require(try JSONDecoder().decode(NoticeReadEnvelope.self, from: Data(read.utf8)).reply)
+        #expect(reply.replSign == true)
+        #expect(reply.replJoin == false)
+        // Le vecchie cache senza questi campi restano leggibili.
+        let old = try JSONDecoder().decode(Notice.self, from: Data(#"{"pubId":2,"evtCode":"CF"}"#.utf8))
+        #expect(!old.asksConfirmation)
+    }
+
+    @Test func supportLessons() {
+        func lesson(type: String, subject: String) -> Lesson {
+            Lesson(evtId: 1, evtDate: "2026-11-23", classDesc: nil, evtCode: "LSF0", evtHPos: 1, evtDuration: 1,
+                   authorName: "X", subjectId: nil, subjectDesc: subject, lessonType: type, lessonArg: nil)
+        }
+        #expect(lesson(type: "Sostegno", subject: "MATEMATICA").isSupport)
+        #expect(lesson(type: "Lezione", subject: "SOSTEGNO").isSupport)
+        #expect(!lesson(type: "Compresenza", subject: "INFORMATICA").isSupport)
+    }
+}

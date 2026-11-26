@@ -189,7 +189,7 @@ struct MainView: View {
         case .tomorrow:
             return state.items(on: state.nextSchoolDay).filter { $0.category == .test }.count
         case .noticeboard:
-            return state.snapshot.notices.filter { !$0.isRead }.count
+            return state.snapshot.notices.filter { !$0.isRead || state.needsConfirmation($0) }.count
         default:
             return 0
         }

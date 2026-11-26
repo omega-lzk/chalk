@@ -9,6 +9,9 @@ struct NoticeboardView: View {
     @State private var opening: Int?
     @State private var error: String?
     @State private var preview: URL?
+    @State private var onlyToConfirm = false
+    @State private var confirming: (notice: Notice, answer: ClasseVivaClient.NoticeAnswer)?
+    @State private var answering: Int?
     @Environment(\.isCompact) private var isCompact
 
     private var categories: [String] {
@@ -17,7 +20,8 @@ struct NoticeboardView: View {
 
     private var notices: [Notice] {
         state.snapshot.notices.filter { notice in
-            (category == nil || notice.cntCategory?.capitalizedFirst == category)
+            (!onlyToConfirm || state.needsConfirmation(notice))
+                && (category == nil || notice.cntCategory?.capitalizedFirst == category)
                 && (query.isEmpty || notice.title.localizedCaseInsensitiveContains(query))
         }
     }
@@ -27,10 +31,14 @@ struct NoticeboardView: View {
             VStack(alignment: .leading, spacing: 20) {
                 PageHeader(title: "Bacheca")
 
-                if categories.count > 1 {
+                let toConfirm = state.noticesToConfirm.count
+                if categories.count > 1 || toConfirm > 0 {
                     ScrollView(.horizontal) {
                         HStack(spacing: 8) {
-                            chip("Tutte", selected: category == nil) { category = nil }
+                            chip("Tutte", selected: category == nil && !onlyToConfirm) { category = nil; onlyToConfirm = false }
+                            if toConfirm > 0 || onlyToConfirm {
+                                chip("Da confermare (\(toConfirm))", selected: onlyToConfirm) { onlyToConfirm.toggle() }
+                            }
                             ForEach(categories, id: \.self) { c in
                                 chip(c, selected: category == c) { category = c }
                             }
@@ -55,7 +63,14 @@ struct NoticeboardView: View {
         .searchable(text: $query, prompt: "Cerca nelle comunicazioni")
         .navigationTitle("Bacheca")
         .quickLookPreview($preview)
-        .alert("Impossibile aprire l'allegato", isPresented: .constant(error != nil)) {
+        .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+                            titleVisibility: .visible, presenting: confirming) { request in
+            Button(confirmButton(request.answer)) { send(request.notice, request.answer) }
+            Button("Annulla", role: .cancel) {}
+        } message: { request in
+            Text(request.notice.title)
+        }
+        .alert("Operazione non riuscita", isPresented: .constant(error != nil)) {
             Button("OK") { error = nil }
         } message: {
             Text(error ?? "")
@@ -73,7 +88,7 @@ struct NoticeboardView: View {
         Card(padding: 14) {
             HStack(alignment: .top, spacing: 14) {
                 Circle()
-                    .fill(notice.isRead ? Color.clear : Color.accentColor)
+                    .fill(state.needsConfirmation(notice) ? Palette.warning : notice.isRead ? Color.clear : Color.accentColor)
                     .frame(width: 8, height: 8)
                     .padding(.top, 6)
                 VStack(alignment: .leading, spacing: 6) {
@@ -86,6 +101,9 @@ struct NoticeboardView: View {
                     Text(notice.title)
                         .font(.headline.weight(notice.isRead ? .regular : .semibold))
                         .textSelection(.enabled)
+                    if notice.asksConfirmation || notice.needReply == true || notice.needFile == true {
+                        actions(notice)
+                    }
                     if let attachments = notice.attachments, !attachments.isEmpty {
                         let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                                                : AnyLayout(HStackLayout(spacing: 8))
@@ -107,6 +125,79 @@ struct NoticeboardView: View {
                     }
                 }
                 Spacer(minLength: 0)
+            }
+        }
+    }
+
+    /// Presa visione e adesione: un pulsante finché non sono date, poi la conferma in verde.
+    @ViewBuilder private func actions(_ notice: Notice) -> some View {
+        let reply = state.snapshot.noticeReplies[notice.pubId]
+        HStack(spacing: 8) {
+            if notice.needSign == true {
+                if reply?.replSign == true {
+                    done("Presa visione confermata")
+                } else {
+                    actionButton(notice, "Conferma presa visione", symbol: "checkmark.seal", answer: .sign(true))
+                }
+            }
+            if notice.needJoin == true {
+                if reply?.replJoin == true {
+                    done("Adesione confermata")
+                } else {
+                    actionButton(notice, "Aderisci", symbol: "hand.raised", answer: .join)
+                }
+            }
+            if notice.needReply == true || notice.needFile == true {
+                Pill(text: "Risposta dal sito ClasseViva", tint: .secondary)
+            }
+        }
+    }
+
+    private func done(_ text: String) -> some View {
+        Label(text, systemImage: "checkmark.seal.fill")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Palette.positive)
+    }
+
+    private func actionButton(_ notice: Notice, _ title: String, symbol: String,
+                              answer: ClasseVivaClient.NoticeAnswer) -> some View {
+        Button {
+            confirming = (notice, answer)
+        } label: {
+            if answering == notice.pubId {
+                ProgressView().controlSize(.small)
+            } else {
+                Label(title, systemImage: symbol)
+            }
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(Palette.warning)
+        .controlSize(.small)
+        .disabled(answering != nil)
+    }
+
+    private var confirmTitle: String {
+        switch confirming?.answer {
+        case .join?: "Confermi l'adesione?"
+        default: "Confermi la presa visione?"
+        }
+    }
+
+    private func confirmButton(_ answer: ClasseVivaClient.NoticeAnswer) -> String {
+        switch answer {
+        case .join: "Aderisci"
+        case .sign: "Conferma presa visione"
+        }
+    }
+
+    private func send(_ notice: Notice, _ answer: ClasseVivaClient.NoticeAnswer) {
+        answering = notice.pubId
+        Task {
+            defer { answering = nil }
+            do {
+                try await state.answer(notice, with: answer)
+            } catch {
+                self.error = error.localizedDescription
             }
         }
     }
