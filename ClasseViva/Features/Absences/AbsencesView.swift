@@ -36,6 +36,8 @@ struct AbsencesView: View {
     @Environment(\.isCompact) private var isCompact
     @State private var justifying: Absence?
     @State private var creating = false
+    @State private var cieLogin = false
+    @State private var parentLogin = false
     @State private var withdrawing: LibrettoJustification?
     @State private var withdrawError: String?
 
@@ -61,6 +63,12 @@ struct AbsencesView: View {
                             Text("Da giustificare").font(.caption).foregroundStyle(.secondary)
                         }
                     }
+                }
+
+                if state.shouldOfferLibrettoLogin {
+                    LibrettoAccessCard(cie: { cieLogin = true }, parent: { parentLogin = true })
+                } else if state.librettoAccess != .student {
+                    LibrettoAccessLine()
                 }
 
                 if !state.justifications.isEmpty {
@@ -101,6 +109,12 @@ struct AbsencesView: View {
         }
         .sheet(isPresented: $creating) {
             JustifySheet(absence: nil)
+        }
+        .sheet(isPresented: $cieLogin) {
+            CIELoginSheet()
+        }
+        .sheet(isPresented: $parentLogin) {
+            ParentLoginSheet()
         }
         .confirmationDialog("Annullare la giustificazione?", isPresented: Binding(
             get: { withdrawing != nil }, set: { if !$0 { withdrawing = nil } }
@@ -173,6 +187,69 @@ struct AbsencesView: View {
             .buttonStyle(.borderedProminent)
             .tint(.orange)
             .controlSize(.small)
+    }
+}
+
+/// Da studente il libretto web non c'è: si entra con la CIE o con l'account del genitore.
+private struct LibrettoAccessCard: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.isCompact) private var isCompact
+    let cie: () -> Void
+    let parent: () -> Void
+
+    var body: some View {
+        Card(tint: .orange) {
+            VStack(alignment: .leading, spacing: 12) {
+                CardHeader(title: "Giustificazioni", symbol: "signature", tint: .orange)
+                if let error = state.librettoError, state.librettoAccess != .student {
+                    Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                }
+                let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                       : AnyLayout(HStackLayout(spacing: 10))
+                layout {
+                    Button(action: cie) {
+                        Label("Accedi con CIE", systemImage: "person.text.rectangle")
+                            .frame(maxWidth: isCompact ? .infinity : nil)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                    Button(action: parent) {
+                        Label("Accesso genitore", systemImage: "person.2")
+                            .frame(maxWidth: isCompact ? .infinity : nil)
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .controlSize(.large)
+            }
+        }
+    }
+}
+
+/// Con quale accesso si giustifica (CIE o genitore), con l'uscita.
+private struct LibrettoAccessLine: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        HStack(spacing: 8) {
+            switch state.librettoAccess {
+            case .cie: Label("Libretto web con CIE", systemImage: "person.text.rectangle")
+            case .parent(let uid): Label("Libretto web come genitore · \(uid)", systemImage: "person.2")
+            case .student: EmptyView()
+            }
+            Spacer()
+            Button("Esci") {
+                Task {
+                    switch state.librettoAccess {
+                    case .cie: await state.signOutCIE()
+                    case .parent: await state.signOutParent()
+                    case .student: break
+                    }
+                }
+            }
+            .buttonStyle(.borderless)
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
     }
 }
 

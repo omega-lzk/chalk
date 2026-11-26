@@ -374,3 +374,22 @@ struct LibrettoWebTests {
         #expect(list.map(\.isJustificationPending) == [false, true, false])
     }
 }
+
+@Suite("Sessione CIE")
+struct WebSessionTests {
+    @Test func keepsOnlySpaggiariSessionCookies() throws {
+        func cookie(_ name: String, _ domain: String) -> HTTPCookie {
+            HTTPCookie(properties: [.name: name, .value: "v-\(name)", .domain: domain, .path: "/"])!
+        }
+        let session = try #require(WebSessionCookie.session(from: [
+            cookie("PHPSESSID", "web.spaggiari.eu"), cookie("webidentity", ".spaggiari.eu"), cookie("x", "idserver.servizicie.interno.gov.it")
+        ]))
+        #expect(session.map(\.name).sorted() == ["PHPSESSID", "webidentity"])
+        #expect(session.first?.httpCookie?.value.hasPrefix("v-") == true)
+        // Senza PHPSESSID non è una sessione valida.
+        #expect(WebSessionCookie.session(from: [cookie("webidentity", ".spaggiari.eu")]) == nil)
+        // Si salva e si rilegge (Portachiavi).
+        let data = try JSONEncoder().encode(session)
+        #expect(try JSONDecoder().decode([WebSessionCookie].self, from: data) == session)
+    }
+}

@@ -191,6 +191,53 @@ public struct JustificationRequest: Encodable, Sendable, Equatable {
     }
 }
 
+// MARK: - Sessione del sito (accesso con CIE/SPID)
+
+/// Un cookie della sessione del sito, salvabile nel Portachiavi. Con CIE o SPID non ci sono credenziali da
+/// ripresentare: si tiene la sessione ottenuta dal login web e la si usa finché il server la accetta.
+public struct WebSessionCookie: Codable, Sendable, Equatable {
+    public let name: String
+    public let value: String
+    public let domain: String
+    public let path: String
+    public let expires: Date?
+    public let isSecure: Bool
+
+    public init(_ cookie: HTTPCookie) {
+        name = cookie.name
+        value = cookie.value
+        domain = cookie.domain
+        path = cookie.path
+        expires = cookie.expiresDate
+        isSecure = cookie.isSecure
+    }
+
+    public var httpCookie: HTTPCookie? {
+        var properties: [HTTPCookiePropertyKey: Any] = [
+            .name: name, .value: value, .domain: domain, .path: path.isEmpty ? "/" : path
+        ]
+        if let expires { properties[.expires] = expires }
+        if isSecure { properties[.secure] = "TRUE" }
+        return HTTPCookie(properties: properties)
+    }
+
+    /// I cookie che servono: quelli di web.spaggiari.eu, con la sessione PHP dentro.
+    public static func session(from cookies: [HTTPCookie]) -> [WebSessionCookie]? {
+        let mine = cookies.filter { $0.domain.hasSuffix("spaggiari.eu") }.map(WebSessionCookie.init)
+        return mine.contains { $0.name == "PHPSESSID" } ? mine : nil
+    }
+}
+
+public enum LibrettoError: LocalizedError, Equatable, Sendable {
+    case webSessionExpired
+
+    public var errorDescription: String? {
+        switch self {
+        case .webSessionExpired: "L'accesso con CIE è scaduto. Accedi di nuovo con CIE per giustificare."
+        }
+    }
+}
+
 // MARK: - Client
 
 /// Client del libretto web. Ha una sessione sua (cookie in memoria) e rifà il login web da solo.
@@ -200,20 +247,33 @@ public actor LibrettoWebClient {
     static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
 
     private let urlSession: URLSession
+    private let cookies: HTTPCookieStorage
     private var credentials: Credentials?
     private var loggedIn = false
+    /// Sessione del sito ottenuta con CIE/SPID: se c'è, non si fa mai il login con la password.
+    private var webSession: [WebSessionCookie]?
 
     public init() {
         let configuration = URLSessionConfiguration.ephemeral // cookie solo in memoria, mai su disco
         configuration.httpCookieAcceptPolicy = .always
         configuration.httpShouldSetCookies = true
         configuration.timeoutIntervalForRequest = 30
+        cookies = configuration.httpCookieStorage! // le sessioni effimere ne hanno uno in memoria
         urlSession = URLSession(configuration: configuration)
     }
 
     public func setCredentials(_ credentials: Credentials?) {
-        if credentials != self.credentials { loggedIn = false }
+        if credentials != self.credentials, webSession == nil { loggedIn = false }
         self.credentials = credentials
+    }
+
+    /// Usa la sessione del login web con CIE (nil per tornare alla password).
+    public func useWebSession(_ session: [WebSessionCookie]?) {
+        guard session != webSession else { return }
+        cookies.cookies?.forEach(cookies.deleteCookie)
+        webSession = session
+        session?.compactMap(\.httpCookie).forEach(cookies.setCookie)
+        loggedIn = session != nil
     }
 
     public func config(studentId: String) async throws -> LibrettoConfig {
@@ -249,7 +309,10 @@ public actor LibrettoWebClient {
     // MARK: Login web e richieste
 
     private func call(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
-        if !loggedIn { try await login() }
+        if !loggedIn {
+            if webSession != nil { throw LibrettoError.webSessionExpired }
+            try await login()
+        }
         for attempt in 0..<2 {
             var request = URLRequest(url: Self.baseURL.appending(path: path))
             request.httpMethod = method
@@ -264,6 +327,10 @@ public actor LibrettoWebClient {
             case 200..<300:
                 Log.api.info("libretto \(method, privacy: .public) \(path, privacy: .public) → \(response.statusCode, privacy: .public)")
                 return data
+            case 401 where webSession != nil, 403 where webSession != nil:
+                // Con CIE non si può rifare il login da soli: serve un nuovo accesso dall'utente.
+                loggedIn = false
+                throw LibrettoError.webSessionExpired
             case 401 where attempt == 0, 403 where attempt == 0:
                 Log.api.info("libretto \(path, privacy: .public) → \(response.statusCode, privacy: .public), rifaccio il login web")
                 try await login()

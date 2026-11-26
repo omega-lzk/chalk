@@ -238,6 +238,10 @@ final class AppState {
         stopScheduler()
         await client.logout()
         await libretto.setCredentials(nil)
+        await libretto.useWebSession(nil)
+        forgetCIESession()
+        parentCredentials = nil
+        KeychainStore.delete(service: "ClasseViva.parent")
         librettoConfig = nil
         justifications = []
         KeychainStore.delete()
@@ -584,16 +588,84 @@ final class AppState {
             return
         }
         guard let credentials = KeychainStore.load(), let studentId = await client.session?.studentId else { return }
-        await libretto.setCredentials(credentials)
+        // Prima l'accesso CIE, poi l'account genitore, infine le credenziali dello studente.
+        await libretto.useWebSession(cieSession)
+        await libretto.setCredentials(parentCredentials ?? credentials)
         do {
-            librettoConfig = try await libretto.config(studentId: studentId)
+            let config = try await libretto.config(studentId: studentId)
+            librettoConfig = config
             justifications = (try? await libretto.justifications(studentId: studentId)) ?? justifications
             librettoError = nil
+        } catch LibrettoError.webSessionExpired {
+            forgetCIESession()
+            librettoConfig = nil
+            librettoError = LibrettoError.webSessionExpired.localizedDescription
         } catch {
             Log.app.error("libretto web: \(error.localizedDescription, privacy: .public)")
             librettoConfig = nil
             librettoError = error.localizedDescription
         }
+    }
+
+    // MARK: Accesso al libretto web: CIE o account genitore
+
+    enum LibrettoAccess: Equatable {
+        case student, parent(String), cie
+    }
+
+    var librettoAccess: LibrettoAccess {
+        if cieSession != nil { return .cie }
+        if let parentCredentials { return .parent(parentCredentials.uid) }
+        return .student
+    }
+
+    /// Credenziali del genitore, usate solo per il libretto web (il resto dell'app resta allo studente).
+    private(set) var parentCredentials: Credentials? = KeychainStore.load(Credentials.self, service: "ClasseViva.parent")
+
+    /// Prova l'account genitore sul libretto; se non risponde non lo tiene.
+    func useParentAccount(_ credentials: Credentials) async -> Bool {
+        let previous = parentCredentials
+        parentCredentials = credentials
+        await loadLibretto()
+        if librettoConfig != nil {
+            try? KeychainStore.save(credentials, service: "ClasseViva.parent")
+            return true
+        }
+        parentCredentials = previous
+        let error = librettoError
+        await loadLibretto()
+        librettoError = error
+        return false
+    }
+
+    func signOutParent() async {
+        parentCredentials = nil
+        KeychainStore.delete(service: "ClasseViva.parent")
+        await loadLibretto()
+    }
+
+    /// Sessione del sito ottenuta con CIE: da studente, con la password il libretto non è disponibile,
+    /// con la CIE sì. Salvata nel Portachiavi, la si usa finché ClasseViva la accetta.
+    private(set) var cieSession: [WebSessionCookie]? = KeychainStore.load([WebSessionCookie].self, service: "ClasseViva.cie")
+    var hasCIESession: Bool { cieSession != nil }
+
+    /// Con l'accesso attuale il libretto non c'è (o non permette nulla): si propongono CIE e genitore.
+    var shouldOfferLibrettoLogin: Bool { !isDemo && !canCreateJustifications }
+
+    func useCIESession(_ session: [WebSessionCookie]) async {
+        cieSession = session
+        try? KeychainStore.save(session, service: "ClasseViva.cie")
+        await loadLibretto()
+    }
+
+    func signOutCIE() async {
+        forgetCIESession()
+        await loadLibretto()
+    }
+
+    private func forgetCIESession() {
+        cieSession = nil
+        KeychainStore.delete(service: "ClasseViva.cie")
     }
 
     func submitJustification(_ request: JustificationRequest) async throws {

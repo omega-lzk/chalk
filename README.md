@@ -67,6 +67,11 @@ l'orario (e chi ha ritirato lo studente). Prima dell'invio l'app chiede conferma
 possono annullare finché la scuola lo permette. Serve un account abilitato (genitore o studente maggiorenne) e una
 scuola che usa il libretto web: altrimenti il pulsante non compare.
 
+Da studente non maggiorenne il libretto di solito non è disponibile con la password: in Assenze compaiono
+**Accedi con CIE** (la pagina di login di ClasseViva dentro l'app; si tiene solo la sessione del sito, nel
+Portachiavi, e quando scade si rifà l'accesso) e **Accesso genitore** (codice e password del genitore, usati solo
+per il libretto). Il resto dell'app resta con l'account dello studente.
+
 Il libretto web non è nell'API dell'app (`/rest/v1`, token) ma in quella del sito (`/rest/w1`), con il login web
 (cookie solo in memoria, stesse credenziali). Il formato è ricostruito dalla documentazione non ufficiale: con
 `CLASSEVIVA_DUMP=1` le risposte grezze finiscono nella cache come `w1-…`, utili se qualcosa non torna.
