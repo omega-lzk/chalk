@@ -4,13 +4,14 @@ import Foundation
 public enum CVDate {
     public static let timeZone = TimeZone(identifier: "Europe/Rome")!
 
-    public static var calendar: Calendar {
+    /// Creato una volta sola: lo si usa in cicli su tutta l'agenda a ogni ridisegno.
+    public static let calendar: Calendar = {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
         cal.locale = Locale(identifier: "it_IT")
         cal.firstWeekday = 2
         return cal
-    }
+    }()
 
     /// "2025-10-14" → mezzanotte di quel giorno (ora italiana).
     public static func day(_ string: String?) -> Date? {

@@ -4,6 +4,7 @@ import SwiftUI
 /// "Cosa mi serve per domani?": verifiche, consegne di Classroom, annotazioni del registro, orario.
 struct TomorrowView: View {
     @Environment(AppState.self) private var state
+    @Environment(\.isCompact) private var isCompact
 
     private let cal = CVDate.calendar
 
@@ -16,43 +17,41 @@ struct TomorrowView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                PageHeader(title: title(for: day), subtitle: subtitle(day: day, tasks: tasks, tests: tests))
+                PageHeader(title: title(for: day))
 
                 if !tests.isEmpty { TestsBanner(tests: tests) }
 
-                HStack(alignment: .top, spacing: 18) {
-                    VStack(spacing: 18) {
-                        DeliveriesCard(tasks: tasks)
-                        if !others.isEmpty { RegisterCard(events: others) }
-                    }
-                    .frame(maxWidth: .infinity)
-
+                if isCompact {
+                    DeliveriesCard(tasks: tasks)
                     ScheduleCard(day: day, tests: tests)
-                        .frame(width: 340)
+                    if !others.isEmpty { RegisterCard(events: others) }
+                } else {
+                    HStack(alignment: .top, spacing: 18) {
+                        VStack(spacing: 18) {
+                            DeliveriesCard(tasks: tasks)
+                            if !others.isEmpty { RegisterCard(events: others) }
+                        }
+                        .frame(maxWidth: .infinity)
+
+                        ScheduleCard(day: day, tests: tests)
+                            .frame(width: 340)
+                    }
                 }
 
                 UpcomingDaysCard(after: day)
 
                 StatsStrip()
             }
-            .padding(28)
+            .pagePadding()
         }
         .redacted(reason: state.snapshot.updatedAt == nil && state.isRefreshing ? .placeholder : [])
-        .navigationTitle("Domani")
+        .navigationTitle(title(for: day))
     }
 
     private func title(for day: Date) -> String {
         cal.isDateInTomorrow(day) ? "Domani" : Fmt.weekday(day)
     }
 
-    private func subtitle(day: Date, tasks: [ClassroomTask], tests: [AgendaEvent]) -> String {
-        var parts = [Fmt.long(day)]
-        let pending = tasks.filter { !state.isDone($0) }.count
-        if pending > 0 { parts.append(pending == 1 ? "1 consegna" : "\(pending) consegne") }
-        if !tests.isEmpty { parts.append(tests.count == 1 ? "1 verifica" : "\(tests.count) verifiche") }
-        if pending == 0 && tests.isEmpty { parts.append("giornata tranquilla") }
-        return parts.joined(separator: " · ")
-    }
 }
 
 // MARK: - Verifiche
@@ -91,7 +90,7 @@ private struct DeliveriesCard: View {
         Card(tint: Palette.homework) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    CardHeader(title: "Compiti da consegnare", symbol: "book.closed.fill", tint: Palette.homework)
+                    CardHeader(title: "Classroom", symbol: "classroom", tint: Palette.homework)
                     if !tasks.isEmpty { ProgressRing(done: done, total: tasks.count) }
                 }
                 if !state.isClassroomConnected {
@@ -123,11 +122,7 @@ struct ConnectClassroomHint: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "link.badge.plus").font(.title2).foregroundStyle(Palette.homework)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Collega Google Classroom").font(.headline)
-                Text("I compiti arrivano da Classroom, con scadenze e stato di consegna.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
+            Text("Collega Google Classroom").font(.headline)
             Spacer()
             Button("Collega…") { state.section = .homework }
                 .buttonStyle(.glassProminent)
@@ -147,10 +142,10 @@ private struct ProgressRing: View {
                 Circle().stroke(.quaternary, lineWidth: 4)
                 Circle()
                     .trim(from: 0, to: progress)
-                    .stroke(progress == 1 ? Color.green : Palette.homework, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .stroke(progress == 1 ? Palette.positive : Palette.homework, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 if progress == 1 {
-                    Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.green)
+                    Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(Palette.positive)
                 }
             }
             .frame(width: 22, height: 22)
@@ -200,11 +195,6 @@ private struct ScheduleCard: View {
                         ForEach(slots) { slot in
                             SlotRow(slot: slot, hasTest: testSubjects.contains(SubjectNames.base(slot.subject)))
                         }
-                    }
-                    if let title = state.snapshot.timetable?.title, !title.isEmpty {
-                        Text(title.trimmingCharacters(in: CharacterSet(charactersIn: "- ")))
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
                     }
                 }
             }
@@ -285,7 +275,7 @@ private struct DayLine: View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(Fmt.weekdayShort(day)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                Text(day.formatted(.dateTime.day())).font(.system(.title2, design: .rounded).weight(.bold))
+                Text(Fmt.dayNumber(day)).font(.system(.title2, design: .rounded).weight(.bold))
             }
             .frame(width: 44, alignment: .leading)
 
@@ -301,7 +291,7 @@ private struct DayLine: View {
                     }
                     ForEach(tasks) { task in
                         UpcomingItem(symbol: state.isDone(task) ? "checkmark.circle.fill" : "tray.and.arrow.up.fill",
-                                     tint: state.isDone(task) ? .green : Palette.homework,
+                                     tint: state.isDone(task) ? Palette.positive : Palette.homework,
                                      kind: "Consegna", subject: task.subject, text: task.title)
                     }
                 }
@@ -349,20 +339,20 @@ private struct StatsStrip: View {
     @Environment(AppState.self) private var state
 
     var body: some View {
-        let average = state.snapshot.grades.average
+        let average = state.grades.generalAverage
         let stats = state.absenceStats
         let unread = state.snapshot.notices.filter { !$0.isRead }.count
-        let lastGrade = state.snapshot.grades.first
+        let lastGrade = state.grades.first
 
-        GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
+        Group {
+            TileRow(spacing: 12) {
                 Stat(value: Fmt.average(average), label: "Media generale", tint: Palette.grade(average)) { state.section = .grades }
                 if let lastGrade {
                     Stat(value: lastGrade.displayValue ?? "–", label: "Ultimo voto · \(lastGrade.subject)",
                          tint: Palette.grade(lastGrade.decimalValue)) { state.section = .grades }
                 }
-                Stat(value: "\(stats.absentHours) h", label: stats.ratioOfHeld.map { "Assenze · \(Fmt.percent($0))" } ?? "Ore di assenza",
-                     tint: Palette.absenceTint(stats.ratioOfHeld)) { state.section = .absences }
+                Stat(value: stats.ratioOfAnnual.map(Fmt.percent) ?? "\(stats.absentHours) h", label: "Assenze",
+                     tint: Palette.absenceTint(stats.ratioOfAnnual)) { state.section = .absences }
                 Stat(value: "\(unread)", label: "Circolari nuove", tint: unread > 0 ? .accentColor : .secondary) { state.section = .noticeboard }
             }
         }
@@ -388,7 +378,13 @@ private struct StatsStrip: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
+            .tileBackground()
         }
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { TomorrowView() }.previewEnvironment()
+}
+#endif
