@@ -38,7 +38,7 @@ struct TomorrowView: View {
         .redacted(reason: state.snapshot.updatedAt == nil && state.isRefreshing ? .placeholder : [])
         .navigationTitle(state.focusTitle)
         #if os(iOS)
-        .pullMenu(centerTitle: state.focusDay == .today ? "Domani" : "Oggi",
+        .pullMenu(centerTitle: state.focusDay == .today ? state.nextSchoolDayTitle : "Oggi",
                   centerSymbol: state.focusDay == .today ? "sunrise" : "sun.max",
                   onSwitch: { withAnimation(.smooth) { state.toggleFocusDay() } },
                   onReload: {

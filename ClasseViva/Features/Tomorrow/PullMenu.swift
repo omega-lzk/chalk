@@ -63,6 +63,8 @@ private struct PullMenuModifier: ViewModifier {
                 bar
                     .opacity(min(1, pull / PullMenuTracker.armThreshold))
                     .scaleEffect(0.8 + 0.2 * min(1, pull / PullMenuTracker.armThreshold), anchor: .top)
+                    // Più in alto del titolo grande, che scende insieme alla pagina quando la si tira.
+                    .offset(y: -44)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
