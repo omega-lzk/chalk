@@ -860,6 +860,12 @@ final class AppState {
         return day
     }
 
+    /// Ora di uscita scritta nella giustificazione di un'uscita anticipata, se c'è.
+    func exitTime(of absence: Absence) -> String? {
+        guard absence.kind == .exit else { return nil }
+        return justifications.first { $0.covers(absence) && !$0.isRejected }?.clockTime
+    }
+
     /// Assenze, ritardi e uscite di un giorno.
     func absences(on day: Date) -> [Absence] {
         absencesByDay[CVDate.calendar.startOfDay(for: day)] ?? []

@@ -348,7 +348,10 @@ private struct AbsenceBanner: View {
         case .absence: return "Assente"
         case .delay: return hour.map { "Entrata alla \($0)" } ?? "Entrata in ritardo"
         case .shortDelay: return hour.map { "Ritardo breve, \($0)" } ?? "Ritardo breve"
-        case .exit: return hour.map { "Uscita alla \($0)" } ?? "Uscita anticipata"
+        case .exit:
+            // Con la giustificazione si sa l'ora esatta; senza, l'ora di lezione dal registro.
+            if let time = state.exitTime(of: absence) { return "Uscita alle \(time)" }
+            return hour.map { "Uscita alla \($0)" } ?? "Uscita anticipata"
         case .other: return absence.kind.title
         }
     }
