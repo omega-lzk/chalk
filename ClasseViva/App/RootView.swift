@@ -113,8 +113,8 @@ struct MainView: View {
         return TabView(selection: $state.section) {
             ForEach(AppSection.allCases) { section in
                 Tab(value: section) {
-                    stack { SectionView(section: section) }
-                } label: { section.label }
+                    stack(refreshable: section != .tomorrow) { SectionView(section: section) }
+                } label: { section.label(focus: state.focusDay) }
                 .badge(badge(for: section))
             }
         }
@@ -125,8 +125,8 @@ struct MainView: View {
         TabView(selection: $phoneTab) {
             ForEach(Self.phoneSections) { section in
                 Tab(value: PhoneTab.section(section)) {
-                    stack { SectionView(section: section) }
-                } label: { section.label }
+                    stack(refreshable: section != .tomorrow) { SectionView(section: section) }
+                } label: { section.label(focus: state.focusDay) }
                 .badge(badge(for: section))
             }
             Tab("Altro", systemImage: "ellipsis", value: PhoneTab.more) {
@@ -168,7 +168,8 @@ struct MainView: View {
         }
     }
 
-    private func stack(@ViewBuilder _ content: () -> some View) -> some View {
+    /// Su Oggi il trascinamento verso il basso apre il menu a tendina, quindi niente `.refreshable`.
+    private func stack(refreshable: Bool = true, @ViewBuilder _ content: () -> some View) -> some View {
         NavigationStack {
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -178,7 +179,7 @@ struct MainView: View {
                     }
                 }
         }
-        .refreshable { await state.refresh() }
+        .refreshable(isEnabled: refreshable) { await state.refresh() }
     }
     #endif
 
@@ -187,7 +188,7 @@ struct MainView: View {
         case .homework:
             return state.tasks(dueOn: state.nextSchoolDay).filter { !state.isDone($0) }.count + state.missingTasks.count
         case .tomorrow:
-            return state.items(on: state.nextSchoolDay).filter { $0.category == .test }.count
+            return state.items(on: state.shownDay).filter { $0.category == .test }.count
         case .notes:
             return state.unreadNotes
         case .noticeboard:
@@ -245,6 +246,14 @@ private struct SidebarFooter: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+    }
+}
+#endif
+
+#if os(iOS)
+private extension View {
+    @ViewBuilder func refreshable(isEnabled: Bool, action: @escaping @Sendable () async -> Void) -> some View {
+        if isEnabled { refreshable(action: action) } else { self }
     }
 }
 #endif
