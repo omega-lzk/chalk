@@ -7,7 +7,7 @@ name: CI
 # Gli screenshot finiscono nel branch `ci-screenshots` (solo dati inventati).
 on:
   push:
-    branches: [main, main-1zi8sm]
+    branches: [main]
     paths-ignore: ["**.md"]
   workflow_dispatch:
 
