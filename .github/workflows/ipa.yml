@@ -6,7 +6,7 @@ name: IPA
 on:
   workflow_dispatch:
   push:
-    branches: [main, main-1zi8sm]
+    branches: [main]
 
 # Niente cancel-in-progress: un push senza [ipa] (job saltato) non deve annullare un IPA in costruzione.
 concurrency:
