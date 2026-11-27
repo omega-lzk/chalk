@@ -899,7 +899,7 @@ final class AppState {
     }
 
     /// Quando l'app è andata in background l'ultima volta (per ricalcolare il giorno al ritorno).
-    var backgroundedAt: Date?
+    @ObservationIgnored var backgroundedAt: Date?
 
     /// Al ritorno in primo piano: ricalcola il giorno dopo più di 10 minuti o se nel frattempo è cambiata la data,
     /// così un salto veloce in un'altra app non annulla la scelta fatta con il menu.

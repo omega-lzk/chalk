@@ -14,8 +14,16 @@ public struct PullMenuTracker: Sendable, Equatable {
 
     public private(set) var pull: Double = 0
     public private(set) var horizontalOffset: Double = 0
+    /// Il trascinamento è iniziato con la pagina ancora tirata (rimbalzo dopo un rilascio): si ignora.
+    public private(set) var isIgnored = false
 
     public init() {}
+
+    /// Inizio di un trascinamento: se la pagina non è ancora tornata in cima, il menu resta spento fino al rilascio.
+    public mutating func begin(pull: Double) {
+        self = PullMenuTracker()
+        isIgnored = pull > 1
+    }
 
     /// - Parameters:
     ///   - pull: quanto la pagina è tirata oltre la cima (≥ 0).
@@ -25,7 +33,7 @@ public struct PullMenuTracker: Sendable, Equatable {
         self.horizontalOffset = horizontalOffset
     }
 
-    public var isArmed: Bool { pull >= Self.armThreshold }
+    public var isArmed: Bool { !isIgnored && pull >= Self.armThreshold }
 
     public var highlighted: PullMenuItem? {
         guard isArmed else { return nil }

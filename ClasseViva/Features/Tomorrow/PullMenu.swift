@@ -24,6 +24,8 @@ private struct PullMenuModifier: ViewModifier {
     @State private var horizontalOffset: Double = 0
     /// Il dito è sulla pagina: solo in questo caso il tracker segue il trascinamento.
     @State private var isInteracting = false
+    /// Durante questo trascinamento è arrivato un tocco del dito (non trackpad o mouse).
+    @State private var hasTouch = false
 
     func body(content: Content) -> some View {
         content
@@ -37,14 +39,21 @@ private struct PullMenuModifier: ViewModifier {
             // annullato quando lo ScrollView prende il controllo, e allora `onEnded` non arriva.
             .onScrollPhaseChange { _, phase in
                 if phase == .interacting {
-                    isInteracting = true
+                    if !isInteracting {
+                        isInteracting = true
+                        hasTouch = false
+                        tracker.begin(pull: pull)
+                    }
                 } else if isInteracting {
                     finish()
                 }
             }
+            // Il DragGesture arriva solo con il dito: senza, lo scroll viene da trackpad o mouse (iPad)
+            // e il menu non si attiva, così un trackpad non cambia giorno per sbaglio.
             .simultaneousGesture(
                 DragGesture(minimumDistance: 8)
                     .onChanged { value in
+                        hasTouch = true
                         horizontalOffset = value.translation.width
                         if isInteracting { tracker.update(pull: pull, horizontalOffset: horizontalOffset) }
                     }
@@ -57,7 +66,7 @@ private struct PullMenuModifier: ViewModifier {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            .sensoryFeedback(.selection, trigger: tracker.highlighted) { _, new in new != nil }
+            .sensoryFeedback(.selection, trigger: hasTouch ? tracker.highlighted : nil) { _, new in new != nil }
             .accessibilityAction(named: Text(centerTitle == "Oggi" ? "Mostra oggi" : "Mostra domani"), onSwitch)
             .accessibilityAction(named: Text("Aggiorna"), onReload)
     }
@@ -65,7 +74,9 @@ private struct PullMenuModifier: ViewModifier {
     private func finish() {
         isInteracting = false
         horizontalOffset = 0
-        switch tracker.release() {
+        let item = tracker.release()
+        guard hasTouch else { return }
+        switch item {
         case .switchDay: onSwitch()
         case .reloadLeft, .reloadRight: onReload()
         case nil: break
@@ -80,16 +91,16 @@ private struct PullMenuModifier: ViewModifier {
         }
         .frame(maxWidth: 420)
         .frame(maxWidth: .infinity)
-        .padding(.top, 8)
+        .padding(.top, 4)
         .animation(.snappy(duration: 0.2), value: tracker.highlighted)
     }
 
     private func item(_ item: PullMenuItem, symbol: String, title: String) -> some View {
-        let isOn = tracker.highlighted == item
-        return VStack(spacing: 6) {
+        let isOn = hasTouch && tracker.highlighted == item
+        return VStack(spacing: 4) {
             Image(systemName: symbol)
-                .font(.title2.weight(.medium))
-                .frame(width: 56, height: 56)
+                .font(.title3.weight(.medium))
+                .frame(width: 48, height: 48)
                 .glassEffect(isOn ? .regular : .identity, in: .circle)
             // Come in Chrome il nome si vede sotto il bottone evidenziato; il centro lo mostra sempre.
             Text(title)
