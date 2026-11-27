@@ -10,7 +10,12 @@ public struct Snapshot: Codable, Sendable, Equatable {
     /// Lezioni firmate dall'inizio dell'anno: servono per ore di assenza e materie dei docenti.
     public var yearLessons: [Lesson] = []
     public var notices: [Notice] = []
+    /// Risposte già date alle comunicazioni che chiedono presa visione o adesione, per `pubId`.
+    public var noticeReplies: [Int: NoticeReply] = [:]
     public var periods: [Period] = []
+    public var notes: [DisciplinaryNote] = []
+    public var documents: [SchoolDocument] = []
+    public var schoolReports: [SchoolReport] = []
     public var timetable: Timetable?
     public var classroom: [ClassroomTask] = []
     public var classroomUpdatedAt: Date?
@@ -28,7 +33,11 @@ public struct Snapshot: Codable, Sendable, Equatable {
         absences = (try? c.decodeIfPresent([Absence].self, forKey: .absences)) ?? []
         yearLessons = (try? c.decodeIfPresent([Lesson].self, forKey: .yearLessons)) ?? []
         notices = (try? c.decodeIfPresent([Notice].self, forKey: .notices)) ?? []
+        noticeReplies = (try? c.decodeIfPresent([Int: NoticeReply].self, forKey: .noticeReplies)) ?? [:]
         periods = (try? c.decodeIfPresent([Period].self, forKey: .periods)) ?? []
+        notes = (try? c.decodeIfPresent([DisciplinaryNote].self, forKey: .notes)) ?? []
+        documents = (try? c.decodeIfPresent([SchoolDocument].self, forKey: .documents)) ?? []
+        schoolReports = (try? c.decodeIfPresent([SchoolReport].self, forKey: .schoolReports)) ?? []
         timetable = try? c.decodeIfPresent(Timetable.self, forKey: .timetable)
         classroom = (try? c.decodeIfPresent([ClassroomTask].self, forKey: .classroom)) ?? []
         classroomUpdatedAt = try? c.decodeIfPresent(Date.self, forKey: .classroomUpdatedAt)
@@ -61,5 +70,14 @@ public enum SnapshotStore {
 
     public static func clear() {
         try? FileManager.default.removeItem(at: url)
+    }
+}
+
+/// Scrive lo snapshot su disco fuori dal thread principale, una scrittura alla volta.
+public actor SnapshotWriter {
+    public init() {}
+
+    public func save(_ snapshot: Snapshot) {
+        SnapshotStore.save(snapshot)
     }
 }

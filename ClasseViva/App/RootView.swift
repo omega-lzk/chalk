@@ -19,6 +19,8 @@ struct RootView: View {
             }
         }
         .animation(.smooth(duration: 0.35), value: state.phase)
+        .modifier(CompactLayoutReader())
+        .environment(\.timeZone, CVDate.timeZone)
     }
 }
 
@@ -26,12 +28,27 @@ struct MainView: View {
     @Environment(AppState.self) private var state
 
     var body: some View {
+        content
+            .overlay(alignment: Self.bannerEdge == .top ? .top : .bottom) {
+                if let error = state.lastError {
+                    ErrorBanner(message: error) { state.lastError = nil }
+                        .padding(20)
+                        .transition(.move(edge: Self.bannerEdge).combined(with: .opacity))
+                }
+            }
+            .animation(.smooth, value: state.lastError)
+    }
+
+    #if os(macOS)
+    private static let bannerEdge = Edge.bottom
+
+    @ViewBuilder private var content: some View {
         @Bindable var state = state
         NavigationSplitView {
             List(selection: Binding($state.section)) {
                 Section {
                     ForEach(AppSection.allCases) { section in
-                        Label(section.title, systemImage: section.symbol)
+                        section.label
                             .badge(badge(for: section))
                             .tag(section)
                     }
@@ -59,26 +76,111 @@ struct MainView: View {
                 }
             }
         }
-        .overlay(alignment: .bottom) {
-            if let error = state.lastError {
-                ErrorBanner(message: error) { state.lastError = nil }
-                    .padding(20)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(.smooth, value: state.lastError)
     }
 
     @ViewBuilder private var detail: some View {
-        switch state.section {
-        case .tomorrow: TomorrowView()
-        case .agenda: AgendaView()
-        case .homework: HomeworkView()
-        case .grades: GradesView()
-        case .absences: AbsencesView()
-        case .noticeboard: NoticeboardView()
+        SectionView(section: state.section)
+    }
+    #else
+    /// In basso c'è la barra delle schede.
+    private static let bannerEdge = Edge.top
+    @Environment(\.isCompact) private var isCompact
+    @State private var showSettings = false
+    @State private var phoneTab: PhoneTab = .section(.tomorrow)
+    @State private var morePath: [AppSection] = []
+
+    private enum PhoneTab: Hashable {
+        case section(AppSection)
+        case more
+    }
+
+    /// Su iPhone al massimo cinque schede: le ultime sezioni stanno in "Altro".
+    private static let phoneSections: [AppSection] = [.tomorrow, .agenda, .homework, .grades]
+    private static let moreSections = AppSection.allCases.filter { !phoneSections.contains($0) }
+
+    @ViewBuilder private var content: some View {
+        Group {
+            if isCompact { phoneTabs } else { padTabs }
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsView()
         }
     }
+
+    /// iPad: tutte le sezioni, come barra laterale o schede in alto.
+    private var padTabs: some View {
+        @Bindable var state = state
+        return TabView(selection: $state.section) {
+            ForEach(AppSection.allCases) { section in
+                Tab(value: section) {
+                    stack { SectionView(section: section) }
+                } label: { section.label }
+                .badge(badge(for: section))
+            }
+        }
+        .tabViewStyle(.sidebarAdaptable)
+    }
+
+    private var phoneTabs: some View {
+        TabView(selection: $phoneTab) {
+            ForEach(Self.phoneSections) { section in
+                Tab(value: PhoneTab.section(section)) {
+                    stack { SectionView(section: section) }
+                } label: { section.label }
+                .badge(badge(for: section))
+            }
+            Tab("Altro", systemImage: "ellipsis", value: PhoneTab.more) {
+                NavigationStack(path: $morePath) {
+                    List {
+                        ForEach(Self.moreSections) { section in
+                            NavigationLink(value: section) {
+                                section.label
+                            }
+                            .badge(badge(for: section))
+                        }
+                        Section {
+                            Button { showSettings = true } label: {
+                                Label("Impostazioni", systemImage: "gearshape")
+                            }
+                        }
+                    }
+                    .navigationTitle("Altro")
+                    .navigationDestination(for: AppSection.self) { section in
+                        SectionView(section: section)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    }
+                }
+                .refreshable { await state.refresh() }
+            }
+            .badge(Self.moreSections.reduce(0) { $0 + badge(for: $1) })
+        }
+        // Le scorciatoie (es. i riquadri di "Domani") cambiano `state.section`: si apre la scheda giusta.
+        .onChange(of: state.section, initial: true) { _, section in
+            if Self.phoneSections.contains(section) {
+                phoneTab = .section(section)
+            } else {
+                phoneTab = .more
+                morePath = [section]
+            }
+        }
+        .onChange(of: phoneTab) { _, tab in
+            if case .section(let section) = tab { state.section = section }
+        }
+    }
+
+    private func stack(@ViewBuilder _ content: () -> some View) -> some View {
+        NavigationStack {
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Impostazioni", systemImage: "gearshape") { showSettings = true }
+                    }
+                }
+        }
+        .refreshable { await state.refresh() }
+    }
+    #endif
 
     private func badge(for section: AppSection) -> Int {
         switch section {
@@ -86,14 +188,34 @@ struct MainView: View {
             return state.tasks(dueOn: state.nextSchoolDay).filter { !state.isDone($0) }.count + state.missingTasks.count
         case .tomorrow:
             return state.items(on: state.nextSchoolDay).filter { $0.category == .test }.count
+        case .notes:
+            return state.unreadNotes
         case .noticeboard:
-            return state.snapshot.notices.filter { !$0.isRead }.count
+            return state.snapshot.notices.filter { !$0.isRead || state.needsConfirmation($0) }.count
         default:
             return 0
         }
     }
 }
 
+private struct SectionView: View {
+    let section: AppSection
+
+    var body: some View {
+        switch section {
+        case .tomorrow: TomorrowView()
+        case .agenda: AgendaView()
+        case .homework: HomeworkView()
+        case .grades: GradesView()
+        case .absences: AbsencesView()
+        case .notes: NotesView()
+        case .documents: DocumentsView()
+        case .noticeboard: NoticeboardView()
+        }
+    }
+}
+
+#if os(macOS)
 private extension Binding where Value == AppSection? {
     /// `List(selection:)` vuole un Optional.
     init(_ source: Binding<AppSection>) {
@@ -111,7 +233,7 @@ private struct SidebarFooter: View {
                     .foregroundStyle(.secondary)
             } else if state.calendarError != nil {
                 Label("Calendario non sincronizzato", systemImage: "calendar.badge.exclamationmark")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Palette.warning)
             }
             if let updated = state.snapshot.updatedAt {
                 Text("Aggiornato \(updated.formatted(.relative(presentation: .named).locale(Fmt.locale)))")
@@ -125,6 +247,7 @@ private struct SidebarFooter: View {
         .padding(.vertical, 12)
     }
 }
+#endif
 
 private struct ErrorBanner: View {
     let message: String
@@ -132,7 +255,7 @@ private struct ErrorBanner: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
             Text(message).font(.callout)
             Button("Chiudi", systemImage: "xmark", action: dismiss)
                 .labelStyle(.iconOnly)
@@ -143,3 +266,9 @@ private struct ErrorBanner: View {
         .glassEffect(.regular, in: .capsule)
     }
 }
+
+#if DEBUG
+#Preview("App") {
+    RootView().previewEnvironment()
+}
+#endif
