@@ -11,6 +11,8 @@ struct NoticeboardView: View {
     @State private var preview: URL?
     @State private var onlyToConfirm = false
     @State private var answering: Int?
+    /// Circolare di cui si sta confermando l'adesione.
+    @State private var joining: Notice?
     @Environment(\.isCompact) private var isCompact
 
     private var categories: [String] {
@@ -62,6 +64,13 @@ struct NoticeboardView: View {
         .searchable(text: $query, prompt: "Cerca nelle comunicazioni")
         .navigationTitle("Bacheca")
         .quickLookPreview($preview)
+        .confirmationDialog("Confermi l'adesione?", isPresented: Binding(get: { joining != nil }, set: { if !$0 { joining = nil } }),
+                            titleVisibility: .visible, presenting: joining) { notice in
+            Button("Aderisci") { send(notice, .join) }
+            Button("Annulla", role: .cancel) {}
+        } message: { notice in
+            Text(notice.title)
+        }
         .alert("Operazione non riuscita", isPresented: .constant(error != nil)) {
             Button("OK") { error = nil }
         } message: {
@@ -121,28 +130,27 @@ struct NoticeboardView: View {
         }
     }
 
-    /// Un solo pulsante "Presa visione", senza conferma: manda la presa visione e, se la circolare la chiede, anche
-    /// l'adesione (per chi usa l'app sono la stessa cosa). Poi la conferma in verde.
+    /// Presa visione con un tocco, senza conferma (è solo "ho letto"). Aderisci solo se la circolare lo chiede,
+    /// con la conferma: è un impegno (uscita, corso…) e un tocco sbagliato iscrive.
     @ViewBuilder private func actions(_ notice: Notice) -> some View {
-        let missing = pendingAnswers(notice)
+        let reply = state.snapshot.noticeReplies[notice.pubId]
         HStack(spacing: 8) {
-            if notice.needSign == true || notice.needJoin == true {
-                if missing.isEmpty {
+            if notice.needSign == true {
+                if reply?.replSign == true {
                     done("Presa visione confermata")
                 } else {
-                    Button {
-                        send(notice, missing)
-                    } label: {
-                        if answering == notice.pubId {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Label("Presa visione", systemImage: "checkmark.seal")
-                        }
+                    actionButton(notice, "Presa visione", symbol: "checkmark.seal", prominent: true) {
+                        send(notice, .sign(true))
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Palette.warning)
-                    .controlSize(.small)
-                    .disabled(answering != nil)
+                }
+            }
+            if notice.needJoin == true {
+                if reply?.replJoin == true {
+                    done("Adesione confermata")
+                } else {
+                    actionButton(notice, "Aderisci", symbol: "hand.raised", prominent: false) {
+                        joining = notice
+                    }
                 }
             }
             if notice.needReply == true || notice.needFile == true {
@@ -151,27 +159,33 @@ struct NoticeboardView: View {
         }
     }
 
+    @ViewBuilder private func actionButton(_ notice: Notice, _ title: String, symbol: String, prominent: Bool,
+                                           action: @escaping () -> Void) -> some View {
+        let button = Button(action: action) {
+            if answering == notice.pubId {
+                ProgressView().controlSize(.small)
+            } else {
+                Label(title, systemImage: symbol)
+            }
+        }
+        .tint(Palette.warning)
+        .controlSize(.small)
+        .disabled(answering != nil)
+        if prominent { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
+    }
+
     private func done(_ text: String) -> some View {
         Label(text, systemImage: "checkmark.seal.fill")
             .font(.caption.weight(.semibold))
             .foregroundStyle(Palette.positive)
     }
 
-    /// Le risposte che la circolare chiede e che non sono ancora state date.
-    private func pendingAnswers(_ notice: Notice) -> [ClasseVivaClient.NoticeAnswer] {
-        let reply = state.snapshot.noticeReplies[notice.pubId]
-        var answers: [ClasseVivaClient.NoticeAnswer] = []
-        if notice.needSign == true, reply?.replSign != true { answers.append(.sign(true)) }
-        if notice.needJoin == true, reply?.replJoin != true { answers.append(.join) }
-        return answers
-    }
-
-    private func send(_ notice: Notice, _ answers: [ClasseVivaClient.NoticeAnswer]) {
+    private func send(_ notice: Notice, _ answer: ClasseVivaClient.NoticeAnswer) {
         answering = notice.pubId
         Task {
             defer { answering = nil }
             do {
-                for answer in answers { try await state.answer(notice, with: answer) }
+                try await state.answer(notice, with: answer)
             } catch {
                 self.error = error.localizedDescription
             }

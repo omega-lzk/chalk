@@ -96,7 +96,7 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 - La pagella si apre nell'app. Gli esiti degli scrutini pubblicati sul sito si aprono nel browser.
 
 ### Bacheca
-- Un solo pulsante **Presa visione**, senza conferma: manda la presa visione e, se la circolare la chiede, anche l'adesione.
+- **Presa visione** con un tocco, senza conferma. **Aderisci** compare solo se la circolare chiede l'adesione, con la conferma: è un impegno (uscita, corso…), non un "letto".
 - Filtro "Da confermare". Pallino arancione sulle comunicazioni ancora in sospeso.
 
 ### Orario e aggiornamenti
