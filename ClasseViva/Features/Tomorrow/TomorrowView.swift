@@ -13,13 +13,18 @@ struct TomorrowView: View {
             VStack(alignment: .leading, spacing: 22) {
                 PageHeader(title: state.focusTitle)
 
-                if state.focusDay == .today && !state.isSchoolDayToday {
-                    ContentUnavailableView("Oggi niente lezioni", systemImage: "sun.max")
-                } else {
-                    DayCards(day: day)
-                }
+                // Al cambio di giorno la pagina scorre di lato: Domani entra da destra, Oggi da sinistra.
+                VStack(alignment: .leading, spacing: 22) {
+                    if state.focusDay == .today && !state.isSchoolDayToday {
+                        ContentUnavailableView("Oggi niente lezioni", systemImage: "sun.max")
+                    } else {
+                        DayCards(day: day)
+                    }
 
-                UpcomingDaysCard(after: day)
+                    UpcomingDaysCard(after: day)
+                }
+                .id(state.focusDay)
+                .transition(.push(from: state.focusDay == .today ? .leading : .trailing))
 
                 StatsStrip()
             }
@@ -27,6 +32,21 @@ struct TomorrowView: View {
         }
         .redacted(reason: state.snapshot.updatedAt == nil && state.isRefreshing ? .placeholder : [])
         .navigationTitle(state.focusTitle)
+        #if os(iOS)
+        .pullMenu(centerTitle: state.focusDay == .today ? "Domani" : "Oggi",
+                  centerSymbol: state.focusDay == .today ? "sunrise" : "sun.max",
+                  onSwitch: { withAnimation(.smooth) { state.toggleFocusDay() } },
+                  onReload: {
+                      guard !state.isRefreshing else { return }
+                      Task { await state.refresh() }
+                  })
+        .toolbar {
+            // Senza `.refreshable` qui non c'è lo spinner di sistema: lo mostra la barra in alto.
+            if state.isRefreshing {
+                ToolbarItem(placement: .topBarLeading) { ProgressView() }
+            }
+        }
+        #endif
     }
 }
 
