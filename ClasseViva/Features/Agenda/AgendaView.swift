@@ -1,11 +1,15 @@
 import ClasseVivaKit
 import SwiftUI
 
-/// Settimana scolastica a colonne, come un diario aperto.
+/// Mac: settimana scolastica a colonne, come un diario aperto.
+/// iOS: un giorno per pagina, si scorre di lato; in alto i cinque giorni della settimana.
 struct AgendaView: View {
     @Environment(AppState.self) private var state
     @State private var weekStart = CVDate.calendar.dateInterval(of: .weekOfYear, for: .now)!.start
     @State private var filter: Filter = .all
+    #if os(iOS)
+    @State private var selectedDay = AgendaView.defaultDay()
+    #endif
 
     enum Filter: String, CaseIterable, Identifiable {
         case all = "Tutto", tests = "Verifiche", homework = "Compiti assegnati", notes = "Annotazioni"
@@ -21,8 +25,16 @@ struct AgendaView: View {
     }
 
     var body: some View {
+        #if os(iOS)
+        pager
+        #else
+        columns
+        #endif
+    }
+
+    private var header: some View {
         VStack(alignment: .leading, spacing: 18) {
-            PageHeader(title: "Agenda", subtitle: weekTitle) {
+            PageHeader(title: "Agenda") {
                 GlassEffectContainer {
                     HStack(spacing: 0) {
                         Button("Settimana precedente", systemImage: "chevron.left") { move(-1) }
@@ -40,6 +52,13 @@ struct AgendaView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
+        }
+    }
+
+    /// Mac e iPad: la settimana a colonne affiancate.
+    private var columns: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            header
 
             GeometryReader { proxy in
                 let spacing: CGFloat = 12
@@ -48,7 +67,7 @@ struct AgendaView: View {
                 ScrollView([.horizontal, .vertical]) {
                     HStack(alignment: .top, spacing: spacing) {
                         ForEach(days, id: \.self) { day in
-                            DayColumn(day: day, events: events(on: day), tasks: tasks(on: day))
+                            DayColumn(day: day, lessons: state.lessons(on: day), events: events(on: day), tasks: tasks(on: day))
                                 .frame(width: width)
                         }
                     }
@@ -57,14 +76,92 @@ struct AgendaView: View {
                 .scrollIndicators(.automatic)
             }
         }
-        .padding(28)
+        .pagePadding()
         .navigationTitle("Agenda")
     }
 
-    private var weekTitle: String {
-        let end = days.last ?? weekStart
-        return "\(Fmt.dayMonth(weekStart)) – \(Fmt.dayMonth(end)) \(cal.component(.year, from: end))"
+    #if os(iOS)
+    /// Lunedì–venerdì dell'anno scolastico (dai 30 giorni scorsi in poi), una pagina ciascuno.
+    private static let pageWeekdays = 2...6
+
+    /// Quattro settimane indietro e dieci avanti: abbastanza per sfogliare, poche pagine da preparare.
+    private static func pageDays() -> [Date] {
+        let cal = CVDate.calendar
+        let range = CVDate.agendaRange()
+        let today = cal.startOfDay(for: .now)
+        let first = max(cal.startOfDay(for: range.start), cal.date(byAdding: .day, value: -28, to: today)!)
+        let last = min(range.end, cal.date(byAdding: .day, value: 70, to: today)!)
+        var days: [Date] = []
+        var day = first
+        while day <= last {
+            if pageWeekdays.contains(cal.component(.weekday, from: day)) { days.append(day) }
+            day = cal.date(byAdding: .day, value: 1, to: day)!
+        }
+        return days
     }
+
+    /// Oggi, oppure il lunedì successivo nel fine settimana.
+    private static func defaultDay() -> Date {
+        let cal = CVDate.calendar
+        var day = cal.startOfDay(for: .now)
+        while !pageWeekdays.contains(cal.component(.weekday, from: day)) {
+            day = cal.date(byAdding: .day, value: 1, to: day)!
+        }
+        return day
+    }
+
+    private func weekDays(of day: Date) -> [Date] {
+        let monday = cal.dateInterval(of: .weekOfYear, for: day)!.start
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: monday) }
+            .filter { Self.pageWeekdays.contains(cal.component(.weekday, from: $0)) }
+    }
+
+    private var pager: some View {
+        let days = Self.pageDays()
+        let available = Set(days)
+        return VStack(spacing: 0) {
+            WeekStrip(days: weekDays(of: selectedDay), selection: $selectedDay, available: available)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+
+            TabView(selection: $selectedDay) {
+                ForEach(days, id: \.self) { day in
+                    ScrollView {
+                        DayPage(absences: state.absences(on: day), lessons: state.lessons(on: day), events: events(on: day), tasks: tasks(on: day))
+                            .padding(16)
+                    }
+                    .tag(day)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+        }
+        .navigationTitle("Agenda")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Oggi") { withAnimation(.smooth) { selectedDay = Self.defaultDay() } }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Mostra", selection: $filter) {
+                        ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                } label: {
+                    Label("Filtro", systemImage: filter == .all ? "line.3.horizontal.decrease.circle"
+                                                                : "line.3.horizontal.decrease.circle.fill")
+                }
+            }
+        }
+        .onAppear {
+            // Fuori dall'anno scolastico (es. d'estate) si parte dal giorno più vicino.
+            if !available.contains(selectedDay), let nearest = days.min(by: {
+                abs($0.timeIntervalSince(selectedDay)) < abs($1.timeIntervalSince(selectedDay))
+            }) {
+                selectedDay = nearest
+            }
+        }
+    }
+    #endif
 
     private func move(_ weeks: Int) {
         withAnimation(.smooth) { weekStart = cal.date(byAdding: .weekOfYear, value: weeks, to: weekStart)! }
@@ -91,6 +188,7 @@ struct AgendaView: View {
 private struct DayColumn: View {
     @Environment(AppState.self) private var state
     let day: Date
+    let lessons: [DayLesson]
     let events: [AgendaEvent]
     let tasks: [ClassroomTask]
 
@@ -100,7 +198,7 @@ private struct DayColumn: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(Fmt.weekday(day)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                Text(day.formatted(.dateTime.day()))
+                Text(Fmt.dayNumber(day))
                     .font(.system(size: 20, weight: .bold, design: .rounded))
                     .foregroundStyle(isToday ? .white : .primary)
                     .padding(.horizontal, isToday ? 7 : 0)
@@ -108,16 +206,22 @@ private struct DayColumn: View {
             }
             .padding(.bottom, 2)
 
+            ForEach(state.absences(on: day)) { AbsenceBanner(absence: $0, compact: true) }
+            if !lessons.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(lessons) { LessonRow(lesson: $0, compact: true) }
+                }
+                .padding(.bottom, 4)
+                Divider()
+            }
+
             if events.isEmpty && tasks.isEmpty {
                 Text("Niente in agenda").font(.callout).foregroundStyle(.tertiary)
             }
             ForEach(events) { event in
                 EventTile(event: event, subject: state.subject(for: event))
                     .contextMenu {
-                        Button("Copia testo") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(event.text, forType: .string)
-                        }
+                        Button("Copia testo", systemImage: "doc.on.doc") { Clipboard.copy(event.text) }
                     }
             }
             ForEach(tasks) { task in
@@ -135,6 +239,215 @@ private struct DayColumn: View {
                 .strokeBorder(isToday ? AnyShapeStyle(Color.accentColor.opacity(0.35)) : AnyShapeStyle(.separator.opacity(0.5)),
                               lineWidth: isToday ? 1 : 0.5)
         )
+    }
+}
+
+#if os(iOS)
+/// La riga in alto: "Lun 29" … "Ven 3", il giorno scelto evidenziato.
+private struct WeekStrip: View {
+    let days: [Date]
+    @Binding var selection: Date
+    let available: Set<Date>
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(days, id: \.self) { day in
+                let isSelected = day == selection
+                let isToday = CVDate.calendar.isDateInToday(day)
+                Button {
+                    withAnimation(.smooth) { selection = day }
+                } label: {
+                    Text("\(Fmt.weekdayShort(day)) \(Fmt.dayNumber(day))")
+                        .font(.subheadline.weight(isSelected || isToday ? .semibold : .regular).monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : isToday ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background {
+                            if isSelected { Capsule().fill(Color.accentColor.gradient) }
+                        }
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .disabled(!available.contains(day))
+            }
+        }
+        .padding(4)
+        .glassEffect(.regular, in: .capsule)
+    }
+}
+
+/// Il contenuto di un giorno, a tutta larghezza: prima le ore di lezione, poi i compiti.
+private struct DayPage: View {
+    @Environment(AppState.self) private var state
+    let absences: [Absence]
+    let lessons: [DayLesson]
+    let events: [AgendaEvent]
+    let tasks: [ClassroomTask]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if absences.isEmpty && lessons.isEmpty && events.isEmpty && tasks.isEmpty {
+                ContentUnavailableView("Niente in agenda", systemImage: "calendar")
+                    .padding(.top, 60)
+            }
+            ForEach(absences) { AbsenceBanner(absence: $0, compact: false) }
+            if !lessons.isEmpty {
+                SectionLabel(title: "Lezioni")
+                VStack(spacing: 0) {
+                    ForEach(lessons) { lesson in
+                        LessonRow(lesson: lesson, compact: false)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                        if lesson.id != lessons.last?.id { Divider().padding(.leading, 66) }
+                    }
+                }
+                .tileBackground()
+            }
+            if !lessons.isEmpty && !(events.isEmpty && tasks.isEmpty) {
+                SectionLabel(title: "Compiti").padding(.top, 10)
+            }
+            ForEach(events) { event in
+                EventTile(event: event, subject: state.subject(for: event))
+                    .contextMenu {
+                        Button("Copia testo", systemImage: "doc.on.doc") { Clipboard.copy(event.text) }
+                    }
+            }
+            ForEach(tasks) { task in
+                TaskTile(task: task)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Titolo piccolo di una parte della pagina ("Lezioni", "Compiti").
+private struct SectionLabel: View {
+    let title: String
+    var body: some View {
+        Text(title)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .textCase(.uppercase)
+            .padding(.leading, 4)
+    }
+}
+#endif
+
+/// Assenza, ritardo o uscita del giorno, sopra le ore di lezione: per i ritardi l'ora di entrata,
+/// per le uscite quella di uscita, più lo stato della giustificazione.
+private struct AbsenceBanner: View {
+    @Environment(AppState.self) private var state
+    let absence: Absence
+    let compact: Bool
+
+    private var title: String {
+        let hour = absence.evtHPos.map { "\($0)ª ora" }
+        switch absence.kind {
+        case .absence: return "Assente"
+        case .delay: return hour.map { "Entrata alla \($0)" } ?? "Entrata in ritardo"
+        case .shortDelay: return hour.map { "Ritardo breve, \($0)" } ?? "Ritardo breve"
+        case .exit:
+            // Con la giustificazione si sa l'ora esatta; senza, l'ora di lezione dal registro.
+            if let time = state.exitTime(of: absence) { return "Uscita alle \(time)" }
+            return hour.map { "Uscita alla \($0)" } ?? "Uscita anticipata"
+        case .other: return absence.kind.title
+        }
+    }
+
+    private var status: (String, Color)? {
+        switch state.justificationState(absence) {
+        case .justified: absence.kind == .shortDelay ? nil : ("Giustificata", Palette.positive)
+        case .pending: ("In attesa", Palette.info)
+        case .rejected: ("Rifiutata", Palette.negative)
+        case .toJustify: ("Da giustificare", Palette.warning)
+        }
+    }
+
+    var body: some View {
+        let tint = absence.kind.tint
+        HStack(spacing: 10) {
+            Image(systemName: absence.kind.symbol)
+                .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: compact ? 18 : 24)
+            Text(title)
+                .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 4)
+            if let status { Pill(text: status.0, tint: status.1) }
+        }
+        .padding(.horizontal, compact ? 8 : 12)
+        .padding(.vertical, compact ? 6 : 10)
+        .background(tint.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tint.opacity(0.35), lineWidth: 0.5))
+    }
+}
+
+/// Un'ora di lezione: ora e orario, materia, argomento, docenti. Grigia se è solo prevista dall'orario.
+private struct LessonRow: View {
+    let lesson: DayLesson
+    /// Colonna stretta del Mac: ora e materia sulla stessa riga.
+    let compact: Bool
+    @State private var expanded = false
+
+    private var tint: Color { lesson.isPlanned ? .secondary : Palette.subject(lesson.subject) }
+    private var topic: String { lesson.topics.joined(separator: "\n") }
+    private var isLong: Bool { topic.count > 90 || lesson.topics.count > 1 }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(lesson.hoursLabel)
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(lesson.isPlanned ? .secondary : .primary)
+                if let start = lesson.start, !compact {
+                    Text(Fmt.minutes(start)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: compact ? 38 : 44, alignment: .leading)
+
+            RoundedRectangle(cornerRadius: 1.5)
+                .fill(lesson.isPlanned ? AnyShapeStyle(.quaternary) : AnyShapeStyle(tint.gradient))
+                .frame(width: 3)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(lesson.subject)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(tint)
+                        .lineLimit(1)
+                    if let kind = lesson.kind { Pill(text: kind, tint: lesson.isPlanned ? .secondary : tint) }
+                    Spacer(minLength: 0)
+                    if compact, let start = lesson.start {
+                        Text(Fmt.minutes(start)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                }
+                if !topic.isEmpty {
+                    Text(topic)
+                        .font(.callout)
+                        .foregroundStyle(lesson.isPlanned ? .secondary : .primary)
+                        .lineLimit(expanded ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                if !lesson.teachers.isEmpty {
+                    Text(lesson.teachers.joined(separator: ", "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .contentShape(.rect)
+        .onTapGesture { if isLong { withAnimation(.smooth(duration: 0.25)) { expanded.toggle() } } }
+        .contextMenu {
+            if !topic.isEmpty { Button("Copia argomento", systemImage: "doc.on.doc") { Clipboard.copy(topic) } }
+        }
     }
 }
 
@@ -193,13 +506,14 @@ private struct EventTile: View {
 
 private struct TaskTile: View {
     @Environment(AppState.self) private var state
+    @Environment(\.openURL) private var openURL
     let task: ClassroomTask
 
     var body: some View {
         let tint = Palette.subject(task.subject)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
-                Image(systemName: "tray.and.arrow.up.fill").font(.caption2)
+                Image.symbol("classroom").font(.caption2)
                 Text(task.subject).lineLimit(1)
                 Spacer(minLength: 4)
                 if task.hasDueTime, let due = task.due { Text(Fmt.time(due)).monospacedDigit() }
@@ -216,7 +530,13 @@ private struct TaskTile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(tint.opacity(0.08), in: .rect(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tint.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-        .onTapGesture { if let link = task.link { NSWorkspace.shared.open(link) } }
+        .onTapGesture { if let link = task.link { openURL(link) } }
         .help("Consegna su Google Classroom")
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { AgendaView() }.previewEnvironment(section: .agenda)
+}
+#endif

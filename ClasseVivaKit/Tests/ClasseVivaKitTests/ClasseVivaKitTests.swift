@@ -246,7 +246,314 @@ struct InsightsTests {
         #expect(stats.hoursByAbsence[11] == 3) // tutto il giorno
         #expect(stats.hoursByAbsence[12] == 1) // entrata alla 2ª, evtValue assente
         #expect(stats.absentHours == 4)
-        #expect(stats.annualHours == 5 * 33)
-        #expect(stats.maxAbsentHours == 41)
+        #expect(stats.annualHours == 1056)
+        #expect(stats.maxAbsentHours == 264)
+        #expect(stats.ratioOfAnnual.map { ($0 * 1000).rounded(.down) } == 3) // 4/1056 = 0,37 %
+        // Senza monte ore d'istituto: dall'orario (5 ore a settimana × 33).
+        let fromTimetable = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable, annualHours: nil)
+        #expect(fromTimetable.annualHours == 5 * 33)
+        #expect(fromTimetable.maxAbsentHours == 41)
+        // Esce durante l'IRC: il regolamento fissa il limite a 256 ore.
+        let leavingIRC = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable,
+                                      annualHours: AbsenceStats.instituteAnnualHoursLeavingIRC)
+        #expect(leavingIRC.maxAbsentHours == 256)
+    }
+
+    /// Chi esce durante l'IRC: l'ora di religione non è né svolta né persa.
+    @Test func religionHoursForStudentsLeaving() {
+        func lesson(_ id: Int, _ date: String, _ hour: Int, _ subject: String) -> Lesson {
+            Lesson(evtId: id, evtDate: date, classDesc: nil, evtCode: "LSF0", evtHPos: hour, evtDuration: 1,
+                   authorName: nil, subjectId: nil, subjectDesc: subject, lessonType: nil, lessonArg: nil)
+        }
+        let lessons = [lesson(1, "2025-10-03", 1, "MATEMATICA"), lesson(2, "2025-10-03", 2, "RELIGIONE CATTOLICA"),
+                       lesson(3, "2025-10-03", 3, "STORIA")]
+        let json = #"[{"evtId":11,"evtCode":"ABA0","evtDate":"2025-10-03","isJustified":true}]"#
+        let absences = try! JSONDecoder().decode([Absence].self, from: Data(json.utf8))
+        let attends = AbsenceStats(absences: absences, lessons: lessons, timetable: nil)
+        #expect(attends.absentHours == 3)
+        let leaving = AbsenceStats(absences: absences, lessons: lessons, timetable: nil,
+                                   annualHours: AbsenceStats.instituteAnnualHoursLeavingIRC, excludingReligion: true)
+        #expect(leaving.absentHours == 2)
+        #expect(leaving.heldHours == 2)
+    }
+}
+
+@Suite("Dati demo")
+struct DemoDataTests {
+    /// La demo deve riempire tutte le sezioni: se un modello cambia e il JSON non si decodifica più, fallisce qui.
+    @Test(arguments: ["2026-09-30T10:00:00+02:00", "2026-09-01T08:00:00+02:00", "2027-01-15T18:00:00+01:00"])
+    func fillsEverySection(_ when: String) throws {
+        let now = try #require(CVDate.dateTime(when))
+        let snapshot = DemoData.snapshot(now: now)
+        #expect(snapshot.timetable?.weeklyHours == 32)
+        #expect(snapshot.timetable?.weekdays == [2, 3, 4, 5, 6])
+        #expect(snapshot.agenda.count > 10)
+        #expect(snapshot.agenda.contains { $0.category == .test })
+        #expect(snapshot.agenda.contains { $0.category == .homework })
+        #expect(snapshot.grades.filter(\.countsTowardAverage).count > 20)
+        #expect(snapshot.grades.average != nil)
+        #expect(snapshot.absences.count == 5)
+        #expect(snapshot.notices.contains { !$0.isRead })
+        #expect(snapshot.classroom.contains { !$0.isDone })
+        #expect(snapshot.periods.count == 2)
+        #expect(snapshot.classDesc == DemoData.className)
+
+        // Le materie delle annotazioni si ricavano dai docenti inventati.
+        let resolver = SubjectResolver(timetable: snapshot.timetable, lessons: snapshot.yearLessons)
+        let verifica = try #require(snapshot.agenda.first { $0.text.hasPrefix("Verifica scritta") })
+        #expect(resolver.subject(for: verifica) == "Matematica")
+    }
+
+    @Test func absenceHoursFromDemo() {
+        let now = CVDate.dateTime("2026-11-20T10:00:00+01:00")!
+        let snapshot = DemoData.snapshot(now: now)
+        let stats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: snapshot.timetable)
+        #expect(stats.heldHours > 0)
+        #expect(stats.absentHours > 0)
+    }
+}
+
+@Suite("Periodi")
+struct PeriodTests {
+    @Test func shortTitle() {
+        let period = Period(periodCode: "Q1", periodPos: 1, periodDesc: "PRIMO QUADRIMESTRE", isFinal: false,
+                            dateStart: nil, dateEnd: nil)
+        #expect(period.shortTitle == "1° quadrimestre")
+        #expect(period.title == "Primo Quadrimestre")
+    }
+}
+
+@Suite("Libretto web")
+struct LibrettoWebTests {
+    @Test func configTopLevel() throws {
+        let json = #"{"enableJustA":true,"enableJustR":1,"enableJustU":false,"numDaysStopA":99,"otherInfo":[],"causals":[{"code":"A","usercode":"A","shortdesc":"Salute","longdesc":"Motivi di salute"},{"code":"B","shortdesc":"Famiglia"}]}"#
+        let config = try JSONDecoder().decode(LibrettoConfig.self, from: Data(json.utf8))
+        #expect(config.isEnabled)
+        #expect(config.allows(.absence))
+        #expect(config.allows(.delay))
+        #expect(!config.allows(.exit))
+        #expect(config.causals.map(\.title) == ["Motivi di salute", "Famiglia"])
+    }
+
+    @Test func configInParams() throws {
+        let json = #"{"params":[{"enableJustM":"0","maxPeriodDays":"10","autoApproveA":true}],"causals":[{"code":"C"}],"otherInfo":[{"id":3,"desc":"Certificato"}]}"#
+        let config = try JSONDecoder().decode(LibrettoConfig.self, from: Data(json.utf8))
+        #expect(!config.isEnabled)
+        #expect(!config.allows(.absence))
+        #expect(config.maxPeriodDays == 10)
+        #expect(config.autoApprove[.absence] == true)
+        #expect(config.causals.first?.title == "C")
+        #expect(config.otherInfo.first?.desc == "Certificato")
+    }
+
+    @Test func justificationsDecodeAndMatch() throws {
+        // id come stringa, booleani come 0/1: tollerati.
+        let json = #"[{"evtId":"5","evtType":0,"causalCode":"A","dateStart":"2025-10-02","dateEnd":"2025-10-03","reason":"febbre","isDeletable":1,"isRejected":false,"authorType":"G"}]"#
+        let items = try JSONDecoder().decode([LibrettoJustification].self, from: Data(json.utf8))
+        #expect(items.first?.id == 5)
+        #expect(items.first?.isDeletable == true)
+        #expect(items.first?.isRejected == false)
+        let absences = try fixture("absences", as: AbsencesEnvelope.self).events
+        #expect(items.first?.covers(absences[0]) == true)   // ABA0 del 3/10
+        #expect(items.first?.covers(absences[1]) == false)  // ritardo del 7/10
+    }
+
+    @Test func requestBody() throws {
+        let day = try #require(CVDate.day("2026-11-09"))
+        let time = try #require(CVDate.dateTime("2026-11-09T11:20:00+01:00"))
+        let absence = JustificationRequest(kind: .absence, causalCode: "B", start: day, reason: "  Visita  ", time: time, pickup: "Mamma")
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(absence)) as! [String: Any]
+        #expect(encoded["evtType"] as? Int == 0)
+        #expect(encoded["dateStart"] as? String == "2026-11-09")
+        #expect(encoded["dateEnd"] as? String == "2026-11-09")
+        #expect(encoded["reason"] as? String == "Visita")
+        #expect(encoded["time"] == nil)
+        #expect(encoded["pickup"] == nil)
+
+        let exit = JustificationRequest(kind: .exit, causalCode: "C", start: day, end: day.addingTimeInterval(86_400 * 3),
+                                        reason: "Uscita", otherInfo: [3], time: time, pickup: " Papà ")
+        let e = try JSONSerialization.jsonObject(with: JSONEncoder().encode(exit)) as! [String: Any]
+        #expect(e["evtType"] as? Int == 2)
+        #expect(e["dateEnd"] as? String == "2026-11-09") // ritardi e uscite: un giorno solo
+        #expect(e["time"] as? String == "11:20")
+        #expect(e["pickup"] as? String == "Papà")
+        #expect((e["otherInfo"] as? [[String: Int]])?.first?["id"] == 3)
+    }
+
+    @Test func formEncodesSpecialCharacters() {
+        let body = String(decoding: LibrettoWebClient.form(["uid": "G123", "pwd": "a&b=c+d è"]), as: UTF8.self)
+        #expect(body == "pwd=a%26b%3Dc%2Bd%20%C3%A8&uid=G123")
+    }
+
+    @Test func absenceJustificationState() throws {
+        let json = #"[{"evtId":1,"evtCode":"ABA0","evtDate":"2025-10-03","isJustified":false},{"evtId":2,"evtCode":"ABA0","evtDate":"2025-10-04","isJustified":false,"webJustifStatus":1},{"evtId":3,"evtCode":"ABR0","evtDate":"2025-10-05","isJustified":true,"webJustifStatus":1}]"#
+        let list = try JSONDecoder().decode([Absence].self, from: Data(json.utf8))
+        #expect(list.map(\.needsJustification) == [true, false, false])
+        #expect(list.map(\.isJustificationPending) == [false, true, false])
+    }
+}
+
+@Suite("Sessione CIE")
+struct WebSessionTests {
+    @Test func keepsOnlySpaggiariSessionCookies() throws {
+        func cookie(_ name: String, _ domain: String) -> HTTPCookie {
+            HTTPCookie(properties: [.name: name, .value: "v-\(name)", .domain: domain, .path: "/"])!
+        }
+        let session = try #require(WebSessionCookie.session(from: [
+            cookie("PHPSESSID", "web.spaggiari.eu"), cookie("webidentity", ".spaggiari.eu"), cookie("x", "idserver.servizicie.interno.gov.it")
+        ]))
+        #expect(session.map(\.name).sorted() == ["PHPSESSID", "webidentity"])
+        #expect(session.first?.httpCookie?.value.hasPrefix("v-") == true)
+        // Senza PHPSESSID non è una sessione valida.
+        #expect(WebSessionCookie.session(from: [cookie("webidentity", ".spaggiari.eu")]) == nil)
+        // Si salva e si rilegge (Portachiavi).
+        let data = try JSONEncoder().encode(session)
+        #expect(try JSONDecoder().decode([WebSessionCookie].self, from: data) == session)
+    }
+}
+
+@Suite("Ore del giorno")
+struct DayLessonsTests {
+    private func lesson(_ id: Int, hour: Int, duration: Int = 1, subject: String, teacher: String,
+                        topic: String? = nil, type: String = "Lezione") -> Lesson {
+        Lesson(evtId: id, evtDate: "2026-11-23", classDesc: "4C INFORMATICA", evtCode: "LSF0", evtHPos: hour,
+               evtDuration: duration, authorName: teacher, subjectId: nil, subjectDesc: subject,
+               lessonType: type, lessonArg: topic)
+    }
+
+    private func slot(_ hour: Int, span: Int = 1, code: String, teacher: String = "ROSSI MARIA") -> TimetableSlot {
+        let start = 8 * 60 + 10 + (hour - 1) * 60
+        return TimetableSlot(weekday: 2, hour: hour, span: span, code: code, teachers: [teacher], room: nil,
+                             start: start, end: start + span * 60)
+    }
+
+    /// Docente e compresenza firmano la stessa ora: una riga con due docenti e gli argomenti di entrambi.
+    @Test func mergesCoTeachers() {
+        let result = DayLessons.build(signed: [
+            lesson(1, hour: 3, subject: "INFORMATICA", teacher: "VERDI ANNA", topic: "Query SQL"),
+            lesson(2, hour: 3, subject: "INFORMATICA", teacher: "SARTORI DAVIDE", topic: "Query SQL", type: "Compresenza")
+        ])
+        #expect(result.count == 1)
+        #expect(result[0].teachers == ["Verdi Anna", "Sartori Davide"])
+        #expect(result[0].topics == ["Query SQL"])
+        #expect(result[0].kind == "Compresenza")
+        #expect(result[0].hoursLabel == "3ª")
+    }
+
+    /// Due ore della stessa materia (firmate una per una o con durata 2) diventano un blocco "1ª–2ª".
+    @Test func joinsConsecutiveHours() {
+        let separate = DayLessons.build(signed: [
+            lesson(1, hour: 1, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Logaritmi"),
+            lesson(2, hour: 2, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Logaritmi"),
+            lesson(3, hour: 3, subject: "STORIA", teacher: "ROSSI MARIA")
+        ])
+        #expect(separate.map(\.hoursLabel) == ["1ª–2ª", "3ª"])
+        #expect(separate[0].subject == "Matematica")
+        let long = DayLessons.build(signed: [lesson(1, hour: 4, duration: 2, subject: "INGLESE", teacher: "FONTANA ELENA")])
+        #expect(long.map(\.hoursLabel) == ["4ª–5ª"])
+    }
+
+    /// Argomenti diversi sulle due ore restano due righe.
+    @Test func keepsDifferentTopicsApart() {
+        let result = DayLessons.build(signed: [
+            lesson(1, hour: 1, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Correzione verifica"),
+            lesson(2, hour: 2, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Logaritmi")
+        ])
+        #expect(result.count == 2)
+    }
+
+    /// Oggi: le ore già firmate più quelle ancora da fare, prese dall'orario.
+    @Test func fillsPlannedHours() {
+        let timetable = Timetable(className: "4C", title: "", slots: [slot(1, span: 2, code: "ITA"), slot(3, code: "MAT")])
+        let result = DayLessons.build(signed: [lesson(1, hour: 1, subject: "LINGUA E LETTERATURA ITALIANA", teacher: "ROSSI MARIA")],
+                                      planned: timetable.slots(on: 2), timetable: timetable, weekday: 2)
+        #expect(result.map(\.hoursLabel) == ["1ª", "2ª", "3ª"])
+        #expect(result.map(\.isPlanned) == [false, true, true])
+        #expect(result[0].start == 490)
+        #expect(result[1].start == 550)
+        #expect(result[2].subject == "Matematica")
+    }
+
+    @Test func roundsToHalfGrade() {
+        let cases: [(Double, Double)] = [(5.45, 5.5), (5.5, 5.5), (5.55, 6), (5.74, 6), (5.04, 5), (5.2, 5.5), (9.8, 10), (6, 6), (7.0, 7), (3.1, 3.5)]
+        for (value, expected) in cases {
+            #expect(GradeRounding.halfStep(value) == expected, "\(value)")
+        }
+    }
+}
+
+@Suite("Bacheca e sostegno")
+struct NoticeAndSupportTests {
+    @Test func noticeFlagsAndReply() throws {
+        let json = #"{"pubId":1,"evtCode":"CF","readStatus":true,"cntTitle":"Assemblea","needSign":true,"needJoin":false,"needReply":false,"needFile":false}"#
+        let notice = try JSONDecoder().decode(Notice.self, from: Data(json.utf8))
+        #expect(notice.asksConfirmation)
+        let read = #"{"item":{"title":"x","text":"y"},"reply":{"replJoin":false,"replText":null,"replFile":null,"replSign":1}}"#
+        let reply = try #require(try JSONDecoder().decode(NoticeReadEnvelope.self, from: Data(read.utf8)).reply)
+        #expect(reply.replSign == true)
+        #expect(reply.replJoin == false)
+        // Le vecchie cache senza questi campi restano leggibili.
+        let old = try JSONDecoder().decode(Notice.self, from: Data(#"{"pubId":2,"evtCode":"CF"}"#.utf8))
+        #expect(!old.asksConfirmation)
+    }
+
+    @Test func supportLessons() {
+        func lesson(type: String, subject: String) -> Lesson {
+            Lesson(evtId: 1, evtDate: "2026-11-23", classDesc: nil, evtCode: "LSF0", evtHPos: 1, evtDuration: 1,
+                   authorName: "X", subjectId: nil, subjectDesc: subject, lessonType: type, lessonArg: nil)
+        }
+        #expect(lesson(type: "Sostegno", subject: "MATEMATICA").isSupport)
+        #expect(lesson(type: "Lezione", subject: "SOSTEGNO").isSupport)
+        #expect(!lesson(type: "Compresenza", subject: "INFORMATICA").isSupport)
+    }
+}
+
+@Suite("Note, documenti, materie")
+struct NotesDocumentsTests {
+    @Test func demoHasNotesAndDocuments() {
+        let snapshot = DemoData.snapshot()
+        #expect(snapshot.notes.count == 3)
+        #expect(snapshot.notes.contains { $0.kind == .disciplinary })
+        #expect(snapshot.documents.first?.title == "Pagella 1° quadrimestre")
+        #expect(snapshot.schoolReports.first?.url != nil)
+    }
+
+    @Test func documentsEnvelope() throws {
+        let json = #"{"documents":[{"hash":"abc","desc":"Pagella"}],"schoolReports":[{"desc":"Scrutinio","confirmLink":null,"viewLink":"https://web.spaggiari.eu/x"}]}"#
+        let envelope = try JSONDecoder().decode(DocumentsEnvelope.self, from: Data(json.utf8))
+        #expect(envelope.documents?.first?.hash == "abc")
+        #expect(envelope.schoolReports?.first?.url?.host() == "web.spaggiari.eu")
+    }
+
+    @Test func tpsitLongNameIsTPSIT() {
+        #expect(SubjectNames.name(forClasseViva: "TECNOLOGIE E TECNICHE DI PROGETTAZIONE DI SISTEMI INFORMATICI E TELECOMUNICAZIONI") == "TPSIT")
+        #expect(SubjectNames.name(forClasseViva: "TECNOLOGIE E PROGETTAZIONE DI SISTEMI INFORMATICI E DI TELECOMUNICAZIONI") == "TPSIT")
+    }
+}
+
+@Suite("Media generale")
+struct GeneralAverageTests {
+    /// Come ClasseViva: media delle medie delle materie, pesi in percentuale, voti "noAverage" esclusi.
+    @Test func averageOfSubjectAverages() throws {
+        func grade(_ id: Int, _ subject: String, _ value: Double, weight: Double = 100, noAverage: Bool = false) -> String {
+            #"{"evtId":\#(id),"evtDate":"2025-10-10","subjectDesc":"\#(subject)","decimalValue":\#(value),"weightFactor":\#(weight),"noAverage":\#(noAverage),"color":"green"}"#
+        }
+        let json = "[" + [grade(1, "MATEMATICA", 8), grade(2, "MATEMATICA", 8), grade(3, "MATEMATICA", 8),
+                          grade(4, "STORIA", 4), grade(5, "STORIA", 10, noAverage: true),
+                          grade(6, "INGLESE", 6, weight: 50), grade(7, "INGLESE", 9, weight: 100)].joined(separator: ",") + "]"
+        let grades = try JSONDecoder().decode([Grade].self, from: Data(json.utf8))
+        // Matematica 8, Storia 4, Inglese (6·50 + 9·100) / 150 = 8 → (8 + 4 + 8) / 3
+        #expect(abs((grades.generalAverage ?? 0) - 20.0 / 3) < 1e-9)
+    }
+}
+
+@Suite("Ora di uscita")
+struct ExitTimeTests {
+    @Test func clockTimeFromAnyFormat() throws {
+        for (raw, expected) in [("11:10", "11:10"), ("09:05:00", "9:05"), ("2026-11-20T12:15:00+01:00", "12:15")] {
+            let json = #"{"evtId":1,"evtType":2,"dateStart":"2026-11-20","time":"\#(raw)","isEditable":false,"isDeletable":false,"isRejected":false}"#
+            let justification = try JSONDecoder().decode(LibrettoJustification.self, from: Data(json.utf8))
+            #expect(justification.clockTime == expected)
+        }
     }
 }

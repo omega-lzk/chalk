@@ -23,9 +23,9 @@ extension Absence.Kind {
 
     var tint: Color {
         switch self {
-        case .absence: Color(red: 0.90, green: 0.30, blue: 0.35)
-        case .delay, .shortDelay: Color(red: 0.95, green: 0.60, blue: 0.15)
-        case .exit: Color(red: 0.35, green: 0.45, blue: 0.95)
+        case .absence: Palette.negative
+        case .delay, .shortDelay: Palette.warning
+        case .exit: Palette.info
         case .other: .secondary
         }
     }
@@ -33,29 +33,46 @@ extension Absence.Kind {
 
 struct AbsencesView: View {
     @Environment(AppState.self) private var state
+    @Environment(\.isCompact) private var isCompact
+    @State private var justifying: Absence?
+    @State private var creating = false
+    @State private var cieLogin = false
+    @State private var parentLogin = false
+    @State private var withdrawing: LibrettoJustification?
+    @State private var withdrawError: String?
 
     var body: some View {
         let absences = state.snapshot.absences
         let stats = state.absenceStats
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                PageHeader(title: "Assenze", subtitle: "Anno scolastico in corso")
+                PageHeader(title: "Assenze")
 
                 HoursCard(stats: stats)
 
-                HStack(spacing: 14) {
+                TileRow(spacing: 14) {
                     tile(absences.filter { $0.kind == .absence }.count, "Giorni di assenza", kind: .absence)
                     tile(absences.filter { $0.kind == .delay || $0.kind == .shortDelay }.count, "Ritardi", kind: .delay)
                     tile(absences.filter { $0.kind == .exit }.count, "Uscite", kind: .exit)
-                    let pending = absences.filter { $0.isJustified == false }.count
-                    Card(tint: pending > 0 ? .orange : nil) {
+                    let pending = absences.filter { state.justificationState($0) == .toJustify }.count
+                    Card(tint: pending > 0 ? Palette.warning : nil) {
                         VStack(alignment: .leading, spacing: 4) {
                             Image(systemName: pending > 0 ? "exclamationmark.bubble.fill" : "checkmark.bubble.fill")
-                                .foregroundStyle(pending > 0 ? .orange : .green)
+                                .foregroundStyle(pending > 0 ? Palette.warning : Palette.positive)
                             Text("\(pending)").font(.system(size: 30, weight: .bold, design: .rounded))
                             Text("Da giustificare").font(.caption).foregroundStyle(.secondary)
                         }
                     }
+                }
+
+                if state.shouldOfferLibrettoLogin {
+                    LibrettoAccessCard(cie: { cieLogin = true }, parent: { parentLogin = true })
+                } else if state.librettoAccess != .student {
+                    LibrettoAccessLine()
+                }
+
+                if !state.justifications.isEmpty {
+                    JustificationsCard(withdraw: { withdrawing = $0 })
                 }
 
                 if absences.isEmpty {
@@ -73,11 +90,48 @@ struct AbsencesView: View {
                     }
                 }
             }
-            .padding(28)
+            .pagePadding()
             .frame(maxWidth: 900, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Assenze")
+        .task { await state.loadLibretto() }
+        .toolbar {
+            if state.canCreateJustifications {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Nuova giustificazione", systemImage: "plus") { creating = true }
+                        .help("Nuova giustificazione, anche in anticipo")
+                }
+            }
+        }
+        .sheet(item: $justifying) { absence in
+            JustifySheet(absence: absence)
+        }
+        .sheet(isPresented: $creating) {
+            JustifySheet(absence: nil)
+        }
+        .sheet(isPresented: $cieLogin) {
+            CIELoginSheet()
+        }
+        .sheet(isPresented: $parentLogin) {
+            ParentLoginSheet()
+        }
+        .confirmationDialog("Annullare la giustificazione?", isPresented: Binding(
+            get: { withdrawing != nil }, set: { if !$0 { withdrawing = nil } }
+        ), presenting: withdrawing) { justification in
+            Button("Annulla giustificazione", role: .destructive) {
+                Task {
+                    do { try await state.deleteJustification(justification) } catch { withdrawError = error.localizedDescription }
+                }
+            }
+        }
+        .alert("Non è stato possibile annullarla", isPresented: Binding(
+            get: { withdrawError != nil }, set: { if !$0 { withdrawError = nil } }
+        )) {
+            Button("OK") { withdrawError = nil }
+        } message: {
+            Text(withdrawError ?? "")
+        }
     }
 
     private func tile(_ count: Int, _ label: String, kind: Absence.Kind) -> some View {
@@ -99,66 +153,221 @@ struct AbsencesView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(absence.kind.title).font(.headline)
                 Text(absence.date.map(Fmt.long) ?? absence.evtDate).font(.caption).foregroundStyle(.secondary)
+                // Su iPhone lo stato va sotto la data, altrimenti la riga non entra.
+                if isCompact { justification(absence).padding(.top, 2) }
             }
             Spacer()
             Text(hours == 0 ? "0 ore" : hours == 1 ? "1 ora" : "\(hours) ore")
                 .font(.callout.monospacedDigit().weight(.medium))
                 .foregroundStyle(hours == 0 ? .tertiary : .secondary)
                 .frame(width: 60, alignment: .trailing)
-            if absence.isJustified == true {
-                Pill(text: absence.justifReasonDesc?.capitalizedFirst ?? "Giustificata", tint: .green)
-            } else {
-                Pill(text: "Da giustificare", tint: .orange)
+            if !isCompact { justification(absence) }
+        }
+        .padding(12)
+    }
+
+    @ViewBuilder private func justification(_ absence: Absence) -> some View {
+        switch state.justificationState(absence) {
+        case .justified:
+            Pill(text: absence.justifReasonDesc?.capitalizedFirst ?? "Giustificata", tint: Palette.positive)
+        case .pending:
+            Pill(text: "In attesa", tint: Palette.info)
+        case .rejected(let reason):
+            HStack(spacing: 6) {
+                Pill(text: "Rifiutata", tint: Palette.negative).help(reason ?? "")
+                if state.canJustify(absence) { justifyButton(absence) }
+            }
+        case .toJustify:
+            if state.canJustify(absence) { justifyButton(absence) } else { Pill(text: "Da giustificare", tint: Palette.warning) }
+        }
+    }
+
+    private func justifyButton(_ absence: Absence) -> some View {
+        Button("Giustifica") { justifying = absence }
+            .buttonStyle(.borderedProminent)
+            .tint(Palette.warning)
+            .controlSize(.small)
+    }
+}
+
+/// Da studente il libretto web non c'è: si entra con la CIE o con l'account del genitore.
+private struct LibrettoAccessCard: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.isCompact) private var isCompact
+    let cie: () -> Void
+    let parent: () -> Void
+
+    var body: some View {
+        Card(tint: Palette.warning) {
+            VStack(alignment: .leading, spacing: 12) {
+                CardHeader(title: "Giustificazioni", symbol: "signature", tint: Palette.warning)
+                if let error = state.librettoError, state.librettoAccess != .student {
+                    Text(error).font(.callout).foregroundStyle(Palette.negative).fixedSize(horizontal: false, vertical: true)
+                }
+                let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                       : AnyLayout(HStackLayout(spacing: 10))
+                layout {
+                    Button(action: cie) {
+                        Label("Accedi con CIE", systemImage: "person.text.rectangle")
+                            .frame(maxWidth: isCompact ? .infinity : nil)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Palette.warning)
+                    Button(action: parent) {
+                        Label("Accesso genitore", systemImage: "person.2")
+                            .frame(maxWidth: isCompact ? .infinity : nil)
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .controlSize(.large)
+            }
+        }
+    }
+}
+
+/// Con quale accesso si giustifica (CIE o genitore), con l'uscita.
+private struct LibrettoAccessLine: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        HStack(spacing: 8) {
+            switch state.librettoAccess {
+            case .cie: Label("Libretto web con CIE", systemImage: "person.text.rectangle")
+            case .parent(let uid): Label("Libretto web come genitore · \(uid)", systemImage: "person.2")
+            case .student: EmptyView()
+            }
+            Spacer()
+            Button("Esci") {
+                Task {
+                    switch state.librettoAccess {
+                    case .cie: await state.signOutCIE()
+                    case .parent: await state.signOutParent()
+                    case .student: break
+                    }
+                }
+            }
+            .buttonStyle(.borderless)
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// Le giustificazioni inviate dal libretto web (anche in anticipo): stato e annullamento.
+private struct JustificationsCard: View {
+    @Environment(AppState.self) private var state
+    let withdraw: (LibrettoJustification) -> Void
+
+    var body: some View {
+        let items = state.sortedJustifications
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Giustificazioni").font(.title3.weight(.semibold))
+            Card(padding: 6) {
+                VStack(spacing: 0) {
+                    ForEach(items) { item in
+                        row(item)
+                        if item.id != items.last?.id { Divider().padding(.leading, 60) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func row(_ item: LibrettoJustification) -> some View {
+        let kind = (item.evtType ?? .absence).absenceKind
+        let causal = state.librettoConfig?.causals.first { $0.code == item.causalCode }?.title ?? item.causalCode
+        return HStack(alignment: .top, spacing: 14) {
+            Image(systemName: kind.symbol)
+                .foregroundStyle(kind.tint)
+                .frame(width: 34, height: 34)
+                .background(kind.tint.opacity(0.13), in: .rect(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(kind.title).font(.headline)
+                Text(dates(item)).font(.caption).foregroundStyle(.secondary)
+                if let detail = [causal, item.reason].compactMap({ $0?.nilIfEmpty }).joined(separator: " · ").nilIfEmpty {
+                    Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                }
+                if case .rejected(let reason?) = state.status(of: item), !reason.isEmpty {
+                    Text(reason).font(.caption).foregroundStyle(Palette.negative)
+                }
+            }
+            Spacer(minLength: 8)
+            status(item)
+            if item.isDeletable {
+                Menu {
+                    Button("Annulla giustificazione", systemImage: "arrow.uturn.backward", role: .destructive) { withdraw(item) }
+                } label: {
+                    Image(systemName: "ellipsis.circle").foregroundStyle(.secondary)
+                }
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
+                .menuIndicator(.hidden)
+                .fixedSize()
             }
         }
         .padding(12)
     }
+
+    /// "Lunedì 23 novembre", "dal 23 al 25 novembre", con l'ora per ritardi e uscite.
+    private func dates(_ item: LibrettoJustification) -> String {
+        guard let start = item.startDate else { return item.dateStart ?? "" }
+        var text = Fmt.long(start)
+        if let end = item.endDate, end > start { text = "Dal \(Fmt.dayMonth(start)) al \(Fmt.dayMonth(end))" }
+        if let time = item.time?.nilIfEmpty { text += " · \(time)" }
+        return text
+    }
+
+    @ViewBuilder private func status(_ item: LibrettoJustification) -> some View {
+        switch state.status(of: item) {
+        case .pending: Pill(text: "In attesa", tint: Palette.info)
+        case .approved: Pill(text: "Approvata", tint: Palette.positive)
+        case .rejected: Pill(text: "Rifiutata", tint: Palette.negative)
+        }
+    }
 }
 
-/// Ore perse, percentuale sulle ore svolte e distanza dal limite del 25% del monte ore.
+/// Ore perse e percentuale sul monte ore annuo (troncata al primo decimale).
+/// L'anello è pieno al 25%, il limite oltre il quale l'anno non è valido.
+/// Su iOS toccando l'anello si passa alla percentuale sulle ore svolte finora.
 private struct HoursCard: View {
     let stats: AbsenceStats
+    @Environment(\.isCompact) private var isCompact
+    @State private var showsHeld = false
+
+    private var ratio: Double? { showsHeld ? stats.ratioOfHeld : stats.ratioOfAnnual }
+    private var base: String? {
+        showsHeld ? "\(stats.heldHours) h svolte" : stats.annualHours.map { "/ \($0) h" }
+    }
 
     var body: some View {
-        let ratio = stats.ratioOfHeld ?? 0
-        let tint = Palette.absenceTint(stats.ratioOfHeld)
+        let tint = Palette.absenceTint(ratio)
+        let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+                               : AnyLayout(HStackLayout(alignment: .center, spacing: 28))
         Card(tint: tint) {
-            HStack(alignment: .center, spacing: 28) {
-                ZStack {
-                    Circle().stroke(.quaternary, lineWidth: 12)
-                    Circle()
-                        .trim(from: 0, to: min(ratio / AbsenceStats.limitRatio, 1))
-                        .stroke(tint.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    VStack(spacing: 0) {
-                        Text(stats.ratioOfHeld.map(Fmt.percent) ?? "–")
-                            .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(tint)
-                        Text("delle ore svolte").font(.caption2).foregroundStyle(.secondary)
-                    }
-                }
-                .frame(width: 130, height: 130)
-                .help("L'anello è pieno al 25%, il limite oltre il quale l'anno non è valido")
+            layout {
+                ring(tint: tint)
+                    .frame(width: 130, height: 130)
+                    .frame(maxWidth: isCompact ? .infinity : nil)
 
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("\(stats.absentHours)")
                             .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
-                        Text("ore di assenza").font(.title3).foregroundStyle(.secondary)
+                        Text("ore").font(.title3).foregroundStyle(.secondary)
                     }
-                    Text("su \(stats.heldHours) ore di lezione svolte finora")
-                        .foregroundStyle(.secondary)
 
-                    if let annual = stats.annualHours, let max = stats.maxAbsentHours, let remaining = stats.remainingHours {
+                    if let max = stats.maxAbsentHours, let remaining = stats.remainingHours {
                         VStack(alignment: .leading, spacing: 6) {
                             ProgressView(value: Double(min(stats.absentHours, max)), total: Double(Swift.max(max, 1)))
                                 .tint(tint)
                             HStack {
-                                Text("\(stats.absentHours) di \(max) ore consentite (25% di \(annual))")
+                                Text("\(stats.absentHours) / \(max)").monospacedDigit()
                                 Spacer()
-                                Text(remaining == 0 ? "Limite raggiunto" : "Ne restano \(remaining)")
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(remaining == 0 ? Palette.test : .primary)
+                                if remaining == 0 {
+                                    Text("Limite raggiunto")
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(Palette.test)
+                                }
                             }
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -169,4 +378,34 @@ private struct HoursCard: View {
             }
         }
     }
+
+    private func ring(tint: Color) -> some View {
+        ZStack {
+            Circle().stroke(.quaternary, lineWidth: 12)
+            Circle()
+                .trim(from: 0, to: min((ratio ?? 0) / AbsenceStats.limitRatio, 1))
+                .stroke(tint.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 0) {
+                Text(ratio.map(Fmt.percent) ?? "–")
+                    .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(tint)
+                    .contentTransition(.numericText())
+                if let base {
+                    Text(base).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .animation(.smooth, value: showsHeld)
+        #if os(iOS)
+        .contentShape(.circle)
+        .onTapGesture { if stats.ratioOfHeld != nil { showsHeld.toggle() } }
+        #endif
+    }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { AbsencesView() }.previewEnvironment(section: .absences)
+}
+#endif

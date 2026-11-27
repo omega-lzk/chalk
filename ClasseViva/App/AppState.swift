@@ -1,11 +1,14 @@
-import AppKit
 import ClasseVivaKit
 import Foundation
 import Observation
+#if os(macOS)
 import ServiceManagement
+#else
+import BackgroundTasks
+#endif
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case tomorrow, agenda, homework, grades, absences, noticeboard
+    case tomorrow, agenda, homework, grades, absences, notes, documents, noticeboard
 
     var id: Self { self }
 
@@ -13,9 +16,11 @@ enum AppSection: String, CaseIterable, Identifiable {
         switch self {
         case .tomorrow: "Domani"
         case .agenda: "Agenda"
-        case .homework: "Compiti"
+        case .homework: "Classroom"
         case .grades: "Voti"
         case .absences: "Assenze"
+        case .notes: "Note"
+        case .documents: "Pagelle"
         case .noticeboard: "Bacheca"
         }
     }
@@ -24,11 +29,35 @@ enum AppSection: String, CaseIterable, Identifiable {
         switch self {
         case .tomorrow: "sunrise"
         case .agenda: "calendar"
-        case .homework: "book.closed"
+        case .homework: "classroom"
         case .grades: "chart.line.uptrend.xyaxis"
         case .absences: "figure.walk.departure"
+        case .notes: "exclamationmark.bubble"
+        case .documents: "doc.text"
         case .noticeboard: "megaphone"
         }
+    }
+}
+
+/// Ora di religione cattolica: chi esce da scuola ha un monte ore (e un limite di assenze) più basso.
+enum IRCChoice: String, CaseIterable, Identifiable {
+    case attends, alternative, leaves
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .attends: "Frequento"
+        case .alternative: "Attività alternativa"
+        case .leaves: "Esco da scuola"
+        }
+    }
+
+    /// Chi non si avvale della religione.
+    var isNonAdherent: Bool { self != .attends }
+
+    var annualHours: Int {
+        self == .leaves ? AbsenceStats.instituteAnnualHoursLeavingIRC : AbsenceStats.instituteAnnualHours
     }
 }
 
@@ -46,6 +75,9 @@ enum Prefs {
     static let onboardingDone = "calendarOnboardingDone"
     static let doneHomework = "doneClassroomTasks"
     static let googleClientID = "googleClientID"
+    static let googleClientSecret = "googleClientSecret"
+    static let ircChoice = "ircChoice"
+    static let showSupportLessons = "showSupportLessons"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
@@ -72,27 +104,85 @@ final class AppState {
     /// Compiti Classroom segnati come fatti solo nell'app (es. quelli senza consegna).
     var doneTasks: Set<String> = []
 
+    /// Ore firmate dall'insegnante di sostegno in Agenda: nascoste se non le si chiede.
+    var showSupportLessons = false {
+        didSet {
+            defaults.set(showSupportLessons, forKey: Prefs.showSupportLessons)
+            rebuildDerived()
+        }
+    }
+
+    var ircChoice: IRCChoice = .attends {
+        didSet {
+            defaults.set(ircChoice.rawValue, forKey: Prefs.ircChoice)
+            rebuildDerived()
+        }
+    }
+
     // Classroom
     var classroomEmail: String?
     var classroomError: String?
     var isConnectingClassroom = false
     private var classroom: ClassroomClient?
 
+    // Libretto web (giustificazioni online)
+    let libretto = LibrettoWebClient()
+    var librettoConfig: LibrettoConfig?
+    var justifications: [LibrettoJustification] = []
+    var librettoError: String?
+
     // Dati derivati, ricalcolati quando cambia lo snapshot.
     private(set) var resolver = SubjectResolver(timetable: nil, lessons: [])
     private(set) var absenceStats = AbsenceStats(absences: [], lessons: [], timetable: nil)
+    /// Agenda e compiti per giorno (mezzanotte): le viste li chiedono giorno per giorno a ogni ridisegno.
+    private(set) var agendaByDay: [Date: [AgendaEvent]] = [:]
+    private(set) var tasksByDay: [Date: [ClassroomTask]] = [:]
+    /// Lezioni firmate per giorno: così come arrivano e già unite in ore e blocchi (vedi `DayLessons`).
+    private var signedByDay: [Date: [Lesson]] = [:]
+    private var lessonsByDay: [Date: [DayLesson]] = [:]
+    private var absencesByDay: [Date: [Absence]] = [:]
     @ObservationIgnored private var subjectCache: [Int: String] = [:]
 
     let client = ClasseVivaClient()
     let calendar = CalendarSyncService()
+    #if os(macOS)
     private var scheduler: NSBackgroundActivityScheduler?
+    #endif
     private let defaults = UserDefaults.standard
+    @ObservationIgnored private var isBootstrapping = false
 
-    init() {
+    /// Modalità demo (`-demo` all'avvio, anteprime di Xcode, screenshot della CI): dati inventati,
+    /// niente rete, niente Calendario, niente cache su disco né Portachiavi.
+    let isDemo: Bool
+    /// Test automatico della CI (`-autotest`, solo sul simulatore): dati demo di un anno intero, ma con
+    /// salvataggio su disco e sincronizzazione del Calendario veri, per trovare i blocchi dell'interfaccia.
+    let isAutotest: Bool
+    private let snapshotWriter = SnapshotWriter()
+
+    static var launchedInDemo: Bool {
+        ProcessInfo.processInfo.arguments.contains("-demo") || ProcessInfo.processInfo.environment["CLASSEVIVA_DEMO"] == "1"
+            || launchedInAutotest
+    }
+
+    static var launchedInAutotest: Bool { ProcessInfo.processInfo.arguments.contains("-autotest") }
+
+    /// `-section agenda` all'avvio apre direttamente quella sezione (per gli screenshot).
+    private static var launchSection: AppSection? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "-section"), index + 1 < args.count else { return nil }
+        return AppSection(rawValue: args[index + 1])
+    }
+
+    init(demo: Bool = AppState.launchedInDemo) {
+        isDemo = demo
+        isAutotest = demo && AppState.launchedInAutotest
         Prefs.register()
+        ircChoice = defaults.string(forKey: Prefs.ircChoice).flatMap { IRCChoice(rawValue: $0) } ?? .attends
+        showSupportLessons = defaults.bool(forKey: Prefs.showSupportLessons)
+        if demo { return }
         doneTasks = Set(defaults.stringArray(forKey: Prefs.doneHomework) ?? [])
         if let tokens = GoogleOAuth.storedTokens(), let clientID = googleClientID {
-            classroom = ClassroomClient(clientID: clientID, tokens: tokens)
+            classroom = ClassroomClient(clientID: clientID, clientSecret: googleClientSecret, tokens: tokens)
             classroomEmail = tokens.email
         }
     }
@@ -100,8 +190,21 @@ final class AppState {
     // MARK: Ciclo di vita
 
     func bootstrap() async {
-        guard phase == .launching else { return }
-        snapshot = SnapshotStore.load()
+        // Su iOS può partire sia dalla finestra sia da un aggiornamento in background.
+        guard phase == .launching, !isBootstrapping else { return }
+        if isDemo {
+            // L'autotest genera un anno di dati: fuori dal thread principale, come il caricamento vero.
+            if isAutotest {
+                let full = await Task.detached(priority: .userInitiated) { DemoData.snapshot(full: true) }.value
+                loadDemo(full)
+            } else {
+                loadDemo()
+            }
+            return
+        }
+        isBootstrapping = true
+        defer { isBootstrapping = false }
+        snapshot = await Task.detached(priority: .userInitiated) { SnapshotStore.load() }.value
         guard let credentials = KeychainStore.load() else {
             phase = .loggedOut
             return
@@ -110,6 +213,24 @@ final class AppState {
         phase = defaults.bool(forKey: Prefs.onboardingDone) ? .ready : .calendarOnboarding
         startScheduler()
         await refresh()
+    }
+
+    func loadDemo(_ data: Snapshot? = nil) {
+        snapshot = data ?? DemoData.snapshot(full: isAutotest)
+        classroomEmail = "giulia.esempio@scuola.example"
+        section = Self.launchSection ?? .tomorrow
+        // L'autotest parte dalla schermata del Calendario, come un primo accesso vero.
+        phase = isAutotest ? .calendarOnboarding : .ready
+    }
+
+    /// Per l'autotest: salva come dopo un aggiornamento vero.
+    func saveSnapshot() { persist(snapshot) }
+
+    /// Salva la cache su disco, tranne in demo (non deve sovrascrivere i dati veri).
+    private func persist(_ snapshot: Snapshot) {
+        guard !isDemo || isAutotest else { return }
+        // Scrittura su disco in background: lo snapshot di un anno intero è qualche MB di JSON.
+        Task { await snapshotWriter.save(snapshot) }
     }
 
     func login(uid: String, password: String) async throws {
@@ -131,12 +252,22 @@ final class AppState {
     }
 
     func logout(removeCalendars: Bool) async {
-        scheduler?.invalidate()
-        scheduler = nil
+        if isDemo {
+            loadDemo()
+            return
+        }
+        stopScheduler()
         await client.logout()
+        await libretto.setCredentials(nil)
+        await libretto.useWebSession(nil)
+        forgetCIESession()
+        parentCredentials = nil
+        KeychainStore.delete(service: "ClasseViva.parent")
+        librettoConfig = nil
+        justifications = []
         KeychainStore.delete()
         SnapshotStore.clear()
-        if removeCalendars, calendar.hasAccess { try? calendar.removeCalendars() }
+        if removeCalendars, calendar.hasAccess { try? await calendar.removeCalendars() }
         defaults.removeObject(forKey: Prefs.onboardingDone)
         snapshot = Snapshot()
         lastSyncReport = nil
@@ -148,7 +279,7 @@ final class AppState {
     // MARK: Dati
 
     func refresh() async {
-        guard !isRefreshing, phase == .ready || phase == .calendarOnboarding else { return }
+        guard !isDemo, !isRefreshing, phase == .ready || phase == .calendarOnboarding else { return }
         isRefreshing = true
         defer { isRefreshing = false }
 
@@ -164,6 +295,8 @@ final class AppState {
             async let notices = client.noticeboard()
             async let periods = client.periods()
             async let card = try? client.card()
+            async let notes = try? client.notes()
+            async let documents = try? client.documents()
 
             var next = snapshot
             next.agenda = try await agenda.sorted { ($0.begin ?? .distantPast) < ($1.begin ?? .distantPast) }
@@ -173,6 +306,19 @@ final class AppState {
             next.notices = try await notices.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
             next.periods = try await periods
             if let card = await card { next.card = card }
+            if let notes = await notes {
+                // Il testo di una nota aperta dall'app resta anche se l'elenco lo manda vuoto.
+                let known = Dictionary(next.notes.map { ($0.evtId, $0.evtText) }, uniquingKeysWith: { a, _ in a })
+                next.notes = notes.map { note in
+                    var note = note
+                    if note.text.isEmpty, let text = known[note.evtId] ?? nil { note.evtText = text }
+                    return note
+                }
+            }
+            if let documents = await documents {
+                next.documents = documents.documents
+                next.schoolReports = documents.reports
+            }
             if let session = await client.session, !session.displayName.isEmpty {
                 next.studentName = session.displayName
             }
@@ -181,8 +327,9 @@ final class AppState {
             }
             next.updatedAt = now
             snapshot = next
-            SnapshotStore.save(next)
+            persist(next)
             lastError = nil
+            await loadNoticeReplies()
         } catch {
             Log.app.error("aggiornamento fallito: \(error.localizedDescription, privacy: .public)")
             lastError = error.localizedDescription
@@ -202,7 +349,10 @@ final class AppState {
         guard let classDesc else { return nil }
         do {
             guard let file = try await TimetableSource.fetch(from: notices, client: client) else { return nil }
-            let timetable = try TimetableParser.parse(url: file, classDesc: classDesc)
+            // Lettura del PDF fuori dal thread principale: sull'iPhone bloccava l'interfaccia per secondi.
+            let timetable = try await Task.detached(priority: .utility) {
+                try TimetableParser.parse(url: file, classDesc: classDesc)
+            }.value
             Log.app.info("orario \(timetable.className, privacy: .public): \(timetable.weeklyHours, privacy: .public) ore")
             return timetable
         } catch {
@@ -213,8 +363,21 @@ final class AppState {
 
     private func rebuildDerived() {
         resolver = SubjectResolver(timetable: snapshot.timetable, lessons: snapshot.yearLessons)
-        absenceStats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: snapshot.timetable)
+        absenceStats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: snapshot.timetable,
+                                    annualHours: ircChoice.annualHours, excludingReligion: ircChoice == .leaves)
         subjectCache = [:]
+        let cal = CVDate.calendar
+        agendaByDay = Dictionary(grouping: snapshot.agenda.filter { $0.begin != nil }) { cal.startOfDay(for: $0.begin!) }
+        tasksByDay = Dictionary(grouping: snapshot.classroom.filter { $0.dueDay != nil }) { $0.dueDay! }
+        let timetable = snapshot.timetable
+        let showSupport = showSupportLessons
+        signedByDay = Dictionary(grouping: snapshot.yearLessons.filter { $0.date != nil && (showSupport || !$0.isSupport) }) {
+            cal.startOfDay(for: $0.date!)
+        }
+        absencesByDay = Dictionary(grouping: snapshot.absences.filter { $0.date != nil }) { cal.startOfDay(for: $0.date!) }
+        lessonsByDay = Dictionary(uniqueKeysWithValues: signedByDay.map { day, lessons in
+            (day, DayLessons.build(signed: lessons, timetable: timetable, weekday: cal.component(.weekday, from: day)))
+        })
     }
 
     /// Materia di un'annotazione (ricavata da docente e orario), memorizzata.
@@ -226,7 +389,7 @@ final class AppState {
     }
 
     func syncCalendar() async {
-        guard defaults.bool(forKey: Prefs.calendarSyncEnabled), !snapshot.agenda.isEmpty else { return }
+        guard !isDemo || isAutotest, defaults.bool(forKey: Prefs.calendarSyncEnabled), !snapshot.agenda.isEmpty else { return }
         // Permesso mai chiesto (o azzerato da macOS dopo un aggiornamento dell'app): si chiede ora.
         if !calendar.hasAccess, !calendar.accessWasDenied {
             _ = await calendar.requestAccess()
@@ -239,10 +402,15 @@ final class AppState {
         let end = CVDate.calendar.date(byAdding: .day, value: 1, to: range.end)!
         let options = syncOptions
         let resolver = self.resolver
-        let specs = SyncPlanner.specs(from: snapshot.agenda, options: options) { resolver.subject(for: $0) }
-            + SyncPlanner.specs(from: classroomTasksForSync, options: options)
+        let agenda = snapshot.agenda
+        let tasks = classroomTasksForSync
+        // Anche la preparazione (materie, hash) fuori dal thread principale.
+        let specs = await Task.detached(priority: .utility) {
+            SyncPlanner.specs(from: agenda, options: options) { resolver.subject(for: $0) }
+                + SyncPlanner.specs(from: tasks, options: options)
+        }.value
         do {
-            lastSyncReport = try calendar.sync(
+            lastSyncReport = try await calendar.sync(
                 specs,
                 window: DateInterval(start: range.start, end: end),
                 options: options,
@@ -273,6 +441,7 @@ final class AppState {
             eventReminderMinutes: minutes >= 0 ? minutes : nil)
     }
 
+    #if os(macOS)
     /// Aggiornamento ogni 30 minuti finché l'app è aperta (anche senza finestre).
     private func startScheduler() {
         guard scheduler == nil else { return }
@@ -290,13 +459,61 @@ final class AppState {
         scheduler = activity
     }
 
+    private func stopScheduler() {
+        scheduler?.invalidate()
+        scheduler = nil
+    }
+    #else
+    /// Deve coincidere con `BGTaskSchedulerPermittedIdentifiers` in Info.plist.
+    static let backgroundRefreshID = "local.classeviva.refresh"
+
+    private func startScheduler() { scheduleBackgroundRefresh() }
+
+    private func stopScheduler() {
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.backgroundRefreshID)
+    }
+
+    /// iOS decide quando: di solito ogni qualche ora, più spesso se l'app viene usata.
+    func scheduleBackgroundRefresh() {
+        guard !isDemo, phase == .ready else { return }
+        let request = BGAppRefreshTaskRequest(identifier: Self.backgroundRefreshID)
+        request.earliestBeginDate = .now.addingTimeInterval(30 * 60)
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            Log.app.error("aggiornamento in background non programmato: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func backgroundRefresh() async {
+        if phase == .launching {
+            await bootstrap()
+        } else {
+            await refresh()
+        }
+        scheduleBackgroundRefresh()
+    }
+
+    /// Tornando all'app: aggiorna se i dati hanno più di 10 minuti.
+    func refreshIfStale() async {
+        guard phase == .ready else { return }
+        if let updated = snapshot.updatedAt, Date.now.timeIntervalSince(updated) < 10 * 60 { return }
+        await refresh()
+    }
+    #endif
+
     // MARK: Google Classroom
 
     var googleClientID: String? {
         defaults.string(forKey: Prefs.googleClientID)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
     }
 
-    var isClassroomConnected: Bool { classroom != nil }
+    /// Solo per client non iOS (es. "App desktop"); vuoto per i client iOS.
+    var googleClientSecret: String? {
+        defaults.string(forKey: Prefs.googleClientSecret)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+    }
+
+    var isClassroomConnected: Bool { classroom != nil || isDemo }
 
     /// Primo passo del collegamento: l'URL da aprire nella finestra di accesso di Google.
     func classroomRequest() throws -> GoogleOAuth.Request {
@@ -308,9 +525,10 @@ final class AppState {
     func finishClassroomLogin(callback: URL, request: GoogleOAuth.Request) async {
         guard let clientID = googleClientID else { return }
         do {
-            let tokens = try await GoogleOAuth.finish(callback: callback, request: request, clientID: clientID)
+            let tokens = try await GoogleOAuth.finish(callback: callback, request: request,
+                                                      clientID: clientID, clientSecret: googleClientSecret)
             GoogleOAuth.store(tokens)
-            classroom = ClassroomClient(clientID: clientID, tokens: tokens)
+            classroom = ClassroomClient(clientID: clientID, clientSecret: googleClientSecret, tokens: tokens)
             classroomEmail = tokens.email
             classroomError = nil
             await refreshClassroom()
@@ -326,18 +544,18 @@ final class AppState {
         classroomEmail = nil
         snapshot.classroom = []
         snapshot.classroomUpdatedAt = nil
-        SnapshotStore.save(snapshot)
+        persist(snapshot)
         await syncCalendar()
     }
 
     func refreshClassroom() async {
-        guard let classroom else { return }
+        guard !isDemo, let classroom else { return }
         let since = CVDate.calendar.date(byAdding: .day, value: -30, to: CVDate.calendar.startOfDay(for: .now))!
         do {
             let tasks = try await classroom.tasks(since: since)
             snapshot.classroom = tasks
             snapshot.classroomUpdatedAt = .now
-            SnapshotStore.save(snapshot)
+            persist(snapshot)
             classroomError = nil
             Log.app.info("classroom: \(tasks.count, privacy: .public) compiti")
         } catch GoogleAuthError.notConnected {
@@ -350,18 +568,255 @@ final class AppState {
         }
     }
 
+    // MARK: Presa visione e adesione
+
+    /// Voti senza religione: la sezione Voti e le medie la escludono sempre (si valuta con un giudizio).
+    var grades: [Grade] { snapshot.grades.filter { SubjectNames.base($0.subject) != "Religione" } }
+
+    /// Ancora da confermare: chiede presa visione o adesione e non risulta già data.
+    func needsConfirmation(_ notice: Notice) -> Bool {
+        let reply = snapshot.noticeReplies[notice.pubId]
+        return (notice.needSign == true && reply?.replSign != true) || (notice.needJoin == true && reply?.replJoin != true)
+    }
+
+    var noticesToConfirm: [Notice] { snapshot.notices.filter(needsConfirmation) }
+
+    /// Le risposte già date arrivano solo aprendo la comunicazione, che la segna come letta: si chiedono
+    /// quindi soltanto per quelle già lette (le altre restano "da confermare" finché non le si apre).
+    private func loadNoticeReplies() async {
+        guard !isDemo else { return }
+        let pending = snapshot.notices.filter { $0.asksConfirmation && $0.isRead && needsConfirmation($0) }.prefix(15)
+        guard !pending.isEmpty else { return }
+        var replies = snapshot.noticeReplies
+        for notice in pending {
+            if let reply = try? await client.reply(to: notice) { replies[notice.pubId] = reply }
+        }
+        guard replies != snapshot.noticeReplies else { return }
+        snapshot.noticeReplies = replies
+        persist(snapshot)
+    }
+
+    /// Conferma presa visione o adesione. Nella demo resta tutto nell'app.
+    func answer(_ notice: Notice, with answer: ClasseVivaClient.NoticeAnswer) async throws {
+        let reply: NoticeReply
+        if isDemo {
+            var local = snapshot.noticeReplies[notice.pubId] ?? NoticeReply()
+            switch answer {
+            case .sign(let accept): local.replSign = accept
+            case .join: local.replJoin = true
+            }
+            reply = local
+        } else {
+            reply = try await client.answer(notice, with: answer)
+        }
+        snapshot.noticeReplies[notice.pubId] = reply
+        if let index = snapshot.notices.firstIndex(where: { $0.pubId == notice.pubId }) {
+            snapshot.notices[index].readStatus = true
+        }
+        persist(snapshot)
+    }
+
+    // MARK: Note
+
+    var unreadNotes: Int { snapshot.notes.filter { !$0.isRead }.count }
+
+    /// Apre la nota sul registro (risulta letta, come dal sito) e ne tiene il testo.
+    func read(_ note: DisciplinaryNote) async throws {
+        var text: String?
+        if !isDemo { text = try await client.read(note) }
+        guard let index = snapshot.notes.firstIndex(where: { $0.evtId == note.evtId }) else { return }
+        snapshot.notes[index].readStatus = true
+        if let text { snapshot.notes[index].evtText = text }
+        persist(snapshot)
+    }
+
+    /// Aprendo un allegato il server segna la circolare come letta: lo si rispecchia subito.
+    func markNoticeRead(_ notice: Notice) {
+        guard let index = snapshot.notices.firstIndex(where: { $0.pubId == notice.pubId }),
+              !snapshot.notices[index].isRead else { return }
+        snapshot.notices[index].readStatus = true
+        persist(snapshot)
+    }
+
+    // MARK: Libretto web
+
+    enum JustificationState: Equatable {
+        case justified, pending, rejected(String?), toJustify
+    }
+
+    func justificationState(_ absence: Absence) -> JustificationState {
+        if absence.isJustified == true { return .justified }
+        if let sent = justifications.first(where: { $0.covers(absence) }) {
+            return sent.isRejected ? .rejected(sent.rejectReason) : .pending
+        }
+        if absence.webJustifStatus == 1 { return .pending }
+        return absence.isJustified == false ? .toJustify : .justified
+    }
+
+    /// Si può giustificare dall'app: la scuola usa il libretto web e permette questo tipo di evento.
+    func canJustify(_ absence: Absence) -> Bool {
+        guard let config = librettoConfig, let kind = JustificationKind(absence.kind), config.allows(kind) else { return false }
+        switch justificationState(absence) {
+        case .toJustify, .rejected: return true
+        case .justified, .pending: return false
+        }
+    }
+
+    func justification(for absence: Absence) -> LibrettoJustification? {
+        justifications.first { $0.covers(absence) }
+    }
+
+    enum SentJustificationStatus: Equatable {
+        case pending, approved, rejected(String?)
+    }
+
+    /// Approvata quando l'evento corrispondente risulta giustificato sul registro.
+    func status(of justification: LibrettoJustification) -> SentJustificationStatus {
+        if justification.isRejected { return .rejected(justification.rejectReason) }
+        if snapshot.absences.contains(where: { justification.covers($0) && $0.isJustified == true }) { return .approved }
+        return .pending
+    }
+
+    /// Le più recenti (e quelle in anticipo) in cima.
+    var sortedJustifications: [LibrettoJustification] {
+        justifications.sorted { ($0.startDate ?? .distantPast, $0.id) > ($1.startDate ?? .distantPast, $1.id) }
+    }
+
+    /// Il libretto web è attivo per questo account: si possono creare giustificazioni.
+    var canCreateJustifications: Bool {
+        guard let config = librettoConfig else { return false }
+        return JustificationKind.allCases.contains(where: config.allows)
+    }
+
+    /// Configurazione e giustificazioni inviate. Si carica aprendo Assenze (fa un login web a parte).
+    func loadLibretto() async {
+        if isDemo {
+            librettoConfig = DemoData.librettoConfig
+            if justifications.isEmpty { justifications = DemoData.justifications() }
+            return
+        }
+        guard let credentials = KeychainStore.load(), let studentId = await client.session?.studentId else { return }
+        // Prima l'accesso CIE, poi l'account genitore, infine le credenziali dello studente.
+        await libretto.useWebSession(cieSession)
+        await libretto.setCredentials(parentCredentials ?? credentials)
+        do {
+            let config = try await libretto.config(studentId: studentId)
+            librettoConfig = config
+            justifications = (try? await libretto.justifications(studentId: studentId)) ?? justifications
+            librettoError = nil
+        } catch LibrettoError.webSessionExpired {
+            forgetCIESession()
+            librettoConfig = nil
+            librettoError = LibrettoError.webSessionExpired.localizedDescription
+        } catch {
+            Log.app.error("libretto web: \(error.localizedDescription, privacy: .public)")
+            librettoConfig = nil
+            librettoError = error.localizedDescription
+        }
+    }
+
+    // MARK: Accesso al libretto web: CIE o account genitore
+
+    enum LibrettoAccess: Equatable {
+        case student, parent(String), cie
+    }
+
+    var librettoAccess: LibrettoAccess {
+        if cieSession != nil { return .cie }
+        if let parentCredentials { return .parent(parentCredentials.uid) }
+        return .student
+    }
+
+    /// Credenziali del genitore, usate solo per il libretto web (il resto dell'app resta allo studente).
+    private(set) var parentCredentials: Credentials? = KeychainStore.load(Credentials.self, service: "ClasseViva.parent")
+
+    /// Prova l'account genitore sul libretto; se non risponde non lo tiene.
+    func useParentAccount(_ credentials: Credentials) async -> Bool {
+        let previous = parentCredentials
+        parentCredentials = credentials
+        await loadLibretto()
+        if librettoConfig != nil {
+            try? KeychainStore.save(credentials, service: "ClasseViva.parent")
+            return true
+        }
+        parentCredentials = previous
+        let error = librettoError
+        await loadLibretto()
+        librettoError = error
+        return false
+    }
+
+    func signOutParent() async {
+        parentCredentials = nil
+        KeychainStore.delete(service: "ClasseViva.parent")
+        await loadLibretto()
+    }
+
+    /// Sessione del sito ottenuta con CIE: da studente, con la password il libretto non è disponibile,
+    /// con la CIE sì. Salvata nel Portachiavi, la si usa finché ClasseViva la accetta.
+    private(set) var cieSession: [WebSessionCookie]? = KeychainStore.load([WebSessionCookie].self, service: "ClasseViva.cie")
+    var hasCIESession: Bool { cieSession != nil }
+
+    /// Con l'accesso attuale il libretto non c'è (o non permette nulla): si propongono CIE e genitore.
+    var shouldOfferLibrettoLogin: Bool { !isDemo && !canCreateJustifications }
+
+    func useCIESession(_ session: [WebSessionCookie]) async {
+        cieSession = session
+        try? KeychainStore.save(session, service: "ClasseViva.cie")
+        await loadLibretto()
+    }
+
+    func signOutCIE() async {
+        forgetCIESession()
+        await loadLibretto()
+    }
+
+    private func forgetCIESession() {
+        cieSession = nil
+        KeychainStore.delete(service: "ClasseViva.cie")
+    }
+
+    func submitJustification(_ request: JustificationRequest) async throws {
+        if isDemo {
+            justifications.append(DemoData.justification(for: request, id: 990_000 + justifications.count))
+            return
+        }
+        guard let studentId = await client.session?.studentId else { throw ClasseVivaError.notLoggedIn }
+        try await libretto.submit(request, studentId: studentId)
+        await reloadAfterJustification(studentId: studentId)
+    }
+
+    func deleteJustification(_ justification: LibrettoJustification) async throws {
+        if isDemo {
+            justifications.removeAll { $0.id == justification.id }
+            return
+        }
+        guard let studentId = await client.session?.studentId else { throw ClasseVivaError.notLoggedIn }
+        try await libretto.delete(id: justification.id, studentId: studentId)
+        await reloadAfterJustification(studentId: studentId)
+    }
+
+    private func reloadAfterJustification(studentId: String) async {
+        justifications = (try? await libretto.justifications(studentId: studentId)) ?? justifications
+        if let absences = try? await client.absences() {
+            snapshot.absences = absences.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            persist(snapshot)
+        }
+    }
+
     // MARK: Compiti
 
     func isDone(_ task: ClassroomTask) -> Bool { task.isDone || doneTasks.contains(task.id) }
 
     func toggleDone(_ task: ClassroomTask) {
         if doneTasks.contains(task.id) { doneTasks.remove(task.id) } else { doneTasks.insert(task.id) }
+        guard !isDemo else { return }
         defaults.set(Array(doneTasks), forKey: Prefs.doneHomework)
         Task { await syncCalendar() }
     }
 
     func tasks(dueOn day: Date) -> [ClassroomTask] {
-        snapshot.classroom.filter { $0.dueDay.map { CVDate.calendar.isDate($0, inSameDayAs: day) } ?? false }
+        tasksByDay[CVDate.calendar.startOfDay(for: day)] ?? []
     }
 
     /// Scaduti e non consegnati.
@@ -370,6 +825,7 @@ final class AppState {
         return snapshot.classroom.filter { !isDone($0) && ($0.dueDay.map { $0 < today } ?? false) }
     }
 
+    #if os(macOS)
     // MARK: Apri al login
 
     var opensAtLogin: Bool {
@@ -382,6 +838,7 @@ final class AppState {
             }
         }
     }
+    #endif
 
     // MARK: Viste derivate
 
@@ -403,8 +860,33 @@ final class AppState {
         return day
     }
 
+    /// Ora di uscita scritta nella giustificazione di un'uscita anticipata, se c'è.
+    func exitTime(of absence: Absence) -> String? {
+        guard absence.kind == .exit else { return nil }
+        return justifications.first { $0.covers(absence) && !$0.isRejected }?.clockTime
+    }
+
+    /// Assenze, ritardi e uscite di un giorno.
+    func absences(on day: Date) -> [Absence] {
+        absencesByDay[CVDate.calendar.startOfDay(for: day)] ?? []
+    }
+
+    /// Le ore di lezione di un giorno: quelle firmate e, da oggi in poi, quelle che l'orario prevede ancora.
+    func lessons(on day: Date) -> [DayLesson] {
+        let cal = CVDate.calendar
+        let day = cal.startOfDay(for: day)
+        let weekday = cal.component(.weekday, from: day)
+        let signed = lessonsByDay[day] ?? []
+        // Le ore non firmate si mostrano in grigio da oggi in poi, e nei giorni passati con almeno una firma
+        // (un docente che non ha ancora firmato). Un giorno passato senza firme resta vuoto: festa, gita, sciopero.
+        guard day >= cal.startOfDay(for: .now) || !signed.isEmpty, let timetable = snapshot.timetable else { return signed }
+        let planned = timetable.slots(on: weekday)
+        guard !planned.isEmpty else { return signed }
+        return DayLessons.build(signed: signedByDay[day] ?? [], planned: planned, timetable: timetable, weekday: weekday)
+    }
+
     func items(on day: Date) -> [AgendaEvent] {
-        snapshot.agenda.filter { $0.begin.map { CVDate.calendar.isDate($0, inSameDayAs: day) } ?? false }
+        agendaByDay[CVDate.calendar.startOfDay(for: day)] ?? []
     }
 
     var studentFirstName: String {

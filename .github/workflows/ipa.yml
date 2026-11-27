@@ -1,0 +1,37 @@
+name: IPA
+
+# IPA non firmato per iPhone/iPad (da installare con Sideloadly o AltStore).
+# Parte a mano (Actions › IPA › Run workflow) oppure con "[ipa]" nel messaggio del commit.
+# Il file si scarica dalla pagina del run, sezione Artifacts.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, main-1zi8sm]
+
+# Niente cancel-in-progress: un push senza [ipa] (job saltato) non deve annullare un IPA in costruzione.
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ipa:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ipa]')
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
+          xcodebuild -version
+
+      - name: Build IPA
+        run: scripts/build-ipa.sh build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClasseViva-ipa
+          path: build/ClasseViva.ipa
+          retention-days: 30

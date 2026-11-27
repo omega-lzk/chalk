@@ -34,6 +34,14 @@ struct LoginView: View {
 
     private enum Field { case uid, password }
 
+    #if os(macOS)
+    private static let tagline = "Il registro, finalmente a casa sul Mac."
+    private static let keychainNote = "Le credenziali restano nel Portachiavi di questo Mac."
+    #else
+    private static let tagline = "Il registro, finalmente a portata di mano."
+    private static let keychainNote = "Le credenziali restano nel Portachiavi di questo dispositivo."
+    #endif
+
     var body: some View {
         ZStack {
             OnboardingBackground()
@@ -48,7 +56,7 @@ struct LoginView: View {
                     Text("ClasseViva")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text("Il registro, finalmente a casa sul Mac.")
+                    Text(Self.tagline)
                         .font(.title3)
                         .foregroundStyle(.white.opacity(0.85))
                 }
@@ -56,6 +64,7 @@ struct LoginView: View {
                 VStack(spacing: 12) {
                     TextField("Codice utente o email", text: $uid)
                         .textContentType(.username)
+                        .plainTextEntry()
                         .focused($focused, equals: .uid)
                         .onSubmit { focused = .password }
                     SecureField("Password", text: $password)
@@ -66,7 +75,7 @@ struct LoginView: View {
                     if let error {
                         Label(error, systemImage: "exclamationmark.circle.fill")
                             .font(.callout)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Palette.negative)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .transition(.opacity)
                     }
@@ -85,14 +94,15 @@ struct LoginView: View {
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.large)
                 .padding(24)
-                .frame(width: 360)
+                .frame(maxWidth: 360)
                 .glassEffect(.regular, in: .rect(cornerRadius: 28))
 
-                Label("Le credenziali restano nel Portachiavi di questo Mac.", systemImage: "lock.fill")
+                Label(Self.keychainNote, systemImage: "lock.fill")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.8))
             }
             .animation(.smooth, value: error)
+            .padding(.horizontal, 20)
         }
         .onAppear {
             focused = .uid
@@ -127,81 +137,90 @@ struct CalendarOnboardingView: View {
         ZStack {
             OnboardingBackground()
 
-            VStack(spacing: 24) {
-                VStack(spacing: 10) {
-                    Image(systemName: "calendar.badge.plus")
-                        .font(.system(size: 40, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 84, height: 84)
-                        .glassEffect(.regular.tint(.white.opacity(0.15)), in: .rect(cornerRadius: 24))
-                    Text(state.studentFirstName.isEmpty ? "Benvenuto!" : "Ciao \(state.studentFirstName)!")
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Text("Porta agenda e compiti nell'app Calendario:\nli vedrai su Mac, iPhone e Apple Watch.")
-                        .multilineTextAlignment(.center)
-                        .font(.title3)
-                        .foregroundStyle(.white.opacity(0.85))
-                }
+            // Scorrevole: su un iPhone piccolo il riquadro supera lo schermo e i pulsanti finirebbero fuori.
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(spacing: 24) {
+                        VStack(spacing: 10) {
+                            Image(systemName: "calendar.badge.plus")
+                                .font(.system(size: 40, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 84, height: 84)
+                                .glassEffect(.regular.tint(.white.opacity(0.15)), in: .rect(cornerRadius: 24))
+                            Text(state.studentFirstName.isEmpty ? "Benvenuto!" : "Ciao \(state.studentFirstName)!")
+                                .font(.system(size: 30, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white)
+                            Text("Porta agenda e compiti nell'app Calendario:\nli vedrai su iPhone, Mac e Apple Watch.")
+                                .multilineTextAlignment(.center)
+                                .font(.title3)
+                                .foregroundStyle(.white.opacity(0.85))
+                        }
 
-                VStack(alignment: .leading, spacing: 16) {
-                    FeatureRow(symbol: "calendar", tint: Palette.event,
-                               title: "ClasseViva – Agenda", detail: "Verifiche, compiti assegnati e annotazioni, con la materia")
-                    FeatureRow(symbol: "book.closed.fill", tint: Palette.homework,
-                               title: "ClasseViva – Compiti", detail: "Le consegne di Google Classroom, con avviso la sera prima")
+                        VStack(alignment: .leading, spacing: 16) {
+                            FeatureRow(symbol: "calendar", tint: Palette.event,
+                                       title: "ClasseViva – Agenda", detail: "Verifiche, compiti assegnati e annotazioni, con la materia")
+                            FeatureRow(symbol: "book.closed.fill", tint: Palette.homework,
+                                       title: "ClasseViva – Compiti", detail: "Le consegne di Google Classroom, con avviso la sera prima")
 
-                    Divider()
+                            Divider()
 
-                    if granted {
-                        Toggle("Includi i compiti di Classroom", isOn: $includeHomework)
-                        if sources.count > 1 {
-                            Picker("Account", selection: $sourceID) {
-                                Text("Automatico").tag("")
-                                ForEach(sources) { Text($0.title).tag($0.id) }
+                            if granted {
+                                Toggle("Includi i compiti di Classroom", isOn: $includeHomework)
+                                if sources.count > 1 {
+                                    Picker("Account", selection: $sourceID) {
+                                        Text("Automatico").tag("")
+                                        ForEach(sources) { Text($0.title).tag($0.id) }
+                                    }
+                                }
+                                Button {
+                                    Task { await state.finishCalendarOnboarding(enableSync: true) }
+                                } label: {
+                                    Text("Sincronizza e inizia").frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.glassProminent)
+                                .controlSize(.large)
+                                .keyboardShortcut(.defaultAction)
+                            } else {
+                                if denied {
+                                    Text(CalendarSyncError.accessDenied.localizedDescription)
+                                        .font(.callout)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Button {
+                                    Task {
+                                        granted = await state.calendar.requestAccess()
+                                        denied = !granted
+                                        if granted { sources = await state.calendar.availableSources() }
+                                    }
+                                } label: {
+                                    Text("Consenti accesso al Calendario").frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.glassProminent)
+                                .controlSize(.large)
+                                .keyboardShortcut(.defaultAction)
                             }
-                        }
-                        Button {
-                            Task { await state.finishCalendarOnboarding(enableSync: true) }
-                        } label: {
-                            Text("Sincronizza e inizia").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glassProminent)
-                        .controlSize(.large)
-                        .keyboardShortcut(.defaultAction)
-                    } else {
-                        if denied {
-                            Text("Accesso negato. Puoi concederlo in Impostazioni di Sistema › Privacy e sicurezza › Calendari.")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                        }
-                        Button {
-                            Task {
-                                granted = await state.calendar.requestAccess()
-                                denied = !granted
-                                if granted { sources = state.calendar.availableSources() }
-                            }
-                        } label: {
-                            Text("Consenti accesso al Calendario").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glassProminent)
-                        .controlSize(.large)
-                        .keyboardShortcut(.defaultAction)
-                    }
 
-                    Button("Non ora") {
-                        Task { await state.finishCalendarOnboarding(enableSync: false) }
+                            Button("Non ora") {
+                                Task { await state.finishCalendarOnboarding(enableSync: false) }
+                            }
+                            .buttonStyle(.borderless)
+                            .frame(maxWidth: .infinity)
+                        }
+                        .padding(24)
+                        .frame(maxWidth: 420)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 28))
                     }
-                    .buttonStyle(.borderless)
-                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 32)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
                 }
-                .padding(24)
-                .frame(width: 420)
-                .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
         .onAppear {
             granted = state.calendar.hasAccess
             denied = state.calendar.accessWasDenied
-            if granted { sources = state.calendar.availableSources() }
+            if granted { Task { sources = await state.calendar.availableSources() } }
         }
     }
 }

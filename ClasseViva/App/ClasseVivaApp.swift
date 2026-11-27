@@ -2,16 +2,24 @@ import SwiftUI
 
 @main
 struct ClasseVivaApp: App {
+    #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #else
+    @Environment(\.scenePhase) private var scenePhase
+    #endif
     @State private var state = AppState()
 
     var body: some Scene {
+        #if os(macOS)
         Window("ClasseViva", id: "main") {
             RootView()
                 .environment(state)
                 .tint(Palette.event)
                 .frame(minWidth: 900, minHeight: 600)
-                .task { await state.bootstrap() }
+                .task {
+                    await state.bootstrap()
+                    if state.isAutotest { await Autotest.run(state) }
+                }
         }
         .defaultSize(width: 1180, height: 780)
         .windowToolbarStyle(.unified)
@@ -33,10 +41,37 @@ struct ClasseVivaApp: App {
             SettingsView()
                 .environment(state)
         }
+        #else
+        WindowGroup {
+            RootView()
+                .environment(state)
+                .tint(Palette.event)
+                .task {
+                    await state.bootstrap()
+                    if state.isAutotest { await Autotest.run(state) }
+                }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active: Task { await state.refreshIfStale() }
+            case .background: state.scheduleBackgroundRefresh()
+            default: break
+            }
+        }
+        .backgroundTask(.appRefresh(AppState.backgroundRefreshID)) { [state] in
+            await state.backgroundRefresh()
+        }
+        #endif
     }
 }
 
+#if os(macOS)
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        WindowSnapshot.scheduleIfRequested()
+    }
+
     /// Chiudendo la finestra l'app resta attiva e continua a sincronizzare il calendario.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
+#endif

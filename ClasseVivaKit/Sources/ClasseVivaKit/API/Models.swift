@@ -111,6 +111,8 @@ public struct Grade: Codable, Sendable, Hashable, Identifiable {
     public let periodDesc: String?
     public let componentDesc: String?
     public let weightFactor: Double?
+    /// Il docente l'ha escluso dalla media (oltre ai voti blu).
+    public let noAverage: Bool?
 
     public var id: Int { evtId }
     public var date: Date? { CVDate.day(evtDate) }
@@ -118,7 +120,7 @@ public struct Grade: Codable, Sendable, Hashable, Identifiable {
 
     /// Un voto "conta" se ha un valore numerico, non è annullato e non è blu (non fa media).
     public var countsTowardAverage: Bool {
-        decimalValue != nil && canceled != true && color?.lowercased() != "blue"
+        decimalValue != nil && canceled != true && noAverage != true && color?.lowercased() != "blue"
     }
 }
 
@@ -126,13 +128,24 @@ struct GradesEnvelope: Decodable { let grades: [Grade] }
 
 public extension Array where Element == Grade {
     /// Media ponderata sui voti che fanno media; nil se non ce ne sono.
+    /// Il peso arriva in percentuale (100 = peso pieno): un peso mancante vale come pieno.
     var average: Double? {
         let valid = filter(\.countsTowardAverage)
-        let weights = valid.map { ($0.weightFactor ?? 1) > 0 ? ($0.weightFactor ?? 1) : 1 }
+        let full = valid.contains { ($0.weightFactor ?? 0) > 1 } ? 100.0 : 1.0
+        let weights = valid.map { ($0.weightFactor ?? 0) > 0 ? $0.weightFactor! : full }
         let total = weights.reduce(0, +)
         guard total > 0 else { return nil }
         let sum = zip(valid, weights).reduce(0) { $0 + ($1.0.decimalValue ?? 0) * $1.1 }
         return sum / total
+    }
+
+    /// Media generale come la calcola ClasseViva: la media delle medie delle materie
+    /// (ogni materia pesa uguale, qualunque sia il numero dei suoi voti).
+    var generalAverage: Double? {
+        let bySubject = Dictionary(grouping: self) { SubjectNames.base($0.subject) }
+        let averages = bySubject.values.compactMap(\.average)
+        guard !averages.isEmpty else { return nil }
+        return averages.reduce(0, +) / Double(averages.count)
     }
 }
 
@@ -146,9 +159,15 @@ public struct Absence: Codable, Sendable, Hashable, Identifiable {
     public let evtValue: Int?
     public let isJustified: Bool?
     public let justifReasonDesc: String?
+    /// Giustificazione inviata dal libretto web: 1 = in attesa che il docente la approvi.
+    public let webJustifStatus: Int?
 
     public var id: Int { evtId }
     public var date: Date? { CVDate.day(evtDate) }
+
+    /// Da giustificare e senza una richiesta già in attesa.
+    public var needsJustification: Bool { isJustified == false && webJustifStatus != 1 }
+    public var isJustificationPending: Bool { isJustified != true && webJustifStatus == 1 }
 
     public enum Kind: Sendable, CaseIterable { case absence, delay, shortDelay, exit, other }
 
@@ -183,6 +202,11 @@ public struct Lesson: Codable, Sendable, Hashable, Identifiable {
     public var id: Int { evtId }
     public var subject: String { subjectDesc?.nonEmpty.map(SubjectNames.name(forClasseViva:)) ?? "Lezione" }
     public var date: Date? { CVDate.day(evtDate) }
+
+    /// Ora firmata dall'insegnante di sostegno (tipo di lezione o materia "Sostegno").
+    public var isSupport: Bool {
+        [lessonType, subjectDesc].contains { $0?.localizedCaseInsensitiveContains("sostegno") == true }
+    }
 }
 
 struct LessonsEnvelope: Decodable { let lessons: [Lesson] }
@@ -192,7 +216,7 @@ struct LessonsEnvelope: Decodable { let lessons: [Lesson] }
 public struct Notice: Codable, Sendable, Hashable, Identifiable {
     public let pubId: Int
     public let pubDT: String?
-    public let readStatus: Bool?
+    public var readStatus: Bool?
     public let evtCode: String
     public let cntTitle: String?
     public let cntCategory: String?
@@ -200,6 +224,11 @@ public struct Notice: Codable, Sendable, Hashable, Identifiable {
     public let cntValidFrom: String?
     public let cntValidTo: String?
     public let attachments: [Attachment]?
+    /// Cosa chiede la comunicazione: presa visione, adesione, una risposta scritta, un file.
+    public let needSign: Bool?
+    public let needJoin: Bool?
+    public let needReply: Bool?
+    public let needFile: Bool?
 
     public struct Attachment: Codable, Sendable, Hashable, Identifiable {
         public let fileName: String?
@@ -211,6 +240,43 @@ public struct Notice: Codable, Sendable, Hashable, Identifiable {
     public var date: Date? { CVDate.dateTime(pubDT) ?? CVDate.day(cntValidFrom) }
     public var title: String { cntTitle?.nonEmpty ?? "Comunicazione" }
     public var isRead: Bool { readStatus ?? false }
+
+    /// Chiede presa visione o adesione (le due cose che si fanno dall'app).
+    public var asksConfirmation: Bool { needSign == true || needJoin == true }
+}
+
+/// Cosa lo studente ha già risposto a una comunicazione: arriva solo aprendola (`noticeboard/read`).
+public struct NoticeReply: Codable, Sendable, Hashable {
+    public var replJoin: Bool?
+    public var replText: String?
+    public var replSign: Bool?
+
+    enum CodingKeys: String, CodingKey { case replJoin, replText, replSign }
+
+    public init(replJoin: Bool? = nil, replText: String? = nil, replSign: Bool? = nil) {
+        self.replJoin = replJoin
+        self.replText = replText
+        self.replSign = replSign
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        replJoin = Self.flag(c, .replJoin)
+        replSign = Self.flag(c, .replSign)
+        replText = try? c.decodeIfPresent(String.self, forKey: .replText)
+    }
+
+    /// Il server manda booleani, ma a volte 0/1 o "0"/"1".
+    private static func flag(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> Bool? {
+        if let value = try? c.decodeIfPresent(Bool.self, forKey: key) { return value }
+        if let value = try? c.decodeIfPresent(Int.self, forKey: key) { return value != 0 }
+        if let value = try? c.decodeIfPresent(String.self, forKey: key) { return value == "1" || value.lowercased() == "true" }
+        return nil
+    }
+}
+
+struct NoticeReadEnvelope: Decodable {
+    let reply: NoticeReply?
 }
 
 struct NoticeboardEnvelope: Decodable { let items: [Notice] }
@@ -227,6 +293,12 @@ public struct Period: Codable, Sendable, Hashable, Identifiable {
 
     public var id: Int { periodPos }
     public var title: String { periodDesc?.nonEmpty?.localizedCapitalized ?? "Periodo \(periodPos)" }
+
+    /// "PRIMO QUADRIMESTRE" → "1° quadrimestre", per i selettori stretti.
+    public var shortTitle: String {
+        let last = periodDesc?.split(separator: " ").last.map { $0.lowercased() } ?? "periodo"
+        return "\(periodPos)° \(last)"
+    }
 }
 
 struct PeriodsEnvelope: Decodable { let periods: [Period] }
