@@ -15,9 +15,10 @@ struct GradesView: View {
     @Environment(AppState.self) private var state
     @State private var periodPos: Int? = nil
     @State private var selection: String?
+    @Environment(\.isCompact) private var isCompact
 
     private var filtered: [Grade] {
-        state.snapshot.grades.filter { periodPos == nil || $0.periodPos == periodPos }
+        state.grades.filter { periodPos == nil || $0.periodPos == periodPos }
     }
 
     /// Tutte le materie della classe (dall'orario), anche senza voti, più quelle che compaiono nei voti.
@@ -25,7 +26,7 @@ struct GradesView: View {
         let byName = Dictionary(grouping: filtered) { SubjectNames.base($0.subject) }
         var names = Set(byName.keys)
         for slot in state.snapshot.timetable?.slots ?? [] { names.insert(SubjectNames.base(slot.subject)) }
-        names.remove("Supplenza")
+        names.subtract(["Supplenza", "Religione", "Sostegno"])
         return names.map { SubjectSummary(name: $0, grades: byName[$0] ?? []) }
             .sorted { a, b in
                 if a.grades.isEmpty != b.grades.isEmpty { return !a.grades.isEmpty }
@@ -34,45 +35,94 @@ struct GradesView: View {
     }
 
     var body: some View {
-        let subjects = subjects
-        let selected = subjects.first { $0.name == selection } ?? subjects.first { !$0.grades.isEmpty } ?? subjects.first
-        VStack(alignment: .leading, spacing: 18) {
-            PageHeader(title: "Voti", subtitle: "\(filtered.filter(\.countsTowardAverage).count) valutazioni") {
-                if !state.snapshot.periods.isEmpty {
-                    Picker("Periodo", selection: $periodPos) {
-                        Text("Tutto l'anno").tag(Int?.none)
-                        ForEach(state.snapshot.periods.filter { $0.isFinal != true }) { period in
-                            Text(period.title).tag(Int?.some(period.periodPos))
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                }
-            }
+        if isCompact { compactBody } else { regularBody }
+    }
 
-            SummaryStrip(grades: filtered, subjects: subjects)
-
-            if subjects.isEmpty {
-                ContentUnavailableView("Nessun voto", systemImage: "star",
-                                       description: Text("I voti compariranno qui appena i docenti li registrano."))
-            } else {
-                HStack(alignment: .top, spacing: 18) {
-                    SubjectList(subjects: subjects, selection: selected?.name) { name in
-                        withAnimation(.smooth(duration: 0.25)) { selection = name }
-                    }
-                    .frame(width: 300)
-
-                    if let selected {
-                        SubjectDetail(subject: selected)
-                            .id(selected.name)
-                            .transition(.opacity)
+    private var header: some View {
+        PageHeader(title: "Voti") {
+            if !state.snapshot.periods.isEmpty {
+                Picker("Periodo", selection: $periodPos) {
+                    Text(isCompact ? "Anno" : "Tutto l'anno").tag(Int?.none)
+                    ForEach(state.snapshot.periods.filter { $0.isFinal != true }) { period in
+                        Text(isCompact ? period.shortTitle : period.title).tag(Int?.some(period.periodPos))
                     }
                 }
-                .frame(maxHeight: .infinity, alignment: .top)
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize(horizontal: !isCompact, vertical: false)
             }
         }
-        .padding(28)
+    }
+
+    /// iPhone: elenco delle materie; il dettaglio si apre a tutto schermo.
+    private var compactBody: some View {
+        let subjects = subjects
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                header
+                SummaryStrip(grades: filtered, subjects: subjects)
+                GeneralGradesChart(grades: filtered, subjects: subjects)
+                if subjects.isEmpty {
+                    ContentUnavailableView("Nessun voto", systemImage: "star",
+                                           description: Text("I voti compariranno qui appena i docenti li registrano."))
+                } else {
+                    Card(padding: 6) {
+                        VStack(spacing: 0) {
+                            ForEach(subjects) { subject in
+                                NavigationLink {
+                                    SubjectDetail(subject: subject)
+                                        .navigationTitle(subject.name)
+                                } label: {
+                                    SubjectRow(subject: subject, isSelected: false)
+                                }
+                                .buttonStyle(.plain)
+                                if subject.id != subjects.last?.id { Divider().padding(.leading, 26) }
+                            }
+                        }
+                    }
+                }
+            }
+            .pagePadding()
+        }
+        .navigationTitle("Voti")
+    }
+
+    /// Mac e iPad: materie a sinistra, dettaglio a destra.
+    private var regularBody: some View {
+        let subjects = subjects
+        let selected = subjects.first { $0.name == selection } ?? subjects.first { !$0.grades.isEmpty } ?? subjects.first
+        return ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 18) {
+                header
+
+                SummaryStrip(grades: filtered, subjects: subjects)
+                GeneralGradesChart(grades: filtered, subjects: subjects)
+
+                if subjects.isEmpty {
+                    ContentUnavailableView("Nessun voto", systemImage: "star",
+                                           description: Text("I voti compariranno qui appena i docenti li registrano."))
+                } else {
+                    HStack(alignment: .top, spacing: 18) {
+                        SubjectList(subjects: subjects, selection: selected?.name) { name in
+                            withAnimation(.smooth(duration: 0.25)) { selection = name }
+                        }
+                        .frame(width: 300)
+                        .frame(minHeight: 520, maxHeight: 520)
+
+                        if let selected {
+                            SubjectDetail(subject: selected)
+                                .id(selected.name)
+                                .frame(minHeight: 520)
+                                .transition(.opacity)
+                        }
+                    }
+                    .frame(minHeight: 520, alignment: .top)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .pagePadding()
+        .scrollIndicators(.visible)
         .navigationTitle("Voti")
     }
 }
@@ -84,13 +134,13 @@ private struct SummaryStrip: View {
     let subjects: [SubjectSummary]
 
     var body: some View {
-        let overall = grades.average
+        let overall = grades.generalAverage
         let graded = subjects.filter { $0.average != nil }
         let best = graded.max { ($0.average ?? 0) < ($1.average ?? 0) }
         let below = graded.filter { ($0.average ?? 10) < 6 }
         let last = grades.first
-        GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
+        Group {
+            TileRow(spacing: 12) {
                 tile(Fmt.average(overall), "Media generale", tint: Palette.grade(overall))
                 tile(best.map { Fmt.average($0.average) } ?? "–", best.map { "Migliore · \($0.name)" } ?? "Migliore materia",
                      tint: Palette.grade(best?.average))
@@ -112,7 +162,130 @@ private struct SummaryStrip: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        .tileBackground()
+    }
+}
+
+// MARK: - Andamento generale
+
+private struct GradePlotPoint: Identifiable {
+    let grade: Grade
+    let subject: String
+
+    var id: Int { grade.id }
+}
+
+private struct OverallTrendPoint: Identifiable {
+    let date: Date
+    let average: Double
+    let index: Int
+
+    var id: Int { index }
+}
+
+private struct GeneralGradesChart: View {
+    let grades: [Grade]
+    let subjects: [SubjectSummary]
+    @Environment(\.isCompact) private var isCompact
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var points: [GradePlotPoint] {
+        grades
+            .filter { $0.decimalValue != nil && $0.canceled != true && $0.date != nil }
+            .map { GradePlotPoint(grade: $0, subject: SubjectNames.base($0.subject)) }
+            .sorted { ($0.grade.date ?? .distantPast) < ($1.grade.date ?? .distantPast) }
+    }
+
+    /// Come la "Media generale" in alto: a ogni voto, la media delle medie delle materie fino a quel giorno.
+    private var trend: [OverallTrendPoint] {
+        let counted = points.filter(\.grade.countsTowardAverage)
+        return counted.indices.compactMap { index in
+            guard let date = counted[index].grade.date,
+                  let average = counted[...index].map(\.grade).generalAverage else { return nil }
+            return OverallTrendPoint(date: date, average: average, index: index)
+        }
+    }
+
+    var body: some View {
+        if points.isEmpty {
+            EmptyView()
+        } else {
+            let trendColor = colorScheme == .dark ? Color.white : Color.black
+            Card(tint: Palette.grade(trend.last?.average), padding: 14) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Chart {
+                        RuleMark(y: .value("Sufficienza", 6))
+                            .foregroundStyle(.secondary.opacity(0.45))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+
+                        ForEach(points) { point in
+                            if let date = point.grade.date, let value = point.grade.decimalValue {
+                                LineMark(
+                                    x: .value("Data", date),
+                                    y: .value("Voto", value),
+                                    series: .value("Materia", point.subject)
+                                )
+                                .interpolationMethod(.monotone)
+                                .foregroundStyle(Palette.subject(point.subject).opacity(0.72))
+                                .lineStyle(StrokeStyle(lineWidth: 1.5))
+
+                                PointMark(
+                                    x: .value("Data", date),
+                                    y: .value("Voto", value)
+                                )
+                                .foregroundStyle(Palette.subject(point.subject))
+                                .symbolSize(38)
+                            }
+                        }
+
+                        // Disegnata per ultima: resta visivamente sopra alle serie delle materie.
+                        ForEach(trend) { point in
+                            LineMark(
+                                x: .value("Data", point.date),
+                                y: .value("Media generale", point.average),
+                                series: .value("Serie", "Media generale")
+                            )
+                            .interpolationMethod(.monotone)
+                            .foregroundStyle(trendColor)
+                            .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+
+                            PointMark(
+                                x: .value("Data", point.date),
+                                y: .value("Media generale", point.average)
+                            )
+                            .foregroundStyle(trendColor)
+                            .symbolSize(48)
+                        }
+                    }
+                    .chartYScale(domain: 0...10)
+                    .chartYAxis { AxisMarks(values: [0, 2, 4, 6, 8, 10]) }
+                    .chartLegend(.hidden)
+                    .frame(height: isCompact ? 230 : 270)
+
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 12) {
+                            legendDot("Media generale", color: trendColor)
+                            ForEach(subjects.filter { subject in
+                                points.contains(where: { $0.subject == subject.name })
+                            }) { subject in
+                                legendDot(subject.name, color: subject.color)
+                            }
+                        }
+                    }
+                    .scrollIndicators(.never)
+                }
+            }
+        }
+    }
+
+    private func legendDot(_ title: String, color: Color) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
     }
 }
 
@@ -158,9 +331,7 @@ private struct SubjectRow: View {
                 }
             }
             Spacer(minLength: 4)
-            Text(Fmt.average(subject.average))
-                .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
-                .foregroundStyle(subject.average == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Palette.grade(subject.average)))
+            GradeRing(average: subject.average, size: 44)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -177,6 +348,7 @@ private struct SubjectRow: View {
 
 private struct SubjectDetail: View {
     let subject: SubjectSummary
+    @Environment(\.isCompact) private var isCompact
 
     var body: some View {
         let chronological = Array(subject.grades.filter { $0.countsTowardAverage && $0.date != nil }.reversed())
@@ -184,7 +356,10 @@ private struct SubjectDetail: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(subject.name).font(.system(size: 24, weight: .bold, design: .rounded))
+                        // Su iPhone il nome è già il titolo della pagina.
+                        if !isCompact {
+                            Text(subject.name).font(.system(size: 24, weight: .bold, design: .rounded))
+                        }
                         Text(subject.grades.isEmpty ? "Ancora nessun voto"
                              : "\(subject.grades.count) \(subject.grades.count == 1 ? "voto" : "voti")")
                             .foregroundStyle(.secondary)
@@ -240,6 +415,7 @@ private struct SubjectDetail: View {
                     }
                 }
             }
+            .padding(isCompact ? 16 : 0)
         }
         .scrollIndicators(.never)
         .frame(maxWidth: .infinity)
@@ -255,7 +431,7 @@ private struct GradeLine: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(grade.componentDesc?.capitalizedFirst ?? "Valutazione").font(.headline)
-                    if !grade.countsTowardAverage { Pill(text: "Non fa media", tint: .blue) }
+                    if !grade.countsTowardAverage { Pill(text: "Non fa media", tint: Palette.info) }
                 }
                 if let date = grade.date {
                     Text(Fmt.long(date)).font(.caption).foregroundStyle(.secondary)
@@ -273,3 +449,9 @@ private struct GradeLine: View {
         .padding(12)
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { GradesView() }.previewEnvironment(section: .grades)
+}
+#endif

@@ -11,7 +11,7 @@ public struct Credentials: Codable, Sendable, Equatable {
     }
 }
 
-/// Segreti nel Portachiavi di macOS: niente password o token su disco in chiaro.
+/// Segreti nel Portachiavi: niente password o token su disco in chiaro.
 public enum KeychainStore {
     private static let classeVivaService = "ClasseViva.credentials"
 

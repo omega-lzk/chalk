@@ -34,7 +34,7 @@ struct HomeworkView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                PageHeader(title: "Compiti", subtitle: subtitle) {
+                PageHeader(title: "Classroom") {
                     if state.isClassroomConnected {
                         Picker("Mostra", selection: $scope) {
                             ForEach(Scope.allCases, id: \.self) { Text($0.rawValue) }
@@ -50,7 +50,7 @@ struct HomeworkView: View {
                 } else {
                     if let error = state.classroomError {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Palette.warning)
                     }
                     if scope == .upcoming, !state.missingTasks.isEmpty {
                         section(title: "Scaduti, non consegnati", tint: Palette.test, items: state.missingTasks, showDate: true)
@@ -68,11 +68,11 @@ struct HomeworkView: View {
                     }
                 }
             }
-            .padding(28)
+            .pagePadding()
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .navigationTitle("Compiti")
+        .navigationTitle("Classroom")
     }
 
     private func section(title: String, tint: Color?, items: [ClassroomTask], showDate: Bool) -> some View {
@@ -89,13 +89,6 @@ struct HomeworkView: View {
         }
     }
 
-    private var subtitle: String {
-        guard state.isClassroomConnected else { return "Da Google Classroom" }
-        let pending = state.snapshot.classroom.filter { !state.isDone($0) && !$0.isMissing }.count
-        let account = state.classroomEmail.map { " · \($0)" } ?? ""
-        return (pending == 0 ? "Niente da consegnare" : "\(pending) da consegnare") + account
-    }
-
     private func dayTitle(_ day: Date) -> String {
         let relative = Fmt.relativeDay(day)
         let n = cal.dateComponents([.day], from: cal.startOfDay(for: .now), to: day).day ?? 0
@@ -109,6 +102,7 @@ struct ClassroomSetupCard: View {
     @Environment(AppState.self) private var state
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @AppStorage(Prefs.googleClientID) private var clientID = ""
+    @AppStorage(Prefs.googleClientSecret) private var clientSecret = ""
     @State private var isConnecting = false
     @State private var error: String?
     @State private var showGuide = false
@@ -117,16 +111,12 @@ struct ClassroomSetupCard: View {
         Card(tint: Palette.homework) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
-                    Image(systemName: "graduationcap.fill")
+                    Image("classroom")
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 48, height: 48)
                         .background(Palette.homework.gradient, in: .rect(cornerRadius: 14, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Collega Google Classroom").font(.title3.weight(.semibold))
-                        Text("Compiti, scadenze e stato di consegna, anche nel calendario “ClasseViva – Compiti”.")
-                            .foregroundStyle(.secondary)
-                    }
+                    Text("Collega Google Classroom").font(.title3.weight(.semibold))
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -134,12 +124,16 @@ struct ClassroomSetupCard: View {
                     TextField("123456789-abc….apps.googleusercontent.com", text: $clientID)
                         .textFieldStyle(.roundedBorder)
                         .font(.body.monospaced())
+                        .plainTextEntry()
+                    SecureField("Client secret (solo se Google lo chiede)", text: $clientSecret)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.body.monospaced())
                     DisclosureGroup("Come ottenerlo (5 minuti, una volta sola)", isExpanded: $showGuide) {
                         VStack(alignment: .leading, spacing: 6) {
                             step(1, "Apri console.cloud.google.com con un tuo account Google e crea un progetto.")
                             step(2, "In “API e servizi › Libreria” attiva **Google Classroom API**.")
                             step(3, "In “Schermata consenso OAuth” scegli *Esterno*, compila nome ed email, poi premi **Pubblica app** (non serve la verifica): in modalità “Test” Google scollega l'accesso ogni 7 giorni.")
-                            step(4, "In “Credenziali › Crea credenziali › ID client OAuth” scegli tipo **iOS** e come Bundle ID scrivi `local.classeviva.mac`.")
+                            step(4, "In “Credenziali › Crea credenziali › ID client OAuth” scegli tipo **iOS** e come Bundle ID scrivi `me.eurus.newreg`. Se usi un ID client di tipo *App desktop*, incolla anche il suo client secret.")
                             step(5, "Copia l'ID client qui sopra e premi **Accedi con Google**.")
                             Link("Apri Google Cloud Console", destination: URL(string: "https://console.cloud.google.com/apis/credentials")!)
                                 .padding(.top, 4)
@@ -152,23 +146,18 @@ struct ClassroomSetupCard: View {
                 if let message = error ?? state.classroomError {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Palette.warning)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                HStack {
-                    Button {
-                        Task { await connect() }
-                    } label: {
-                        if isConnecting { ProgressView().controlSize(.small) } else { Text("Accedi con Google") }
-                    }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
-                    .disabled(clientID.trimmingCharacters(in: .whitespaces).isEmpty || isConnecting)
-                    Spacer()
-                    Text("Accesso in sola lettura. I token restano nel Portachiavi.")
-                        .font(.caption).foregroundStyle(.secondary)
+                Button {
+                    Task { await connect() }
+                } label: {
+                    if isConnecting { ProgressView().controlSize(.small) } else { Text("Accedi con Google") }
                 }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .disabled(clientID.trimmingCharacters(in: .whitespaces).isEmpty || isConnecting)
             }
         }
     }
@@ -200,3 +189,9 @@ struct ClassroomSetupCard: View {
         }
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack { HomeworkView() }.previewEnvironment(section: .homework)
+}
+#endif

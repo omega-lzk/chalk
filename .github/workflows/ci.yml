@@ -1,0 +1,80 @@
+name: CI
+
+# A ogni push: test del pacchetto, build per macOS e per il simulatore iOS, autotest su iPhone simulato
+# (percorso completo con dati di un anno; fallisce se l'interfaccia si blocca più di un secondo).
+# Screenshot della demo (~12 minuti, i minuti macOS contano ×10) solo su richiesta:
+# "[shots]" nel messaggio del commit, oppure avvio manuale da Actions › CI › Run workflow.
+# Gli screenshot finiscono nel branch `ci-screenshots` (solo dati inventati).
+on:
+  push:
+    branches: [main, main-1zi8sm]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Test ClasseVivaKit
+        run: swift test --package-path ClasseVivaKit
+
+      - name: Build macOS
+        run: |
+          xcodebuild -quiet -project ClasseViva.xcodeproj -scheme ClasseViva -configuration Debug \
+            -destination 'platform=macOS' -derivedDataPath build/DD build
+
+      - name: Build iOS (simulatore)
+        if: success() || failure()
+        run: |
+          xcodebuild -quiet -project ClasseViva.xcodeproj -scheme ClasseViva -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DD \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Autotest iPhone (blocchi dell'interfaccia)
+        run: scripts/autotest-ios.sh
+
+      - name: Screenshot
+        id: shots
+        if: (success() || failure()) && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots]'))
+        continue-on-error: true
+        run: scripts/screenshots.sh build/screenshots
+
+      - name: Pubblica gli screenshot
+        if: always() && steps.shots.conclusion != 'skipped'
+        continue-on-error: true
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd build/screenshots 2>/dev/null || exit 0
+          ls *.png >/dev/null 2>&1 || exit 0
+          printf '# Screenshot della demo\n\nCommit %s del branch %s.\n' "${GITHUB_SHA::7}" "${GITHUB_REF_NAME}" > README.md
+          git init -q
+          git checkout -q -b ci-screenshots
+          git add .
+          git -c user.name="CI" -c user.email="ci@users.noreply.github.com" commit -qm "Screenshot di ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.shots.conclusion != 'skipped'
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: ignore

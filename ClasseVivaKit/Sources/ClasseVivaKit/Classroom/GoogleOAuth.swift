@@ -11,6 +11,7 @@ public struct GoogleTokens: Codable, Sendable, Equatable {
 public enum GoogleAuthError: LocalizedError, Equatable {
     case missingClientID
     case invalidClientID
+    case missingClientSecret
     case cancelled
     case denied(String)
     case notConnected
@@ -20,6 +21,7 @@ public enum GoogleAuthError: LocalizedError, Equatable {
         switch self {
         case .missingClientID: "Inserisci il Client ID di Google nelle Impostazioni."
         case .invalidClientID: "Il Client ID non è valido: deve finire con .apps.googleusercontent.com."
+        case .missingClientSecret: "Google chiede il client secret: il Client ID non è di tipo iOS. Incollalo nel campo “Client secret” oppure crea un ID client di tipo iOS."
         case .cancelled: "Accesso annullato."
         case .denied(let reason): "Google ha rifiutato l'accesso: \(reason)"
         case .notConnected: "Google Classroom non è collegato."
@@ -31,7 +33,8 @@ public enum GoogleAuthError: LocalizedError, Equatable {
     }
 }
 
-/// OAuth 2.0 per app installate con PKCE e client di tipo "iOS" (niente client secret).
+/// OAuth 2.0 per app installate con PKCE. Il client di tipo "iOS" non ha secret; se Google lo chiede
+/// ("client_secret is missing", es. client "App desktop") lo si passa: per le app installate non è riservato.
 /// Il redirect usa lo schema invertito del Client ID, che ASWebAuthenticationSession intercetta.
 public enum GoogleOAuth {
     public static let scopes = [
@@ -81,7 +84,8 @@ public enum GoogleOAuth {
     }
 
     /// Dal redirect (…:/oauth2redirect?code=…&state=…) ai token.
-    public static func finish(callback: URL, request: Request, clientID: String) async throws -> GoogleTokens {
+    public static func finish(callback: URL, request: Request, clientID: String,
+                              clientSecret: String? = nil) async throws -> GoogleTokens {
         let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
         if let error = items.first(where: { $0.name == "error" })?.value { throw GoogleAuthError.denied(error) }
         guard items.first(where: { $0.name == "state" })?.value == request.state,
@@ -90,7 +94,7 @@ public enum GoogleOAuth {
             "code": code, "client_id": clientID, "redirect_uri": try redirectURI(clientID: clientID),
             "grant_type": "authorization_code", "code_verifier": request.verifier
         ]
-        let response = try await tokenRequest(body)
+        let response = try await tokenRequest(body, clientSecret: clientSecret)
         guard let refresh = response.refresh_token else { throw GoogleAuthError.denied("nessun refresh token") }
         var tokens = GoogleTokens(accessToken: response.access_token, refreshToken: refresh,
                                   expiresAt: .now.addingTimeInterval(TimeInterval(response.expires_in)),
@@ -99,10 +103,11 @@ public enum GoogleOAuth {
         return tokens
     }
 
-    public static func refreshed(_ tokens: GoogleTokens, clientID: String) async throws -> GoogleTokens {
+    public static func refreshed(_ tokens: GoogleTokens, clientID: String,
+                                 clientSecret: String? = nil) async throws -> GoogleTokens {
         let response = try await tokenRequest([
             "client_id": clientID, "refresh_token": tokens.refreshToken, "grant_type": "refresh_token"
-        ])
+        ], clientSecret: clientSecret)
         var next = tokens
         next.accessToken = response.access_token
         next.expiresAt = .now.addingTimeInterval(TimeInterval(response.expires_in))
@@ -124,7 +129,9 @@ public enum GoogleOAuth {
         let refresh_token: String?
     }
 
-    private static func tokenRequest(_ body: [String: String]) async throws -> TokenResponse {
+    private static func tokenRequest(_ body: [String: String], clientSecret: String?) async throws -> TokenResponse {
+        var body = body
+        if let clientSecret, !clientSecret.isEmpty { body["client_secret"] = clientSecret }
         var request = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -138,6 +145,9 @@ public enum GoogleOAuth {
             let failure = try? JSONDecoder().decode(Failure.self, from: data)
             Log.api.error("google token → \(status, privacy: .public) \(failure?.error ?? "-", privacy: .public)")
             if failure?.error == "invalid_grant" { throw GoogleAuthError.notConnected }
+            if failure?.error_description?.localizedCaseInsensitiveContains("client_secret") == true {
+                throw GoogleAuthError.missingClientSecret
+            }
             throw GoogleAuthError.http(status, failure?.error_description ?? failure?.error)
         }
         return try JSONDecoder().decode(TokenResponse.self, from: data)

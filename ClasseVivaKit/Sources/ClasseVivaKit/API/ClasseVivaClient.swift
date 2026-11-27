@@ -132,11 +132,17 @@ public actor ClasseVivaClient {
     }
 
     /// Chiamata autenticata sotto `students/{id}/`; al primo 401 rifà il login e riprova.
-    private func studentData(_ path: String, method: String = "GET") async throws -> Data {
+    /// Per le estensioni del client in altri file.
+    func rawStudentData(_ path: String, method: String = "GET") async throws -> Data {
+        try await studentData(path, method: method)
+    }
+
+    private func studentData(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
         var session = try await validSession()
         for attempt in 0..<2 {
             var request = Self.baseRequest(path: "students/\(session.studentId)/\(path)", method: method)
             request.setValue(session.token, forHTTPHeaderField: "Z-Auth-Token")
+            request.httpBody = body
             let (data, response) = try await Self.send(request, urlSession: urlSession)
             switch response.statusCode {
             case 200..<300:
@@ -164,7 +170,7 @@ public actor ClasseVivaClient {
         return dir
     }()
 
-    private static func dump(_ data: Data, path: String, contentType: String?) {
+    static func dump(_ data: Data, path: String, contentType: String?) {
         guard let dir = dumpDirectory else { return }
         let ext = contentType?.contains("json") == true ? "json" : (contentType?.contains("pdf") == true ? "pdf" : "bin")
         let name = path.replacingOccurrences(of: "/", with: "_")
@@ -215,11 +221,38 @@ public actor ClasseVivaClient {
         try await decode(CardEnvelope.self, "card").card
     }
 
+    /// Il server risponde 404 "item must first be read" se la circolare non è stata aperta:
+    /// si segna come letta prima di scaricare (il flag in cache può non essere aggiornato).
     public func attachment(of notice: Notice, number: Int) async throws -> Data {
-        try await studentData("noticeboard/attach/\(notice.evtCode)/\(notice.pubId)/\(number)")
+        try? await markRead(notice)
+        return try await studentData("noticeboard/attach/\(notice.evtCode)/\(notice.pubId)/\(number)")
     }
 
     public func markRead(_ notice: Notice) async throws {
-        _ = try await studentData("noticeboard/read/\(notice.evtCode)/\(notice.pubId)/101", method: "POST")
+        _ = try await reply(to: notice)
+    }
+
+    /// Apre la comunicazione (la segna come letta) e restituisce cosa è già stato risposto.
+    public func reply(to notice: Notice) async throws -> NoticeReply {
+        let data = try await studentData("noticeboard/read/\(notice.evtCode)/\(notice.pubId)/101", method: "POST")
+        return (try? JSONDecoder().decode(NoticeReadEnvelope.self, from: data))?.reply ?? NoticeReply()
+    }
+
+    public enum NoticeAnswer: Sendable {
+        /// Presa visione: `true` conferma, `false` rifiuta.
+        case sign(Bool)
+        case join
+    }
+
+    /// Conferma la presa visione o l'adesione, poi rilegge la risposta salvata dal server
+    /// (come fa il sito: un'azione per chiamata, poi la stessa chiamata senza corpo).
+    public func answer(_ notice: Notice, with answer: NoticeAnswer) async throws -> NoticeReply {
+        let body: [String: Bool] = switch answer {
+        case .sign(let accept): ["sign": accept]
+        case .join: ["join": true]
+        }
+        _ = try await studentData("noticeboard/read/\(notice.evtCode)/\(notice.pubId)/101", method: "POST",
+                                  body: try JSONEncoder().encode(body))
+        return try await reply(to: notice)
     }
 }

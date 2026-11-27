@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:ClasseViva integration}",
+            "name": "Debug ClasseViva",
+            "target": "ClasseViva",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug ClasseViva"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:ClasseViva integration}",
+            "name": "Release ClasseViva",
+            "target": "ClasseViva",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release ClasseViva"
+        }
+    ]
+}
