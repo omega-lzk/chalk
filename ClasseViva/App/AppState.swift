@@ -886,7 +886,11 @@ final class AppState {
 
     /// "Oggi", "Domani" oppure il nome del giorno ("Lunedì") quando il prossimo giorno di scuola non è domani.
     var focusTitle: String {
-        if focusDay == .today { return "Oggi" }
+        focusDay == .today ? "Oggi" : nextSchoolDayTitle
+    }
+
+    /// "Domani", oppure il nome del giorno (il venerdì "Lunedì").
+    var nextSchoolDayTitle: String {
         let day = nextSchoolDay
         return CVDate.calendar.isDateInTomorrow(day) ? "Domani" : Fmt.weekday(day)
     }
