@@ -70,6 +70,13 @@ enum Autotest {
             await step("sezione \(section.title)", seconds: 2.5)
         }
 
+        // Il cambio Oggi ↔ Domani del menu a tendina (su Mac non cambia niente).
+        state.section = .tomorrow
+        state.toggleFocusDay()
+        await step("prima pagina: \(state.focusTitle)")
+        state.toggleFocusDay()
+        await step("prima pagina: \(state.focusTitle)")
+
         monitor.enter("libretto web")
         await state.loadLibretto()
         state.section = .absences
