@@ -546,3 +546,14 @@ struct GeneralAverageTests {
         #expect(abs((grades.generalAverage ?? 0) - 20.0 / 3) < 1e-9)
     }
 }
+
+@Suite("Ora di uscita")
+struct ExitTimeTests {
+    @Test func clockTimeFromAnyFormat() throws {
+        for (raw, expected) in [("11:10", "11:10"), ("09:05:00", "9:05"), ("2026-11-20T12:15:00+01:00", "12:15")] {
+            let json = #"{"evtId":1,"evtType":2,"dateStart":"2026-11-20","time":"\#(raw)","isEditable":false,"isDeletable":false,"isRejected":false}"#
+            let justification = try JSONDecoder().decode(LibrettoJustification.self, from: Data(json.utf8))
+            #expect(justification.clockTime == expected)
+        }
+    }
+}

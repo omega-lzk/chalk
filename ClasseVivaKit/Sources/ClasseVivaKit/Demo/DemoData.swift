@@ -295,6 +295,7 @@ public enum DemoData {
         let json: [String: Any] = [
             "evtId": id, "evtType": request.evtType.rawValue, "causalCode": request.causalCode,
             "dateStart": request.dateStart, "dateEnd": request.dateEnd, "reason": request.reason,
+            "time": request.time ?? NSNull(),
             "isEditable": true, "isDeletable": true, "isRejected": false, "authorType": "G"
         ]
         return try! JSONDecoder().decode(LibrettoJustification.self, from: JSONSerialization.data(withJSONObject: json))
