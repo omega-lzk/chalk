@@ -41,13 +41,12 @@ struct PullMenuTrackerTests {
 
 @Suite("Menu a tendina: inizio del trascinamento")
 struct PullMenuTrackerBeginTests {
-    /// Riprendere la pagina mentre rimbalza dopo un rilascio non deve cambiare di nuovo giorno.
-    @Test func interactionStartedDuringBounceIsIgnored() {
+    /// Riprendere la pagina mentre rimbalza deve funzionare: i cambi di giorno di fila devono essere facili.
+    @Test func interactionStartedDuringBounceWorks() {
         var t = PullMenuTracker()
         t.begin(pull: 60)
         t.update(pull: 90, horizontalOffset: 0)
-        #expect(t.highlighted == nil)
-        #expect(t.release() == nil)
+        #expect(t.release() == .switchDay)
     }
 
     @Test func interactionStartedAtRestWorks() {
