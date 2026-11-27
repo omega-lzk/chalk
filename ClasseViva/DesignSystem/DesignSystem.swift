@@ -93,7 +93,7 @@ extension AppSection {
 
     /// Come `label`, ma su iPhone e iPad la prima sezione dice "Oggi" o "Domani".
     func label(focus: FocusDay) -> Label<Text, Image> {
-        Label { Text(title(focus: focus)) } icon: { .symbol(symbol(focus: focus)) }
+        Label { Text(title(focus: focus)) } icon: { Image.symbol(symbol(focus: focus)) }
     }
 }
 
