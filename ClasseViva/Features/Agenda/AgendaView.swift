@@ -78,6 +78,8 @@ struct AgendaView: View {
         }
         .pagePadding()
         .navigationTitle("Agenda")
+        // Stato delle giustificazioni e pulsante Giustifica vengono dal libretto web: si carica una volta.
+        .task { if state.librettoConfig == nil { await state.loadLibretto() } }
     }
 
     #if os(iOS)
@@ -136,6 +138,8 @@ struct AgendaView: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
         }
         .navigationTitle("Agenda")
+        // Stato delle giustificazioni e pulsante Giustifica vengono dal libretto web: si carica una volta.
+        .task { if state.librettoConfig == nil { await state.loadLibretto() } }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -341,6 +345,7 @@ private struct AbsenceBanner: View {
     @Environment(AppState.self) private var state
     let absence: Absence
     let compact: Bool
+    @State private var justifying = false
 
     private var title: String {
         let hour = absence.evtHPos.map { "\($0)ª ora" }
@@ -378,12 +383,21 @@ private struct AbsenceBanner: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Spacer(minLength: 4)
-            if let status { Pill(text: status.0, tint: status.1) }
+            // Da giustificare (o rifiutata) e il libretto lo consente: si giustifica da qui, come in Assenze.
+            if state.canJustify(absence) {
+                Button("Giustifica") { justifying = true }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Palette.warning)
+                    .controlSize(.small)
+            } else if let status {
+                Pill(text: status.0, tint: status.1)
+            }
         }
         .padding(.horizontal, compact ? 8 : 12)
         .padding(.vertical, compact ? 6 : 10)
         .background(tint.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tint.opacity(0.35), lineWidth: 0.5))
+        .sheet(isPresented: $justifying) { JustifySheet(absence: absence) }
     }
 }
 
