@@ -844,20 +844,14 @@ final class AppState {
 
     /// Giorni di scuola secondo l'orario (lun–ven se l'orario non c'è).
     var schoolWeekdays: [Int] {
-        let days = snapshot.timetable?.weekdays ?? []
-        return days.isEmpty ? [2, 3, 4, 5, 6] : days
+        SchoolDays.weekdays(fromTimetable: snapshot.timetable?.weekdays ?? [])
     }
 
     /// Il prossimo giorno di lezione: domani, ma il venerdì sera si guarda al lunedì.
     var nextSchoolDay: Date { schoolDay(after: .now) }
 
     func schoolDay(after date: Date) -> Date {
-        let cal = CVDate.calendar
-        var day = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: date))!
-        for _ in 0..<7 where !schoolWeekdays.contains(cal.component(.weekday, from: day)) {
-            day = cal.date(byAdding: .day, value: 1, to: day)!
-        }
-        return day
+        SchoolDays.schoolDay(after: date, weekdays: schoolWeekdays, calendar: CVDate.calendar)
     }
 
     /// Ora di uscita scritta nella giustificazione di un'uscita anticipata, se c'è.
