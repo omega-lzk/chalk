@@ -13,18 +13,23 @@ struct TomorrowView: View {
             VStack(alignment: .leading, spacing: 22) {
                 PageHeader(title: state.focusTitle)
 
-                // Al cambio di giorno la pagina scorre di lato: Domani entra da destra, Oggi da sinistra.
-                VStack(alignment: .leading, spacing: 22) {
-                    if state.focusDay == .today && !state.isSchoolDayToday {
-                        ContentUnavailableView("Oggi niente lezioni", systemImage: "sun.max")
-                    } else {
-                        DayCards(day: day)
-                    }
+                // Al cambio di giorno la pagina scorre di lato: Oggi sta a sinistra, Domani a destra.
+                // Nello ZStack i due giorni si sovrappongono durante l'animazione invece di impilarsi;
+                // la direzione dipende solo da quale giorno è la vista, così entrata e uscita vanno d'accordo.
+                ZStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 22) {
+                        if state.focusDay == .today && !state.isSchoolDayToday {
+                            ContentUnavailableView("Oggi niente lezioni", systemImage: "sun.max")
+                        } else {
+                            DayCards(day: day)
+                        }
 
-                    UpcomingDaysCard(after: day)
+                        UpcomingDaysCard(after: day)
+                    }
+                    .id(state.focusDay)
+                    .transition(.move(edge: state.focusDay == .today ? .leading : .trailing).combined(with: .opacity))
                 }
-                .id(state.focusDay)
-                .transition(.push(from: state.focusDay == .today ? .leading : .trailing))
+                .clipped()
 
                 StatsStrip()
             }

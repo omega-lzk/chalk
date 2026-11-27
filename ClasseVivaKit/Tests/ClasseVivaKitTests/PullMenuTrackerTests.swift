@@ -38,3 +38,22 @@ struct PullMenuTrackerTests {
         #expect(t.highlighted == nil)
     }
 }
+
+@Suite("Menu a tendina: inizio del trascinamento")
+struct PullMenuTrackerBeginTests {
+    /// Riprendere la pagina mentre rimbalza dopo un rilascio non deve cambiare di nuovo giorno.
+    @Test func interactionStartedDuringBounceIsIgnored() {
+        var t = PullMenuTracker()
+        t.begin(pull: 60)
+        t.update(pull: 90, horizontalOffset: 0)
+        #expect(t.highlighted == nil)
+        #expect(t.release() == nil)
+    }
+
+    @Test func interactionStartedAtRestWorks() {
+        var t = PullMenuTracker()
+        t.begin(pull: 0)
+        t.update(pull: 90, horizontalOffset: 0)
+        #expect(t.release() == .switchDay)
+    }
+}
