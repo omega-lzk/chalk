@@ -127,7 +127,7 @@ struct AgendaView: View {
             TabView(selection: $selectedDay) {
                 ForEach(days, id: \.self) { day in
                     ScrollView {
-                        DayPage(lessons: state.lessons(on: day), events: events(on: day), tasks: tasks(on: day))
+                        DayPage(absences: state.absences(on: day), lessons: state.lessons(on: day), events: events(on: day), tasks: tasks(on: day))
                             .padding(16)
                     }
                     .tag(day)
@@ -206,6 +206,7 @@ private struct DayColumn: View {
             }
             .padding(.bottom, 2)
 
+            ForEach(state.absences(on: day)) { AbsenceBanner(absence: $0, compact: true) }
             if !lessons.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(lessons) { LessonRow(lesson: $0, compact: true) }
@@ -280,16 +281,18 @@ private struct WeekStrip: View {
 /// Il contenuto di un giorno, a tutta larghezza: prima le ore di lezione, poi i compiti.
 private struct DayPage: View {
     @Environment(AppState.self) private var state
+    let absences: [Absence]
     let lessons: [DayLesson]
     let events: [AgendaEvent]
     let tasks: [ClassroomTask]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if lessons.isEmpty && events.isEmpty && tasks.isEmpty {
+            if absences.isEmpty && lessons.isEmpty && events.isEmpty && tasks.isEmpty {
                 ContentUnavailableView("Niente in agenda", systemImage: "calendar")
                     .padding(.top, 60)
             }
+            ForEach(absences) { AbsenceBanner(absence: $0, compact: false) }
             if !lessons.isEmpty {
                 SectionLabel(title: "Lezioni")
                 VStack(spacing: 0) {
@@ -331,6 +334,55 @@ private struct SectionLabel: View {
     }
 }
 #endif
+
+/// Assenza, ritardo o uscita del giorno, sopra le ore di lezione: per i ritardi l'ora di entrata,
+/// per le uscite quella di uscita, più lo stato della giustificazione.
+private struct AbsenceBanner: View {
+    @Environment(AppState.self) private var state
+    let absence: Absence
+    let compact: Bool
+
+    private var title: String {
+        let hour = absence.evtHPos.map { "\($0)ª ora" }
+        switch absence.kind {
+        case .absence: return "Assente"
+        case .delay: return hour.map { "Entrata alla \($0)" } ?? "Entrata in ritardo"
+        case .shortDelay: return hour.map { "Ritardo breve, \($0)" } ?? "Ritardo breve"
+        case .exit: return hour.map { "Uscita alla \($0)" } ?? "Uscita anticipata"
+        case .other: return absence.kind.title
+        }
+    }
+
+    private var status: (String, Color)? {
+        switch state.justificationState(absence) {
+        case .justified: absence.kind == .shortDelay ? nil : ("Giustificata", Palette.positive)
+        case .pending: ("In attesa", Palette.info)
+        case .rejected: ("Rifiutata", Palette.negative)
+        case .toJustify: ("Da giustificare", Palette.warning)
+        }
+    }
+
+    var body: some View {
+        let tint = absence.kind.tint
+        HStack(spacing: 10) {
+            Image(systemName: absence.kind.symbol)
+                .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: compact ? 18 : 24)
+            Text(title)
+                .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 4)
+            if let status { Pill(text: status.0, tint: status.1) }
+        }
+        .padding(.horizontal, compact ? 8 : 12)
+        .padding(.vertical, compact ? 6 : 10)
+        .background(tint.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tint.opacity(0.35), lineWidth: 0.5))
+    }
+}
 
 /// Un'ora di lezione: ora e orario, materia, argomento, docenti. Grigia se è solo prevista dall'orario.
 private struct LessonRow: View {
