@@ -118,6 +118,12 @@ public struct LibrettoJustification: Decodable, Sendable, Hashable, Identifiable
 
     public var id: Int { evtId }
     public var startDate: Date? { CVDate.day(dateStart) }
+
+    /// Ora indicata nella giustificazione ("11:10"), qualunque sia il formato del server ("11:10:00", data e ora…).
+    public var clockTime: String? {
+        guard let time, let match = time.firstMatch(of: #/(\d{1,2}):(\d{2})/#) else { return nil }
+        return String(format: "%d:%@", Int(match.1) ?? 0, String(match.2))
+    }
     public var endDate: Date? { CVDate.day(dateEnd ?? dateStart) }
 
     private enum Keys: String, CodingKey {
