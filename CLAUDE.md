@@ -6,6 +6,13 @@ Si parla in italiano.
 
 ## Regole fisse
 
+- Risposte sempre in italiano. Riepilogo completo del progetto: `docs/riepilogo.md`.
+- Commit a nome di **Massimo Jan Conte <contemassimojan@gmail.com>** (`git config user.name/user.email`), **senza righe
+  Co-Authored-By o Claude-Session** e senza attribuzione a Claude nei commit e nelle PR.
+- **Nessun dato personale nel repository**: snapshot, PDF dell'orario, risposte grezze del server.
+- Niente sottotitoli o testi superflui nell'interfaccia. Il tema scuro viene prima del chiaro.
+- Le giustificazioni si gestiscono in Assenze; in Agenda c'è solo il pulsante Giustifica sulle singole assenze.
+
 - **IPA: manda sempre il link DIRETTO all'artifact**, non la pagina del run:
   `https://github.com/omega-lzk/classeviva-mac/actions/runs/<run_id>/artifacts/<artifact_id>`
   (ricavalo con `actions_list` → `list_workflow_run_artifacts`).
