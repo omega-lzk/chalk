@@ -10,7 +10,6 @@ struct NoticeboardView: View {
     @State private var error: String?
     @State private var preview: URL?
     @State private var onlyToConfirm = false
-    @State private var confirming: (notice: Notice, answer: ClasseVivaClient.NoticeAnswer)?
     @State private var answering: Int?
     @Environment(\.isCompact) private var isCompact
 
@@ -63,13 +62,6 @@ struct NoticeboardView: View {
         .searchable(text: $query, prompt: "Cerca nelle comunicazioni")
         .navigationTitle("Bacheca")
         .quickLookPreview($preview)
-        .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-                            titleVisibility: .visible, presenting: confirming) { request in
-            Button(confirmButton(request.answer)) { send(request.notice, request.answer) }
-            Button("Annulla", role: .cancel) {}
-        } message: { request in
-            Text(request.notice.title)
-        }
         .alert("Operazione non riuscita", isPresented: .constant(error != nil)) {
             Button("OK") { error = nil }
         } message: {
@@ -129,22 +121,28 @@ struct NoticeboardView: View {
         }
     }
 
-    /// Presa visione e adesione: un pulsante finché non sono date, poi la conferma in verde.
+    /// Un solo pulsante "Presa visione", senza conferma: manda la presa visione e, se la circolare la chiede, anche
+    /// l'adesione (per chi usa l'app sono la stessa cosa). Poi la conferma in verde.
     @ViewBuilder private func actions(_ notice: Notice) -> some View {
-        let reply = state.snapshot.noticeReplies[notice.pubId]
+        let missing = pendingAnswers(notice)
         HStack(spacing: 8) {
-            if notice.needSign == true {
-                if reply?.replSign == true {
+            if notice.needSign == true || notice.needJoin == true {
+                if missing.isEmpty {
                     done("Presa visione confermata")
                 } else {
-                    actionButton(notice, "Conferma presa visione", symbol: "checkmark.seal", answer: .sign(true))
-                }
-            }
-            if notice.needJoin == true {
-                if reply?.replJoin == true {
-                    done("Adesione confermata")
-                } else {
-                    actionButton(notice, "Aderisci", symbol: "hand.raised", answer: .join)
+                    Button {
+                        send(notice, missing)
+                    } label: {
+                        if answering == notice.pubId {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Label("Presa visione", systemImage: "checkmark.seal")
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Palette.warning)
+                    .controlSize(.small)
+                    .disabled(answering != nil)
                 }
             }
             if notice.needReply == true || notice.needFile == true {
@@ -159,43 +157,21 @@ struct NoticeboardView: View {
             .foregroundStyle(Palette.positive)
     }
 
-    private func actionButton(_ notice: Notice, _ title: String, symbol: String,
-                              answer: ClasseVivaClient.NoticeAnswer) -> some View {
-        Button {
-            confirming = (notice, answer)
-        } label: {
-            if answering == notice.pubId {
-                ProgressView().controlSize(.small)
-            } else {
-                Label(title, systemImage: symbol)
-            }
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(Palette.warning)
-        .controlSize(.small)
-        .disabled(answering != nil)
+    /// Le risposte che la circolare chiede e che non sono ancora state date.
+    private func pendingAnswers(_ notice: Notice) -> [ClasseVivaClient.NoticeAnswer] {
+        let reply = state.snapshot.noticeReplies[notice.pubId]
+        var answers: [ClasseVivaClient.NoticeAnswer] = []
+        if notice.needSign == true, reply?.replSign != true { answers.append(.sign(true)) }
+        if notice.needJoin == true, reply?.replJoin != true { answers.append(.join) }
+        return answers
     }
 
-    private var confirmTitle: String {
-        switch confirming?.answer {
-        case .join?: "Confermi l'adesione?"
-        default: "Confermi la presa visione?"
-        }
-    }
-
-    private func confirmButton(_ answer: ClasseVivaClient.NoticeAnswer) -> String {
-        switch answer {
-        case .join: "Aderisci"
-        case .sign: "Conferma presa visione"
-        }
-    }
-
-    private func send(_ notice: Notice, _ answer: ClasseVivaClient.NoticeAnswer) {
+    private func send(_ notice: Notice, _ answers: [ClasseVivaClient.NoticeAnswer]) {
         answering = notice.pubId
         Task {
             defer { answering = nil }
             do {
-                try await state.answer(notice, with: answer)
+                for answer in answers { try await state.answer(notice, with: answer) }
             } catch {
                 self.error = error.localizedDescription
             }
