@@ -37,6 +37,21 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .noticeboard: "megaphone"
         }
     }
+
+    /// Nome nella barra: su iPhone e iPad la prima sezione è "Oggi" o "Domani" secondo il giorno mostrato.
+    func title(focus: FocusDay) -> String {
+        #if os(iOS)
+        if self == .tomorrow { return focus == .today ? "Oggi" : "Domani" }
+        #endif
+        return title
+    }
+
+    func symbol(focus: FocusDay) -> String {
+        #if os(iOS)
+        if self == .tomorrow { return focus == .today ? "sun.max" : "sunrise" }
+        #endif
+        return symbol
+    }
 }
 
 /// Ora di religione cattolica: chi esce da scuola ha un monte ore (e un limite di assenze) più basso.
@@ -94,6 +109,8 @@ enum Prefs {
 final class AppState {
     var phase: Phase = .launching
     var section: AppSection = .tomorrow
+    /// Il giorno della prima pagina: su Mac sempre il prossimo giorno di scuola.
+    var focusDay: FocusDay = .nextSchoolDay
     var snapshot = Snapshot() {
         didSet { rebuildDerived() }
     }
@@ -205,6 +222,7 @@ final class AppState {
         isBootstrapping = true
         defer { isBootstrapping = false }
         snapshot = await Task.detached(priority: .userInitiated) { SnapshotStore.load() }.value
+        resetFocusDay()
         guard let credentials = KeychainStore.load() else {
             phase = .loggedOut
             return
@@ -219,6 +237,7 @@ final class AppState {
         snapshot = data ?? DemoData.snapshot(full: isAutotest)
         classroomEmail = "giulia.esempio@scuola.example"
         section = Self.launchSection ?? .tomorrow
+        resetFocusDay()
         // L'autotest parte dalla schermata del Calendario, come un primo accesso vero.
         phase = isAutotest ? .calendarOnboarding : .ready
     }
@@ -273,6 +292,7 @@ final class AppState {
         lastSyncReport = nil
         lastError = nil
         section = .tomorrow
+        resetFocusDay()
         phase = .loggedOut
     }
 
@@ -852,6 +872,48 @@ final class AppState {
 
     func schoolDay(after date: Date) -> Date {
         SchoolDays.schoolDay(after: date, weekdays: schoolWeekdays, calendar: CVDate.calendar)
+    }
+
+    /// Il giorno mostrato nella prima pagina.
+    var shownDay: Date {
+        focusDay == .today ? CVDate.calendar.startOfDay(for: .now) : nextSchoolDay
+    }
+
+    /// Oggi è un giorno di lezione secondo l'orario.
+    var isSchoolDayToday: Bool {
+        SchoolDays.isSchoolDay(.now, weekdays: schoolWeekdays, calendar: CVDate.calendar)
+    }
+
+    /// "Oggi", "Domani" oppure il nome del giorno ("Lunedì") quando il prossimo giorno di scuola non è domani.
+    var focusTitle: String {
+        if focusDay == .today { return "Oggi" }
+        let day = nextSchoolDay
+        return CVDate.calendar.isDateInTomorrow(day) ? "Domani" : Fmt.weekday(day)
+    }
+
+    /// Su iPhone e iPad: Oggi nei giorni di scuola (anche dopo l'ultima ora), altrimenti il prossimo giorno di scuola.
+    func resetFocusDay() {
+        #if os(iOS)
+        focusDay = SchoolDays.defaultFocus(now: .now, weekdays: schoolWeekdays, calendar: CVDate.calendar)
+        #endif
+    }
+
+    /// Quando l'app è andata in background l'ultima volta (per ricalcolare il giorno al ritorno).
+    var backgroundedAt: Date?
+
+    /// Al ritorno in primo piano: ricalcola il giorno dopo più di 10 minuti o se nel frattempo è cambiata la data,
+    /// così un salto veloce in un'altra app non annulla la scelta fatta con il menu.
+    func resetFocusDayIfStale(now: Date = .now) {
+        guard let since = backgroundedAt else { return }
+        backgroundedAt = nil
+        if now.timeIntervalSince(since) > 600 || !CVDate.calendar.isDate(since, inSameDayAs: now) {
+            resetFocusDay()
+        }
+    }
+
+    /// Passa da Oggi al prossimo giorno di scuola e viceversa (menu a tendina; l'animazione la sceglie la vista).
+    func toggleFocusDay() {
+        focusDay = focusDay == .today ? .nextSchoolDay : .today
     }
 
     /// Ora di uscita scritta nella giustificazione di un'uscita anticipata, se c'è.

@@ -90,6 +90,11 @@ extension AppSection {
 
     /// Etichetta per barra laterale, schede e menu: stesso tipo per tutti, così le barre di sistema la riconoscono.
     var label: Label<Text, Image> { Label { Text(title) } icon: { icon } }
+
+    /// Come `label`, ma su iPhone e iPad la prima sezione dice "Oggi" o "Domani".
+    func label(focus: FocusDay) -> Label<Text, Image> {
+        Label { Text(title(focus: focus)) } icon: { .symbol(symbol(focus: focus)) }
+    }
 }
 
 // MARK: - Formattazione

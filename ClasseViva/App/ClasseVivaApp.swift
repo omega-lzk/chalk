@@ -53,8 +53,12 @@ struct ClasseVivaApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
-            case .active: Task { await state.refreshIfStale() }
-            case .background: state.scheduleBackgroundRefresh()
+            case .active:
+                state.resetFocusDayIfStale()
+                Task { await state.refreshIfStale() }
+            case .background:
+                state.backgroundedAt = .now
+                state.scheduleBackgroundRefresh()
             default: break
             }
         }
