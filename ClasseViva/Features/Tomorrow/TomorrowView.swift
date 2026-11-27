@@ -346,8 +346,9 @@ private struct UpcomingItem: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: symbol).font(.caption).foregroundStyle(tint).frame(width: 16)
-            Text(kind).font(.callout.weight(.semibold)).foregroundStyle(tint)
+            // Solo l'icona distingue verifica, compiti e annotazioni: il testo lascia spazio a materia e argomento.
+            Image(systemName: symbol).font(.callout).foregroundStyle(tint).frame(width: 20)
+                .accessibilityLabel(kind)
             if !subject.isEmpty {
                 Text(subject).font(.callout.weight(.medium)).foregroundStyle(Palette.subject(subject))
             }
