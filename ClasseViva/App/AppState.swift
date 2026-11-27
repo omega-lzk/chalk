@@ -593,10 +593,12 @@ final class AppState {
     /// Voti senza religione: la sezione Voti e le medie la escludono sempre (si valuta con un giudizio).
     var grades: [Grade] { snapshot.grades.filter { SubjectNames.base($0.subject) != "Religione" } }
 
-    /// Ancora da confermare: chiede presa visione o adesione e non risulta già data.
+    /// Ancora da confermare: manca la presa visione (o l'adesione, se è l'unica cosa che la circolare chiede).
     func needsConfirmation(_ notice: Notice) -> Bool {
         let reply = snapshot.noticeReplies[notice.pubId]
-        return (notice.needSign == true && reply?.replSign != true) || (notice.needJoin == true && reply?.replJoin != true)
+        // L'adesione è una scelta: conta come "da confermare" solo quando la circolare chiede soltanto quella.
+        if notice.needSign == true { return reply?.replSign != true }
+        return notice.needJoin == true && reply?.replJoin != true
     }
 
     var noticesToConfirm: [Notice] { snapshot.notices.filter(needsConfirmation) }
