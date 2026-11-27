@@ -2,7 +2,7 @@
 
 App nativa (SwiftUI, macOS 26 e iOS/iPadOS 26) per il registro elettronico ClasseViva.
 
-- **Domani**: verifiche, consegne di Google Classroom, annotazioni del registro, orario del giorno e prossimi giorni
+- **Domani** (su iPhone e iPad **Oggi**): verifiche, consegne di Google Classroom, annotazioni del registro, orario del giorno e prossimi giorni
 - **Agenda** settimanale con materia e docente per ogni annotazione, filtrabile per verifiche, compiti assegnati e annotazioni
 - **Compiti** da Google Classroom, con scadenze e stato della consegna
 - **Voti** per materia con grafici, **Assenze** con ore perse e percentuale sul monte ore, **Bacheca** con allegati
@@ -47,6 +47,10 @@ Con l'Apple Developer Program (99 €/anno) dura un anno e si può distribuire c
 
 Su iPhone le sezioni sono schede (Assenze e Bacheca in "Altro"), si aggiorna trascinando verso il basso
 e le impostazioni sono nell'ingranaggio in alto. Su iPad c'è la barra laterale.
+
+Su iPhone e iPad la prima sezione è **Oggi** nei giorni di scuola (anche dopo l'ultima ora) e il prossimo giorno di
+scuola negli altri giorni. Tirando giù la pagina compare la barra ↻ · Domani · ↻: rilasciando al centro si passa
+a Domani (e da lì di nuovo a Oggi), spostandosi a sinistra o a destra si ricarica.
 
 Senza Xcode (solo Command Line Tools). L'app viene creata in `~/Library/Developer/ClasseViva`, perché dentro una cartella sincronizzata con iCloud `codesign` fallisce:
 
