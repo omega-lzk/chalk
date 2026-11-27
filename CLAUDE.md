@@ -1,0 +1,44 @@
+# ClasseViva — note per Claude
+
+App SwiftUI (macOS 26, iOS/iPadOS 26) per il registro ClasseViva, con il pacchetto locale `ClasseVivaKit`.
+L'utente è uno studente che la distribuirà gratis ai compagni di scuola (progetto educativo, senza scopo di lucro).
+Si parla in italiano.
+
+## Regole fisse
+
+- **IPA: manda sempre il link DIRETTO all'artifact**, non la pagina del run:
+  `https://github.com/omega-lzk/classeviva-mac/actions/runs/<run_id>/artifacts/<artifact_id>`
+  (ricavalo con `actions_list` → `list_workflow_run_artifacts`).
+- **Mac per ora intatto**: le novità sono per iOS e iPadOS, dentro `#if os(iOS)`. Non cambiare comportamento o aspetto su Mac.
+- Prima di dire "caricato", controlla che il push sia riuscito (`git status -sb` senza commit in sospeso).
+
+## Compilare e verificare
+
+- Nelle sessioni cloud non ci sono Swift né Xcode: si verifica solo con la CI su GitHub (macOS).
+- Le workflow partono da sole solo su `main`; sugli altri branch si lanciano a mano (`workflow_dispatch`):
+  - `ipa.yml`: IPA non firmato, ~1 minuto. È anche il controllo più veloce che il codice iOS compili.
+  - `ci.yml`: test di ClasseVivaKit, build macOS e iOS, autotest su iPhone simulato (~15 minuti).
+- I file nuovi in `ClasseViva/` entrano da soli nel progetto Xcode (gruppi sincronizzati con il file system).
+- La logica testabile va in `ClasseVivaKit` (Swift Testing); il target dell'app non ha test.
+
+## Com'è fatta l'app (punti utili)
+
+- **Oggi / Domani (iOS e iPadOS)**: la prima sezione mostra Oggi nei giorni di scuola (anche dopo l'ultima ora), altrimenti
+  il prossimo giorno di scuola. Menu a tendina tirando giù (↻ · giorno · ↻): al centro cambia giorno, ai lati ricarica.
+  Si apre anche da metà pagina partendo dalla striscia in alto. Codice: `Features/Tomorrow/PullMenu.swift`,
+  `ClasseVivaKit/.../Insights/SchoolDays.swift`, `PullMenuTracker.swift`. Spec e piano in `docs/superpowers/`.
+- **Orario**: PDF della circolare "orari" più recente in bacheca (allegato "…Classi…"); la classe viene dal `classDesc`
+  di agenda/lezioni dello studente ("4C INFORMATICA" → "4C"). Quindi ogni studente vede la sua classe.
+- **Aggiornamenti**: all'apertura, al ritorno nell'app dopo più di 10 minuti, a mano; in background su iOS non prima di 6 ore
+  (su Mac ogni 30 minuti).
+
+## Accesso e CIE (deciso finora)
+
+- L'accesso principale è con codice e password: l'API delle app (`/rest/v1`, token `Z-Auth-Token`) si ottiene solo così.
+- La CIE oggi serve solo al **libretto web** (giustificazioni, API del sito `/rest/w1` con i cookie). La scheda
+  "Accedi con CIE / Accesso genitore" in Assenze compare solo se con le credenziali da studente il libretto non funziona.
+- Fare tutta l'app con la CIE è stato scartato: nessun modo noto per avere un token v1 da una sessione CIE, e la sessione
+  del sito dura circa 90 minuti (niente background né Calendario).
+- **Idea aperta**: "Accedi con CIE" come secondo metodo che serve a collegare l'account (ricavare il codice utente con
+  `misc/whoami`/`card`, far impostare la password sul sito) e poi fare il login normale. Da verificare con un accesso vero
+  prima di scrivere codice.
