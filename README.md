@@ -6,7 +6,7 @@ App nativa (SwiftUI, macOS 26 e iOS/iPadOS 26) per il registro elettronico Class
 - **Agenda** settimanale con materia e docente per ogni annotazione, filtrabile per verifiche, compiti assegnati e annotazioni
 - **Compiti** da Google Classroom, con scadenze e stato della consegna
 - **Voti** per materia con grafici, **Assenze** con ore perse e percentuale sul monte ore, **Bacheca** con allegati
-- **Calendario**: *ClasseViva – Agenda* (annotazioni ClasseViva) e *ClasseViva – Compiti* (consegne Classroom), aggiornati ogni 30 minuti su Mac; su iPhone all'apertura e in background quando iOS lo consente
+- **Calendario**: *ClasseViva – Agenda* (annotazioni ClasseViva) e *ClasseViva – Compiti* (consegne Classroom), aggiornati ogni 30 minuti su Mac; su iPhone all'apertura e in background al massimo ogni 6 ore, quando iOS lo consente
 
 App non ufficiale, non affiliata a Gruppo Spaggiari Parma né a Google. Credenziali e token restano nel Portachiavi.
 

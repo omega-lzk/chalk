@@ -493,11 +493,11 @@ final class AppState {
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.backgroundRefreshID)
     }
 
-    /// iOS decide quando: di solito ogni qualche ora, più spesso se l'app viene usata.
+    /// Non prima di 6 ore (poi decide iOS): i dati della scuola cambiano di rado e aprendo l'app si aggiorna comunque.
     func scheduleBackgroundRefresh() {
         guard !isDemo, phase == .ready else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.backgroundRefreshID)
-        request.earliestBeginDate = .now.addingTimeInterval(30 * 60)
+        request.earliestBeginDate = .now.addingTimeInterval(6 * 60 * 60)
         do {
             try BGTaskScheduler.shared.submit(request)
         } catch {
