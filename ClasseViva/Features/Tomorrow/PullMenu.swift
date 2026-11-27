@@ -106,7 +106,7 @@ private struct PullMenuModifier: ViewModifier {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            .sensoryFeedback(.impact(weight: .medium), trigger: hasTouch ? tracker.highlighted : nil) { _, new in new != nil }
+            .sensoryFeedback(.impact(weight: .heavy), trigger: hasTouch ? tracker.highlighted : nil) { _, new in new != nil }
             .accessibilityAction(named: Text(centerTitle == "Oggi" ? "Mostra oggi" : "Mostra domani"), onSwitch)
             .accessibilityAction(named: Text("Aggiorna"), onReload)
     }
