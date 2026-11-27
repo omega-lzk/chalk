@@ -2,40 +2,21 @@ import ClasseVivaKit
 import SwiftUI
 
 /// "Cosa mi serve per domani?": verifiche, consegne di Classroom, annotazioni del registro, orario.
+/// Su iPhone e iPad mostra Oggi oppure il prossimo giorno di scuola (`AppState.focusDay`); su Mac sempre il secondo.
 struct TomorrowView: View {
     @Environment(AppState.self) private var state
-    @Environment(\.isCompact) private var isCompact
-
-    private let cal = CVDate.calendar
 
     var body: some View {
-        let day = state.nextSchoolDay
-        let events = state.items(on: day)
-        let tests = events.filter { $0.category == .test }
-        let others = events.filter { $0.category != .test }
-        let tasks = state.tasks(dueOn: day)
+        let day = state.shownDay
 
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                PageHeader(title: title(for: day))
+                PageHeader(title: state.focusTitle)
 
-                if !tests.isEmpty { TestsBanner(tests: tests) }
-
-                if isCompact {
-                    DeliveriesCard(tasks: tasks)
-                    ScheduleCard(day: day, tests: tests)
-                    if !others.isEmpty { RegisterCard(events: others) }
+                if state.focusDay == .today && !state.isSchoolDayToday {
+                    ContentUnavailableView("Oggi niente lezioni", systemImage: "sun.max")
                 } else {
-                    HStack(alignment: .top, spacing: 18) {
-                        VStack(spacing: 18) {
-                            DeliveriesCard(tasks: tasks)
-                            if !others.isEmpty { RegisterCard(events: others) }
-                        }
-                        .frame(maxWidth: .infinity)
-
-                        ScheduleCard(day: day, tests: tests)
-                            .frame(width: 340)
-                    }
+                    DayCards(day: day)
                 }
 
                 UpcomingDaysCard(after: day)
@@ -45,13 +26,41 @@ struct TomorrowView: View {
             .pagePadding()
         }
         .redacted(reason: state.snapshot.updatedAt == nil && state.isRefreshing ? .placeholder : [])
-        .navigationTitle(title(for: day))
+        .navigationTitle(state.focusTitle)
     }
+}
 
-    private func title(for day: Date) -> String {
-        cal.isDateInTomorrow(day) ? "Domani" : Fmt.weekday(day)
+/// Verifiche, consegne, orario e annotazioni di un giorno.
+private struct DayCards: View {
+    let day: Date
+    @Environment(AppState.self) private var state
+    @Environment(\.isCompact) private var isCompact
+
+    var body: some View {
+        let events = state.items(on: day)
+        let tests = events.filter { $0.category == .test }
+        let others = events.filter { $0.category != .test }
+        let tasks = state.tasks(dueOn: day)
+
+        if !tests.isEmpty { TestsBanner(tests: tests) }
+
+        if isCompact {
+            DeliveriesCard(tasks: tasks)
+            ScheduleCard(day: day, tests: tests)
+            if !others.isEmpty { RegisterCard(events: others) }
+        } else {
+            HStack(alignment: .top, spacing: 18) {
+                VStack(spacing: 18) {
+                    DeliveriesCard(tasks: tasks)
+                    if !others.isEmpty { RegisterCard(events: others) }
+                }
+                .frame(maxWidth: .infinity)
+
+                ScheduleCard(day: day, tests: tests)
+                    .frame(width: 340)
+            }
+        }
     }
-
 }
 
 // MARK: - Verifiche
