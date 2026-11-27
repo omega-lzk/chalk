@@ -140,6 +140,7 @@ final class AppState {
     /// Lezioni firmate per giorno: così come arrivano e già unite in ore e blocchi (vedi `DayLessons`).
     private var signedByDay: [Date: [Lesson]] = [:]
     private var lessonsByDay: [Date: [DayLesson]] = [:]
+    private var absencesByDay: [Date: [Absence]] = [:]
     @ObservationIgnored private var subjectCache: [Int: String] = [:]
 
     let client = ClasseVivaClient()
@@ -373,6 +374,7 @@ final class AppState {
         signedByDay = Dictionary(grouping: snapshot.yearLessons.filter { $0.date != nil && (showSupport || !$0.isSupport) }) {
             cal.startOfDay(for: $0.date!)
         }
+        absencesByDay = Dictionary(grouping: snapshot.absences.filter { $0.date != nil }) { cal.startOfDay(for: $0.date!) }
         lessonsByDay = Dictionary(uniqueKeysWithValues: signedByDay.map { day, lessons in
             (day, DayLessons.build(signed: lessons, timetable: timetable, weekday: cal.component(.weekday, from: day)))
         })
@@ -856,6 +858,11 @@ final class AppState {
             day = cal.date(byAdding: .day, value: 1, to: day)!
         }
         return day
+    }
+
+    /// Assenze, ritardi e uscite di un giorno.
+    func absences(on day: Date) -> [Absence] {
+        absencesByDay[CVDate.calendar.startOfDay(for: day)] ?? []
     }
 
     /// Le ore di lezione di un giorno: quelle firmate e, da oggi in poi, quelle che l'orario prevede ancora.
