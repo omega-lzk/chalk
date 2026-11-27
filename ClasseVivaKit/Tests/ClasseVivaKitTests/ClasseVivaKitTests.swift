@@ -474,6 +474,18 @@ struct DayLessonsTests {
         #expect(result[2].subject == "Matematica")
     }
 
+    /// Blocco di tre ore con solo l'ora centrale firmata (es. supplenza): due righe grigie separate, 1ª e 3ª.
+    @Test func splitsPlannedBlockAroundSignedHour() {
+        let timetable = Timetable(className: "4C", title: "", slots: [slot(1, span: 3, code: "ITA")])
+        let result = DayLessons.build(signed: [lesson(1, hour: 2, subject: "MATEMATICA", teacher: "BIANCHI LUCA", type: "Supplenza")],
+                                      planned: timetable.slots(on: 2), timetable: timetable, weekday: 2)
+        #expect(result.map(\.hoursLabel) == ["1ª", "2ª", "3ª"])
+        #expect(result.map(\.isPlanned) == [true, false, true])
+        #expect(result[1].subject == "Matematica")
+        #expect(result[0].start == 490 && result[0].end == 550)
+        #expect(result[2].start == 610 && result[2].end == 670)
+    }
+
     @Test func roundsToHalfGrade() {
         let cases: [(Double, Double)] = [(5.45, 5.5), (5.5, 5.5), (5.55, 6), (5.74, 6), (5.04, 5), (5.2, 5.5), (9.8, 10), (6, 6), (7.0, 7), (3.1, 3.5)]
         for (value, expected) in cases {
