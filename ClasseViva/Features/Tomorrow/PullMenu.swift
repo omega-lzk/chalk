@@ -26,6 +26,15 @@ private struct PullMenuModifier: ViewModifier {
     @State private var isInteracting = false
     /// Durante questo trascinamento è arrivato un tocco del dito (non trackpad o mouse).
     @State private var hasTouch = false
+    /// Trascinamento partito dalla striscia in alto: funziona anche a metà pagina, dove lo scroll non tira oltre la cima.
+    @State private var stripPull: Double = 0
+    @State private var isStripDragging = false
+
+    /// Altezza della striscia in cima alla pagina da cui si apre il menu da qualunque punto.
+    private static let stripHeight: CGFloat = 56
+
+    /// Quanto è aperto il menu, da qualunque dei due gesti venga.
+    private var shownPull: Double { max(pull, stripPull) }
 
     func body(content: Content) -> some View {
         content
@@ -33,7 +42,7 @@ private struct PullMenuModifier: ViewModifier {
                 max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
             } action: { _, newPull in
                 pull = newPull
-                if isInteracting { tracker.update(pull: newPull, horizontalOffset: horizontalOffset) }
+                if isInteracting && !isStripDragging { tracker.update(pull: newPull, horizontalOffset: horizontalOffset) }
             }
             // La fine del trascinamento si legge dalla fase dello scroll: il DragGesture può essere
             // annullato quando lo ScrollView prende il controllo, e allora `onEnded` non arriva.
@@ -44,7 +53,7 @@ private struct PullMenuModifier: ViewModifier {
                         hasTouch = false
                         tracker.begin(pull: pull)
                     }
-                } else if isInteracting {
+                } else if isInteracting && !isStripDragging {
                     finish()
                 }
             }
@@ -60,11 +69,44 @@ private struct PullMenuModifier: ViewModifier {
                     .onEnded { _ in if isInteracting { finish() } }
             )
             .overlay(alignment: .top) {
+                // Striscia invisibile in cima: un trascinamento verso il basso che parte da qui apre il menu
+                // anche a metà pagina; più in basso lo stesso gesto resta il normale scroll.
+                Color.clear
+                    .frame(height: Self.stripHeight)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(.rect)
+                    .highPriorityGesture(
+                        DragGesture(minimumDistance: 10)
+                            .onChanged { value in
+                                if !isStripDragging {
+                                    isStripDragging = true
+                                    hasTouch = true
+                                    tracker.begin(pull: 0)
+                                }
+                                // Un po' di resistenza, come il rimbalzo dello scroll.
+                                stripPull = max(0, value.translation.height) * 0.75
+                                tracker.update(pull: stripPull, horizontalOffset: value.translation.width)
+                            }
+                            .onEnded { _ in
+                                isStripDragging = false
+                                let item = tracker.release()
+                                withAnimation(.smooth(duration: 0.25)) { stripPull = 0 }
+                                perform(item)
+                            }
+                    )
+            }
+            .overlay(alignment: .top) {
                 bar
-                    .opacity(min(1, pull / PullMenuTracker.armThreshold))
-                    .scaleEffect(0.8 + 0.2 * min(1, pull / PullMenuTracker.armThreshold), anchor: .top)
-                    // Più in alto del titolo grande, che scende insieme alla pagina quando la si tira.
-                    .offset(y: -44)
+                    // A metà pagina la barra sta sopra le schede: serve uno sfondo per leggerla.
+                    .background {
+                        if stripPull > 0 && pull == 0 {
+                            RoundedRectangle(cornerRadius: 28).fill(.regularMaterial).padding(.horizontal, 12)
+                        }
+                    }
+                    .opacity(min(1, shownPull / PullMenuTracker.armThreshold))
+                    .scaleEffect(0.8 + 0.2 * min(1, shownPull / PullMenuTracker.armThreshold), anchor: .top)
+                    // Tirando oltre la cima sta più in alto del titolo grande, che scende con la pagina; dalla striscia sta subito sotto la barra di navigazione.
+                    .offset(y: pull > 0 ? -44 : 4)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -78,6 +120,10 @@ private struct PullMenuModifier: ViewModifier {
         horizontalOffset = 0
         let item = tracker.release()
         guard hasTouch else { return }
+        perform(item)
+    }
+
+    private func perform(_ item: PullMenuItem?) {
         switch item {
         case .switchDay: onSwitch()
         case .reloadLeft, .reloadRight: onReload()
