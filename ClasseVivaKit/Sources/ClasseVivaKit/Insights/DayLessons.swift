@@ -91,15 +91,24 @@ public enum DayLessons {
         let signedHours = Set(hours.map(\.hour))
         for slot in planned.sorted(by: { $0.hour < $1.hour }) {
             let free = (slot.hour..<(slot.hour + max(slot.span, 1))).filter { !signedHours.contains($0) }
-            guard let first = free.first else { continue }
-            // Un blocco di due ore con la prima già firmata: resta da mostrare solo la seconda.
-            let length = free.count
             let duration = (slot.end - slot.start) / max(slot.span, 1)
-            let start = slot.start + (first - slot.hour) * duration
-            blocks.append(DayLesson(hour: first, span: length, subject: slot.subject,
-                                    teachers: slot.teachers.map(\.localizedCapitalized), topics: [],
-                                    kind: nil, isPlanned: true,
-                                    start: start, end: start + length * duration))
+            // Le ore libere in tratti consecutivi: un blocco di tre ore con la centrale firmata (es. supplenza)
+            // dà due righe grigie, 1ª e 3ª, non un blocco unico che coprirebbe anche la 2ª.
+            var runs: [(first: Int, length: Int)] = []
+            for hour in free {
+                if let last = runs.last, last.first + last.length == hour {
+                    runs[runs.count - 1].length += 1
+                } else {
+                    runs.append((hour, 1))
+                }
+            }
+            for run in runs {
+                let start = slot.start + (run.first - slot.hour) * duration
+                blocks.append(DayLesson(hour: run.first, span: run.length, subject: slot.subject,
+                                        teachers: slot.teachers.map(\.localizedCapitalized), topics: [],
+                                        kind: nil, isPlanned: true,
+                                        start: start, end: start + run.length * duration))
+            }
         }
         return blocks.sorted { ($0.hour, $0.isPlanned ? 1 : 0) < ($1.hour, $1.isPlanned ? 1 : 0) }
     }
