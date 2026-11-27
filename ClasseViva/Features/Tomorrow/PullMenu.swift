@@ -38,6 +38,8 @@ private struct PullMenuModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Dalla striscia la pagina scende come quando si tira oltre la cima: la barra compare nello spazio che si apre.
+            .offset(y: stripPull)
             .onScrollGeometryChange(for: Double.self) { geometry in
                 max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
             } action: { _, newPull in
@@ -97,12 +99,6 @@ private struct PullMenuModifier: ViewModifier {
             }
             .overlay(alignment: .top) {
                 bar
-                    // A metà pagina la barra sta sopra le schede: serve uno sfondo per leggerla.
-                    .background {
-                        if stripPull > 0 && pull == 0 {
-                            RoundedRectangle(cornerRadius: 28).fill(.regularMaterial).padding(.horizontal, 12)
-                        }
-                    }
                     .opacity(min(1, shownPull / PullMenuTracker.armThreshold))
                     .scaleEffect(0.8 + 0.2 * min(1, shownPull / PullMenuTracker.armThreshold), anchor: .top)
                     // Tirando oltre la cima sta più in alto del titolo grande, che scende con la pagina; dalla striscia sta subito sotto la barra di navigazione.
