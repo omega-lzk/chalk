@@ -292,6 +292,51 @@ struct AbsenceCountingTests {
         #expect(stats.hoursByAbsence[1] == 3)
     }
 
+    /// Proprietà di prudenza: il conteggio nuovo non è mai inferiore a quello di 09d7403
+    /// (`LegacyAbsenceCount`), per ogni evento, in 4 orari × 6 insiemi di firme × 2 (religione) = 48 scenari.
+    @Test func neverCountsLessThanLegacy() {
+        let gap = Timetable(className: "4C", title: "Orario", slots: [1, 2, 3, 5, 6, 7].map { slot(2, $0, 1, "MAT") })
+        let shortFriday = Timetable(className: "4C", title: "Orario", slots: [slot(6, 1, 1, "MAT"), slot(6, 2, 1, "MAT")])
+        let timetables: [Timetable?] = [nil, week, gap, shortFriday]
+        let friday = (1...6).map { lesson(100 + $0, "2025-10-03", $0) }
+        let lessonSets: [[Lesson]] = [
+            [],
+            fullMonday,
+            [lesson(1, "2025-10-06", 1), lesson(2, "2025-10-06", 2)],                        // lunedì parziale
+            friday + [lesson(7, "2025-10-10", 1), lesson(8, "2025-10-10", 2)],               // venerdì corto
+            fullMonday + (1...6).map { lesson(200 + $0, "2025-10-13", $0) } + [lesson(300, "2025-10-20", 1, duration: 5)],
+            [lesson(1, "2025-10-06", 0), lesson(2, "2025-10-06", 14, duration: 2), lesson(3, "2025-10-06", 3, "RELIGIONE")]
+        ]
+        let dates = ["2025-10-03", "2025-10-06", "2025-10-07", "2025-10-08", "2025-10-10"]
+        var absences: [Absence] = []
+        var id = 0
+        for date in dates {
+            for code in ["ABA0", "ABR0", "ABU0", "ABR1"] {
+                for (hPos, value) in [(nil, nil), (3, nil), (nil, 2), (3, 2), (5, 1), (4, 4)] as [(Int?, Int?)] {
+                    id += 1
+                    absences.append(event(id, code, date, hPos: hPos, value: value))
+                }
+            }
+        }
+        var scenarios = 0
+        for timetable in timetables {
+            for lessons in lessonSets {
+                for leaving in [false, true] {
+                    scenarios += 1
+                    let stats = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable, excludingReligion: leaving)
+                    let legacy = LegacyAbsenceCount.hours(absences: absences, lessons: lessons, timetable: timetable,
+                                                          excludingReligion: leaving)
+                    for absence in absences {
+                        let new = stats.hoursByAbsence[absence.evtId] ?? -1
+                        let old = legacy.hours[absence.evtId] ?? 0
+                        #expect(new >= old, "scenario \(scenarios), evento \(absence.evtCode) \(absence.evtDate) \(String(describing: absence.evtHPos))/\(String(describing: absence.evtValue)): \(new) < \(old)")
+                    }
+                }
+            }
+        }
+        #expect(scenarios == 48)
+    }
+
     @Test func delayWithValue() {
         // Entrata alla 3ª con evtValue 2: coincide con l'orario (1ª e 2ª), non stimato.
         let ok = AbsenceStats(absences: [event(1, "ABR0", "2025-10-06", hPos: 3, value: 2)], lessons: fullMonday, timetable: week)
