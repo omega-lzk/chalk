@@ -279,6 +279,20 @@ private struct AccountSettings: View {
                 }
             }
             Section {
+                // Prima si sceglie se ci si avvale della religione; chi non se ne avvale dice cosa fa in quelle ore.
+                Picker("Religione", selection: Binding(
+                    get: { state.ircChoice.isNonAdherent },
+                    set: { state.ircChoice = $0 ? (state.ircChoice == .attends ? .alternative : state.ircChoice) : .attends }
+                )) {
+                    Text("Aderente").tag(false)
+                    Text("Non aderente").tag(true)
+                }
+                if state.ircChoice.isNonAdherent {
+                    Picker("Durante l'ora", selection: $state.ircChoice) {
+                        Text("Resto a scuola").tag(IRCChoice.alternative)
+                        Text("Esco da scuola").tag(IRCChoice.leaves)
+                    }
+                }
                 Toggle("Ore di sostegno in Agenda", isOn: $state.showSupportLessons)
             }
             #if os(iOS)

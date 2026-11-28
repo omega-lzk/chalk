@@ -133,9 +133,13 @@ struct CalendarOnboardingView: View {
     @AppStorage(Prefs.calendarSourceID) private var sourceID = ""
     @AppStorage(Prefs.includeHomework) private var includeHomework = true
     #if os(iOS)
-    /// Domanda sulla religione: solo se non è già stata fatta (`ReligionQuestion`). Senza risposta vale "No" (frequento).
+    /// Domanda sulla religione: solo se non è già stata fatta (`ReligionQuestion`). Non si può saltare:
+    /// finché non c'è una risposta i pulsanti per proseguire restano spenti.
     @State private var asksLeavesReligion = false
     @State private var leavesReligion: Bool?
+    private var mustAnswerReligion: Bool { asksLeavesReligion && leavesReligion == nil }
+    #else
+    private let mustAnswerReligion = false
     #endif
 
     var body: some View {
@@ -203,6 +207,7 @@ struct CalendarOnboardingView: View {
                                 .buttonStyle(.glassProminent)
                                 .controlSize(.large)
                                 .keyboardShortcut(.defaultAction)
+                                .disabled(mustAnswerReligion)
                             } else {
                                 if denied {
                                     Text(CalendarSyncError.accessDenied.localizedDescription)
@@ -221,6 +226,7 @@ struct CalendarOnboardingView: View {
                                 .buttonStyle(.glassProminent)
                                 .controlSize(.large)
                                 .keyboardShortcut(.defaultAction)
+                                .disabled(mustAnswerReligion)
                             }
 
                             Button("Non ora") {
@@ -228,6 +234,7 @@ struct CalendarOnboardingView: View {
                             }
                             .buttonStyle(.borderless)
                             .frame(maxWidth: .infinity)
+                            .disabled(mustAnswerReligion)
                         }
                         .padding(24)
                         .frame(maxWidth: 420)
