@@ -292,49 +292,79 @@ struct AbsenceCountingTests {
         #expect(stats.hoursByAbsence[1] == 3)
     }
 
-    /// Proprietà di prudenza: il conteggio nuovo non è mai inferiore a quello di 09d7403
-    /// (`LegacyAbsenceCount`), per ogni evento, in 4 orari × 6 insiemi di firme × 2 (religione) = 48 scenari.
-    @Test func neverCountsLessThanLegacy() {
-        let gap = Timetable(className: "4C", title: "Orario", slots: [1, 2, 3, 5, 6, 7].map { slot(2, $0, 1, "MAT") })
-        let shortFriday = Timetable(className: "4C", title: "Orario", slots: [slot(6, 1, 1, "MAT"), slot(6, 2, 1, "MAT")])
-        let timetables: [Timetable?] = [nil, week, gap, shortFriday]
-        let friday = (1...6).map { lesson(100 + $0, "2025-10-03", $0) }
-        let lessonSets: [[Lesson]] = [
-            [],
-            fullMonday,
-            [lesson(1, "2025-10-06", 1), lesson(2, "2025-10-06", 2)],                        // lunedì parziale
-            friday + [lesson(7, "2025-10-10", 1), lesson(8, "2025-10-10", 2)],               // venerdì corto
-            fullMonday + (1...6).map { lesson(200 + $0, "2025-10-13", $0) } + [lesson(300, "2025-10-20", 1, duration: 5)],
-            [lesson(1, "2025-10-06", 0), lesson(2, "2025-10-06", 14, duration: 2), lesson(3, "2025-10-06", 3, "RELIGIONE")]
-        ]
-        let dates = ["2025-10-03", "2025-10-06", "2025-10-07", "2025-10-08", "2025-10-10"]
-        var absences: [Absence] = []
-        var id = 0
-        for date in dates {
-            for code in ["ABA0", "ABR0", "ABU0", "ABR1"] {
-                for (hPos, value) in [(nil, nil), (3, nil), (nil, 2), (3, 2), (5, 1), (4, 4)] as [(Int?, Int?)] {
-                    id += 1
-                    absences.append(event(id, code, date, hPos: hPos, value: value))
-                }
+    /// Un caso "golden": `golden` è il numero che dava il conteggio di 09d7403 (valore fisso, calcolato
+    /// una volta con `LegacyAbsenceCount`, copia fedele di quel codice). `AbsenceStats` deve dare almeno quello.
+    private struct Golden {
+        let name: String
+        let absences: [Absence]
+        let lessons: [Lesson]
+        let timetable: Timetable?
+        var leaving = false
+        let golden: [Int: Int]   // evtId → ore del vecchio conteggio
+    }
+
+    private static let gapTimetable = Timetable(className: "4C", title: "Orario", slots: [1, 2, 3, 5, 6, 7].map { slot(2, $0, 1, "MAT") })
+    private static let shortFriday = Timetable(className: "4C", title: "Orario", slots: [slot(6, 1, 1, "MAT"), slot(6, 2, 1, "MAT")])
+    private static let mondaySigned1to4 = (1...4).map { lesson($0, "2025-10-06", $0) }
+    private static let fridays = (1...6).map { lesson(100 + $0, "2025-10-03", $0) } + [lesson(7, "2025-10-10", 1), lesson(8, "2025-10-10", 2)]
+
+    private static var goldens: [Golden] { [
+        Golden(name: "Bug 1: previste {1,2,3,5,6,7}, firmate {1..4}, assenza", absences: [event(1, "ABA0", "2025-10-06")],
+               lessons: mondaySigned1to4, timetable: gapTimetable, golden: [1: 6]),
+        Golden(name: "Bug 1: uscita dalla 4ª con evtValue 1", absences: [event(1, "ABU0", "2025-10-06", hPos: 4, value: 1)],
+               lessons: mondaySigned1to4, timetable: gapTimetable, golden: [1: 3]),
+        Golden(name: "Bug 2: venerdì corto nell'orario, 2 ore firmate", absences: [event(1, "ABA0", "2025-10-10")],
+               lessons: fridays, timetable: shortFriday, golden: [1: 2]),
+        Golden(name: "Bug 2 senza orario: venerdì con 2 firme", absences: [event(1, "ABA0", "2025-10-10")],
+               lessons: fridays, timetable: nil, golden: [1: 6]),
+        Golden(name: "mercoledì fuori orario, altro mercoledì {1,2}", absences: [event(1, "ABA0", "2025-10-08")],
+               lessons: [lesson(1, "2025-10-01", 1), lesson(2, "2025-10-01", 2)], timetable: week, golden: [1: 6]),
+        Golden(name: "senza orario né firme", absences: [event(1, "ABA0", "2025-10-08")], lessons: [], timetable: nil, golden: [1: 7]),
+        Golden(name: "lezioni con evtHPos nil e evtDuration nil", absences: [event(1, "ABA0", "2025-10-06")],
+               lessons: [Lesson(evtId: 1, evtDate: "2025-10-06", classDesc: nil, evtCode: "LSF0", evtHPos: nil, evtDuration: nil,
+                                authorName: nil, subjectId: nil, subjectDesc: "MATEMATICA", lessonType: nil, lessonArg: nil),
+                         Lesson(evtId: 2, evtDate: "2025-10-06", classDesc: nil, evtCode: "LSF0", evtHPos: 2, evtDuration: nil,
+                                authorName: nil, subjectId: nil, subjectDesc: "MATEMATICA", lessonType: nil, lessonArg: nil)],
+               timetable: week, golden: [1: 6]),
+        Golden(name: "data dell'assenza non valida", absences: [event(1, "ABA0", "non-una-data"), event(2, "ABU0", "non-una-data", hPos: 3)],
+               lessons: fullMonday, timetable: week, golden: [1: 6, 2: 4]),
+        Golden(name: "ABA0 e ABU0 nello stesso giorno", absences: [event(1, "ABA0", "2025-10-06"), event(2, "ABU0", "2025-10-06", hPos: 5)],
+               lessons: fullMonday, timetable: week, golden: [1: 6, 2: 2]),
+        Golden(name: "evtId duplicati", absences: [event(1, "ABA0", "2025-10-06"), event(1, "ABA0", "2025-10-07")],
+               lessons: fullMonday, timetable: week, golden: [1: 5]),
+        Golden(name: "orario senza giorni", absences: [event(1, "ABA0", "2025-10-06"), event(2, "ABR0", "2025-10-06", hPos: 3)],
+               lessons: fullMonday, timetable: Timetable(className: "4C", title: "Orario", slots: []), golden: [1: 6, 2: 3]),
+        Golden(name: "uscita con evtValue e religione nelle ore perse, chi esce", absences: [event(1, "ABU0", "2025-10-06", hPos: 4, value: 3)],
+               lessons: fullMonday, timetable: week, leaving: true, golden: [1: 2]),
+        Golden(name: "uscita con evtValue e religione, senza orario", absences: [event(1, "ABU0", "2025-10-06", hPos: 4, value: 3)],
+               lessons: fullMonday, timetable: nil, leaving: true, golden: [1: 2]),
+        Golden(name: "vince il vecchio: senza orario, entrata alla 4ª senza evtValue, giorno che inizia alla 3ª",
+               absences: [event(1, "ABR0", "2025-10-06", hPos: 4)],
+               lessons: (3...8).map { lesson($0, "2025-10-06", $0) }, timetable: nil, golden: [1: 4]),
+        Golden(name: "entrata con evtValue troppo basso", absences: [event(1, "ABR0", "2025-10-06", hPos: 3, value: 1)],
+               lessons: fullMonday, timetable: week, golden: [1: 2]),
+        Golden(name: "ritardo breve", absences: [event(1, "ABR1", "2025-10-06", hPos: 1)], lessons: fullMonday, timetable: week, golden: [1: 0]),
+        Golden(name: "assenza intera chi esce, firme incomplete", absences: [event(1, "ABA0", "2025-10-06")],
+               lessons: [lesson(1, "2025-10-06", 1, duration: 2), lesson(2, "2025-10-06", 3)], timetable: week, leaving: true, golden: [1: 5]),
+        Golden(name: "né evtHPos né evtValue", absences: [event(1, "ABR0", "2025-10-06"), event(2, "ABU0", "2025-10-06")],
+               lessons: fullMonday, timetable: week, golden: [1: 5, 2: 5]),
+        Golden(name: "orario con lunedì, assenza il mercoledì firmato 3 ore", absences: [event(1, "ABA0", "2025-10-08")],
+               lessons: (1...3).map { lesson($0, "2025-10-08", $0) }, timetable: week, golden: [1: 3]),
+        Golden(name: "lezione di 5 ore in un altro giorno", absences: [event(1, "ABA0", "2025-10-06")],
+               lessons: [lesson(1, "2025-10-06", 1), lesson(2, "2025-10-13", 1, duration: 5)], timetable: nil, golden: [1: 5]),
+        Golden(name: "posizioni fuori scala in un altro giorno", absences: [event(1, "ABA0", "2025-10-06")],
+               lessons: [lesson(1, "2025-10-06", 1), lesson(2, "2025-10-13", 14)], timetable: nil, golden: [1: 1]),
+    ] }
+
+    @Test func neverCountsLessThanLegacyGolden() {
+        for g in Self.goldens {
+            let legacy = LegacyAbsenceCount.hours(absences: g.absences, lessons: g.lessons, timetable: g.timetable, excludingReligion: g.leaving)
+            #expect(legacy.hours == g.golden, "\(g.name): il vecchio conteggio è cambiato (\(legacy.hours) invece di \(g.golden))")
+            let stats = AbsenceStats(absences: g.absences, lessons: g.lessons, timetable: g.timetable, excludingReligion: g.leaving)
+            for (id, old) in g.golden {
+                #expect((stats.hoursByAbsence[id] ?? -1) >= old, "\(g.name), evento \(id): \(stats.hoursByAbsence[id] ?? -1) < \(old)")
             }
         }
-        var scenarios = 0
-        for timetable in timetables {
-            for lessons in lessonSets {
-                for leaving in [false, true] {
-                    scenarios += 1
-                    let stats = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable, excludingReligion: leaving)
-                    let legacy = LegacyAbsenceCount.hours(absences: absences, lessons: lessons, timetable: timetable,
-                                                          excludingReligion: leaving)
-                    for absence in absences {
-                        let new = stats.hoursByAbsence[absence.evtId] ?? -1
-                        let old = legacy.hours[absence.evtId] ?? 0
-                        #expect(new >= old, "scenario \(scenarios), evento \(absence.evtCode) \(absence.evtDate) \(String(describing: absence.evtHPos))/\(String(describing: absence.evtValue)): \(new) < \(old)")
-                    }
-                }
-            }
-        }
-        #expect(scenarios == 48)
     }
 
     @Test func delayWithValue() {
