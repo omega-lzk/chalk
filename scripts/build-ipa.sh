@@ -1,5 +1,5 @@
 #!/bin/bash
-# IPA non firmato per iPhone/iPad, da installare con Sideloadly o AltStore (che lo firmano con il tuo Apple ID).
+# IPA per iPhone/iPad con firma ad-hoc, da installare con Sideloadly, SideStore o AltStore (che lo firmano con il tuo Apple ID).
 # Serve Xcode. Uso: scripts/build-ipa.sh [cartella di uscita]   (predefinita: build)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,6 +16,21 @@ xcodebuild -quiet -project ClasseViva.xcodeproj -scheme ClasseViva -configuratio
 # Un IPA è uno zip con l'app dentro Payload/.
 mkdir -p "$OUT/ipa/Payload"
 cp -R "$ARCHIVE/Products/Applications/ClasseViva.app" "$OUT/ipa/Payload/"
+
+# Firma ad-hoc con gli entitlements (App Group condiviso tra app e widget): SideStore, AltStore e Sideloadly
+# rifirmano con l'Apple ID e leggono da qui quali gruppi servono. Prima il widget, poi l'app che lo contiene
+# (senza --deep, che darebbe al widget gli entitlements dell'app).
+APP="$OUT/ipa/Payload/ClasseViva.app"
+APPEX="$APP/PlugIns/ClasseVivaWidget.appex"
+[[ -d "$APPEX" ]] || { echo "::error::widget mancante nell'app ($APPEX)"; exit 1; }
+codesign -f -s - --entitlements Config/ClasseVivaWidget.entitlements "$APPEX"
+codesign -f -s - --entitlements Config/ClasseViva-iOS.entitlements "$APP"
+for bundle in "$APPEX" "$APP"; do
+  if ! codesign -d --entitlements - "$bundle" 2>&1 | grep -q "group.me.eurus.newreg"; then
+    echo "::error::App Group mancante negli entitlements di $(basename "$bundle")"
+    exit 1
+  fi
+done
 (cd "$OUT/ipa" && zip -qry ../ClasseViva.ipa Payload)
 rm -rf "$OUT/ipa"
 echo "✓ $OUT/ClasseViva.ipa ($(du -h "$OUT/ClasseViva.ipa" | cut -f1))"

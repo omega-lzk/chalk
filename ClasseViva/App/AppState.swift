@@ -5,6 +5,7 @@ import Observation
 import ServiceManagement
 #else
 import BackgroundTasks
+import WidgetKit
 #endif
 
 enum AppSection: String, CaseIterable, Identifiable {
@@ -175,6 +176,9 @@ final class AppState {
     /// salvataggio su disco e sincronizzazione del Calendario veri, per trovare i blocchi dell'interfaccia.
     let isAutotest: Bool
     private let snapshotWriter = SnapshotWriter()
+    #if os(iOS)
+    private let widgetWriter = WidgetFeedWriter()
+    #endif
 
     static var launchedInDemo: Bool {
         ProcessInfo.processInfo.arguments.contains("-demo") || ProcessInfo.processInfo.environment["CLASSEVIVA_DEMO"] == "1"
@@ -223,6 +227,7 @@ final class AppState {
         defer { isBootstrapping = false }
         snapshot = await Task.detached(priority: .userInitiated) { SnapshotStore.load() }.value
         resetFocusDay()
+        if snapshot.updatedAt != nil { updateWidget(snapshot) }
         guard let credentials = KeychainStore.load() else {
             phase = .loggedOut
             return
@@ -250,6 +255,30 @@ final class AppState {
         guard !isDemo || isAutotest else { return }
         // Scrittura su disco in background: lo snapshot di un anno intero è qualche MB di JSON.
         Task { await snapshotWriter.save(snapshot) }
+        updateWidget(snapshot)
+    }
+
+    /// Dati del widget Oggi/Domani nel contenitore condiviso (solo iOS e iPadOS, mai in demo).
+    private func updateWidget(_ snapshot: Snapshot) {
+        #if os(iOS)
+        guard !isDemo else { return }
+        let writer = widgetWriter
+        Task {
+            await writer.save(snapshot)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        #endif
+    }
+
+    private func clearWidget() {
+        #if os(iOS)
+        guard !isDemo else { return }
+        let writer = widgetWriter
+        Task {
+            await writer.clear()
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        #endif
     }
 
     func login(uid: String, password: String) async throws {
@@ -286,6 +315,7 @@ final class AppState {
         justifications = []
         KeychainStore.delete()
         SnapshotStore.clear()
+        clearWidget()
         if removeCalendars, calendar.hasAccess { try? await calendar.removeCalendars() }
         defaults.removeObject(forKey: Prefs.onboardingDone)
         snapshot = Snapshot()
