@@ -25,15 +25,18 @@ quanto serve alla prossima verifica per raggiungere il voto successivo. Deve ess
 
 - **Dove:** `SubjectDetail` in `ClasseViva/Features/Grades/GradesView.swift`, in fondo, dopo la card dei voti.
   Testo piccolo (`.footnote`), colore secondario, centrato, senza card. Solo dentro `#if os(iOS)`.
-- **Obiettivo:** il primo intero strettamente sopra la media vera (5,40 → 6; 6,8 → 7; 6,0 → 7).
-  Si usa la media vera, non quella arrotondata dell'anello: "Per il 6" sparisce solo quando l'anello diventa verde.
-- **Calcolo:** il voto `x` a peso pieno tale che la nuova media della materia raggiunga l'obiettivo, con le stesse regole
-  della media attuale (`weightFactor` in percentuale, voti "non fa media" esclusi). Arrotondato per eccesso al mezzo voto
-  (7,3 → 7½). Poiché l'obiettivo è sopra la media, il voto richiesto è sempre almeno pari all'obiettivo.
+- **Quando:** solo se la media vera della materia è **sotto 6** (insufficiente). Con media 6 o più nessuna riga: sparisce
+  insieme all'anello che diventa verde. *(Aggiornato il 28/11: prima l'obiettivo era il prossimo intero sopra la media.)*
+- **Obiettivo:** sempre il 6.
+- **Calcolo:** il numero **minimo** `n` di voti uguali a peso pieno che portano la media almeno a 6, e il voto `x` che
+  serve, con le stesse regole della media attuale (`weightFactor` in percentuale, voti "non fa media" esclusi).
+  `x` arrotondato per eccesso al mezzo voto (7,3 → 7½) e non oltre 10. Poiché la media è sotto 6, `x` è sempre
+  almeno 6; al crescere di `n` scende verso 6, quindi un `n` esiste sempre.
 - **Testi:**
-  - un voto basta: `Per il 6 serve almeno 7½`
-  - serve più di 10: `Per il 6 servono due voti da 8` (due voti uguali a peso pieno, arrotondati al mezzo voto)
-  - neanche due 10 bastano, nessun voto che fa media, materia esclusa (Religione), obiettivo oltre 10: nessuna riga.
+  - `n = 1`: `Per il 6 serve almeno 7½`
+  - `n ≥ 2`: `Per il 6 servono due voti da 8½`, `Per il 6 servono quattro voti da 10` (numero in lettere fino a dieci,
+    in cifre oltre)
+  - media 6 o più, nessun voto che fa media: nessuna riga.
 - **Formato voto:** stesso stile dei voti dell'app (7½ per 7,5; numeri interi senza decimali).
 
 ## Lasciato a chi costruisce
