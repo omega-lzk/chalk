@@ -211,6 +211,16 @@ private struct AccountSettings: View {
     @State private var opensAtLogin = false
     @State private var confirmLogout = false
 
+    #if os(iOS)
+    /// Classe dell'orario da scegliere (non trovata o ambigua) o già scelta a mano, con le classi del PDF note.
+    private var canChooseTimetableClass: Bool {
+        guard !state.snapshot.timetableLabels.isEmpty || state.snapshot.timetableStatus?.needsChoice == true else {
+            return false
+        }
+        return state.snapshot.timetableStatus?.needsChoice == true || state.timetableChoice != nil
+    }
+    #endif
+
     var body: some View {
         @Bindable var state = state
         Form {
@@ -240,6 +250,17 @@ private struct AccountSettings: View {
                 }
                 Toggle("Ore di sostegno in Agenda", isOn: $state.showSupportLessons)
             }
+            #if os(iOS)
+            if canChooseTimetableClass {
+                Section("Orario") {
+                    LabeledContent("Classe", value: state.snapshot.timetable?.className ?? "—")
+                    if let message = state.snapshot.timetableStatus?.message {
+                        Text(message).foregroundStyle(Palette.warning)
+                    }
+                    NavigationLink("Scegli la classe") { TimetableClassList() }
+                }
+            }
+            #endif
             Section {
                 #if os(macOS)
                 Toggle("Apri al login", isOn: $opensAtLogin)
