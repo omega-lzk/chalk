@@ -279,23 +279,6 @@ private struct AccountSettings: View {
                 }
             }
             Section {
-                // Prima si sceglie se ci si avvale della religione; chi non se ne avvale dice cosa fa in quelle ore.
-                Picker("Religione", selection: Binding(
-                    get: { state.ircChoice.isNonAdherent },
-                    set: { state.ircChoice = $0 ? (state.ircChoice == .attends ? .alternative : state.ircChoice) : .attends }
-                )) {
-                    Text("Aderente").tag(false)
-                    Text("Non aderente").tag(true)
-                }
-                if state.ircChoice.isNonAdherent {
-                    Picker("Durante l'ora", selection: $state.ircChoice) {
-                        Text("Resto a scuola").tag(IRCChoice.alternative)
-                        Text("Esco da scuola").tag(IRCChoice.leaves)
-                    }
-                }
-                #if os(iOS)
-                AnnualHoursRows()
-                #endif
                 Toggle("Ore di sostegno in Agenda", isOn: $state.showSupportLessons)
             }
             #if os(iOS)
@@ -344,35 +327,3 @@ private struct AccountSettings: View {
 }
 #endif
 
-#if os(iOS)
-/// Monte ore: automatico (dall'orario; "~" se indovinato) oppure scritto a mano.
-private struct AnnualHoursRows: View {
-    @Environment(AppState.self) private var state
-    @State private var text = ""
-
-    var body: some View {
-        let automatic = state.automaticAnnualHours
-        let automaticTotal = automatic.total(leavingReligion: state.ircChoice == .leaves)
-        Picker("Monte ore", selection: Binding(
-            get: { state.customAnnualHours != nil },
-            set: { custom in
-                state.customAnnualHours = custom ? automaticTotal : nil
-                text = custom ? String(automaticTotal) : ""
-            }
-        )) {
-            Text("Automatico (\(automatic.isGuess ? "~" : "")\(automaticTotal) h)").tag(false)
-            Text("Personalizzato").tag(true)
-        }
-        if state.customAnnualHours != nil {
-            TextField("Ore annue", text: $text)
-                .keyboardType(.numberPad)
-                .onAppear { text = state.customAnnualHours.map(String.init) ?? "" }
-                .onChange(of: text) { _, newValue in
-                    if let hours = Int(newValue.filter(\.isNumber)), AnnualHours.validManualTotal.contains(hours) {
-                        state.customAnnualHours = hours
-                    }
-                }
-        }
-    }
-}
-#endif
