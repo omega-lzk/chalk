@@ -89,7 +89,7 @@ enum Prefs {
     static let doneHomework = "doneClassroomTasks"
     static let googleClientID = "googleClientID"
     static let googleClientSecret = "googleClientSecret"
-    static let ircChoice = "ircChoice"
+    static let ircChoice = ReligionQuestion.choiceKey
     static let showSupportLessons = "showSupportLessons"
     // Notifiche (solo iPhone e iPad)
     static let notifyGrades = "notifyGrades"
@@ -222,6 +222,8 @@ final class AppState {
         isDemo = demo
         isAutotest = demo && AppState.launchedInAutotest
         Prefs.register()
+        // Prima di leggere/scrivere ircChoice: capisce se la domanda sulla religione è già stata fatta.
+        ReligionQuestion.migrate()
         ircChoice = defaults.string(forKey: Prefs.ircChoice).flatMap { IRCChoice(rawValue: $0) } ?? .attends
         showSupportLessons = defaults.bool(forKey: Prefs.showSupportLessons)
         if demo { return }
