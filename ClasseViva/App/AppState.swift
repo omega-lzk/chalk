@@ -5,6 +5,7 @@ import Observation
 import ServiceManagement
 #else
 import BackgroundTasks
+import WidgetKit
 #endif
 
 enum AppSection: String, CaseIterable, Identifiable {
@@ -203,6 +204,9 @@ final class AppState {
     private let snapshotWriter = SnapshotWriter()
     /// L'ultima scrittura dello snapshot in corso (ognuna aspetta la precedente).
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    #if os(iOS)
+    private let widgetWriter = WidgetFeedWriter()
+    #endif
 
     static var launchedInDemo: Bool {
         ProcessInfo.processInfo.arguments.contains("-demo") || ProcessInfo.processInfo.environment["CLASSEVIVA_DEMO"] == "1"
@@ -259,6 +263,7 @@ final class AppState {
         // Dopo `resetFocusDay`: un tocco su una notifica arrivato prima sceglie la pagina da aprire.
         NotificationRouter.shared.attach(self)
         #endif
+        if snapshot.updatedAt != nil { updateWidget(snapshot) }
         guard let credentials = KeychainStore.load() else {
             phase = .loggedOut
             return
@@ -291,11 +296,35 @@ final class AppState {
             await previous?.value
             await writer.save(snapshot)
         }
+        updateWidget(snapshot)
     }
 
     /// Aspetta che lo snapshot sia davvero su disco (prima di chiudere un aggiornamento in background).
     func waitForPendingSave() async {
         await pendingSave?.value
+    }
+
+    /// Dati del widget Oggi/Domani nel contenitore condiviso (solo iOS e iPadOS, mai in demo).
+    private func updateWidget(_ snapshot: Snapshot) {
+        #if os(iOS)
+        guard !isDemo else { return }
+        let writer = widgetWriter
+        Task {
+            await writer.save(snapshot)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        #endif
+    }
+
+    private func clearWidget() {
+        #if os(iOS)
+        guard !isDemo else { return }
+        let writer = widgetWriter
+        Task {
+            await writer.clear()
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        #endif
     }
 
     func login(uid: String, password: String) async throws {
@@ -337,6 +366,7 @@ final class AppState {
         LocalNotifications.removeAll()
         #endif
         timetableChoice = nil
+        clearWidget()
         if removeCalendars, calendar.hasAccess { try? await calendar.removeCalendars() }
         defaults.removeObject(forKey: Prefs.onboardingDone)
         snapshot = Snapshot()
