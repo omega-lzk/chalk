@@ -8,8 +8,8 @@ import Foundation
 /// quel giorno (senza le ore di sola religione per chi esce). Le firme non aggiungono mai ore fuori
 /// dall'orario, e se il docente non ha firmato il conto resta lo stesso.
 /// - Assenza (ABA0): tutte le ore dell'orario del giorno.
-/// - Entrata in ritardo (ABR0) alla Nª ora: le ore dell'orario prima della Nª, almeno 1 (l'ingresso dopo
-///   le 8:30 fa perdere la 1ª ora); con `evtValue`, il maggiore dei due, entro le ore del giorno.
+/// - Entrata in ritardo (ABR0), cioè dopo le 8:30: fa perdere solo la 1ª ora, qualunque sia l'ora di arrivo
+///   (alla Nª ora il conto è 1); con `evtValue` maggiore di 1, vale `evtValue`, entro le ore del giorno.
 /// - Uscita anticipata (ABU0) dalla Nª ora: le ore dell'orario dalla Nª in poi; con `evtValue`, il maggiore.
 /// - Senza `evtHPos` ma con `evtValue`: `evtValue`, al massimo le ore del giorno. Senza nessuno dei due:
 ///   le ore del giorno meno una (stimato).
@@ -136,6 +136,8 @@ public struct AbsenceStats: Sendable, Equatable {
                         // Un'entrata o un'uscita in un'ora del giorno perde almeno un'ora (anche se quell'ora è
                         // religione per chi esce): l'ingresso dopo le 8:30 fa perdere la 1ª ora (regolamento, punto 4).
                         if ttPlan.union(timetableReligion(absence, plan: ttPlan)).contains(pos) { computed = max(computed, 1) }
+                        // Entrata dopo le 8:30: fa perdere solo la 1ª ora, qualunque sia l'ora di arrivo.
+                        if isDelay { computed = 1 }
                         // Scelta prudente: il numero del registro conta così com'è, entro le ore del giorno.
                         hours = min(max(computed, absence.evtValue ?? 0), ttPlan.count)
                         isEstimate = absence.evtValue != hours
