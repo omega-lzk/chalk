@@ -226,6 +226,52 @@ struct AbsenceCountingTests {
         #expect(stats.isEstimated)
     }
 
+    @Test func signedAndPlannedHoursAreUnited() {
+        // Lunedì previste 1, 2, 3, 5, 6, 7 (buco alla 4ª); firmate 1, 2, 3, 4. Prima: max(4, 6) = 6.
+        // Ora l'unione 1…7 = 7 ore, stimato (le firme non coprono l'orario).
+        let gap = Timetable(className: "4C", title: "Orario", slots: [1, 2, 3, 5, 6, 7].map { slot(2, $0, 1, "MAT") })
+        let signed = (1...4).map { lesson($0, "2025-10-06", $0) }
+        let full = AbsenceStats(absences: [event(1, "ABA0", "2025-10-06")], lessons: signed, timetable: gap)
+        #expect(full.hoursByAbsence[1] == 7)
+        #expect(full.isEstimated)
+
+        // Uscita dalla 4ª con evtValue 1: ore dalla 4ª in poi = {4} ∪ {5, 6, 7} = 4. Prima: max(1, 3) = 3.
+        let exit = AbsenceStats(absences: [event(2, "ABU0", "2025-10-06", hPos: 4, value: 1)], lessons: signed, timetable: gap)
+        #expect(exit.hoursByAbsence[2] == 4)
+        // Entrata alla 5ª con evtValue 1: ore prima della 5ª = {1, 2, 3, 4} = 4. Prima: max(4, 3) = 4 (uguale).
+        let delay = AbsenceStats(absences: [event(3, "ABR0", "2025-10-06", hPos: 5, value: 1)], lessons: signed, timetable: gap)
+        #expect(delay.hoursByAbsence[3] == 4)
+
+        // Chi esce durante religione, con religione all'ultima ora: previste 1, 2, 3, 5, 7 ∪ firmate 1…4
+        // = {1, 2, 3, 4, 5, 7} = 6 ore.
+        let withReligion = Timetable(className: "4C", title: "Orario", slots: [
+            slot(2, 1, 1, "MAT"), slot(2, 2, 1, "MAT"), slot(2, 3, 1, "MAT"), slot(2, 5, 1, "MAT"),
+            slot(2, 6, 1, "REL"), slot(2, 7, 1, "MAT")
+        ])
+        let leaving = AbsenceStats(absences: [event(1, "ABA0", "2025-10-06")], lessons: signed, timetable: withReligion,
+                                   excludingReligion: true)
+        #expect(leaving.hoursByAbsence[1] == 6)
+    }
+
+    @Test func fullDayWithFewSignaturesAndShortTimetable() {
+        // L'orario ha il venerdì con sole 1ª e 2ª; venerdì 3/10 firmato per 6 ore; venerdì 10/10 assente
+        // con solo 2 ore firmate. Prima: 2, certo. Ora: 6 (le ore di un venerdì), stimato.
+        let timetable = Timetable(className: "4C", title: "Orario", slots: [slot(6, 1, 1, "MAT"), slot(6, 2, 1, "MAT")])
+        let lessons = (1...6).map { lesson($0, "2025-10-03", $0) } + [lesson(7, "2025-10-10", 1), lesson(8, "2025-10-10", 2)]
+        let stats = AbsenceStats(absences: [event(1, "ABA0", "2025-10-10")], lessons: lessons, timetable: timetable)
+        #expect(stats.hoursByAbsence[1] == 6)
+        #expect(stats.estimatedAbsences == [1])
+    }
+
+    @Test func fullDayNotInTimetableWithFewSignatures() {
+        // Mercoledì 8/10 non è nell'orario e ha 2 ore firmate: non si sa quante sono. Media per eccesso
+        // (11 ore / 2 giorni → 6), stimato. Prima: 2, certo.
+        let lessons = [lesson(1, "2025-10-08", 1), lesson(2, "2025-10-08", 2)]
+        let stats = AbsenceStats(absences: [event(1, "ABA0", "2025-10-08")], lessons: lessons, timetable: week)
+        #expect(stats.hoursByAbsence[1] == 6)
+        #expect(stats.isEstimated)
+    }
+
     @Test func delayWithValue() {
         // Entrata alla 3ª con evtValue 2: coincide con l'orario (1ª e 2ª), non stimato.
         let ok = AbsenceStats(absences: [event(1, "ABR0", "2025-10-06", hPos: 3, value: 2)], lessons: fullMonday, timetable: week)
