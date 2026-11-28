@@ -33,11 +33,11 @@ public enum TimetableSource {
         if FileManager.default.fileExists(atPath: url.path) { return url }
         let data = try await client.attachment(of: notice, number: attachment.attachNum)
         guard data.starts(with: Data("%PDF".utf8)) else {
-            Log.api.error("allegato orario non è un PDF (\(data.count, privacy: .public) byte)")
+            Log.write(.api, .error, "allegato orario non è un PDF (\(data.count) byte)")
             return nil
         }
         try data.write(to: url, options: .atomic)
-        Log.api.info("orario scaricato: \(attachment.fileName ?? "-", privacy: .public)")
+        Log.write(.api, .info, "orario scaricato (\(data.count) byte)")
         return url
     }
 }
