@@ -1,85 +1,167 @@
 import Foundation
 
-/// Ore di assenza e percentuali. ClasseViva non le espone: si ricostruiscono dalle lezioni firmate.
+/// Ore di assenza e percentuali. ClasseViva non le espone: si ricostruiscono dalle lezioni firmate,
+/// dall'orario e dai campi `evtHPos`/`evtValue` degli eventi.
 ///
-/// - Assenza (ABA0): tutte le ore di lezione di quel giorno.
-/// - Entrata in ritardo (ABR0) e uscita anticipata (ABU0): `evtValue` è il numero di ore perse;
-///   se manca, si contano le ore prima dell'ingresso o dopo l'uscita.
-/// - Ritardo breve (ABR1): nessuna ora persa.
+/// **Regola di prudenza:** quando il dato non è certo si contano più ore di assenza, mai meno.
+/// Sottostimare è l'errore pericoloso (oltre il 25% del monte ore l'anno non è valido).
+/// Le ore contate per eccesso sono "stimate" (`estimatedAbsences`, `isEstimated`).
+///
+/// Ore "del giorno": quelle firmate e quelle previste. Le previste vengono dall'orario; senza orario,
+/// dalle ore 1…N dove N è il massimo di ore firmate in quel giorno della settimana.
+///
+/// - Assenza (ABA0): il massimo fra ore firmate e ore previste. Se non c'è nessuna delle due, le ore
+///   medie giornaliere dell'orario (per eccesso) o 7, e il dato è stimato.
+/// - Entrata in ritardo (ABR0) e uscita anticipata (ABU0):
+///   - con `evtValue` e `evtHPos`: il massimo fra `evtValue` e le ore prima dell'ingresso
+///     (o dall'ora di uscita in poi) calcolate sul giorno;
+///   - senza `evtValue`: l'interpretazione di `evtHPos` che conta più ore (entrata: ore fino a
+///     `evtHPos` compresa; uscita: da `evtHPos` compresa), stimata;
+///   - senza `evtHPos` né `evtValue`: le ore del giorno meno una, stimata.
+/// - Ritardo breve (ABR1): nessuna ora persa (da verificare sul regolamento).
 public struct AbsenceStats: Sendable, Equatable {
     public let absentHours: Int
     /// Ore di lezione svolte finora (ogni ora contata una volta, anche con più docenti).
     public let heldHours: Int
-    /// Monte ore annuo: quello dell'istituto, altrimenti ore settimanali × 33 settimane.
+    /// Monte ore annuo (vedi `AnnualHours`).
     public let annualHours: Int?
     public let hoursByAbsence: [Int: Int]
+    /// Eventi le cui ore non sono confermate dal registro (firme complete o `evtValue`): contate per eccesso.
+    public let estimatedAbsences: Set<Int>
+
+    /// Qualche ora è stimata: nell'interfaccia il totale va segnato con "~".
+    public var isEstimated: Bool { !estimatedAbsences.isEmpty }
 
     /// Oltre il 25% del monte ore l'anno non è valido (salvo deroghe).
     public static let limitRatio = 0.25
-    public static let schoolWeeks = 33
-    /// ITT "Vito Volterra", San Donà di Piave: Regolamento d'Istituto, "Monte ore annuali ai fini
-    /// dell'ammissione allo scrutinio finale" (1056 ore, massimo 264 di assenza).
-    public static let instituteAnnualHours = 1056
-    /// Chi non si avvale dell'IRC ed esce da scuola in quell'ora: massimo 256 ore di assenza,
-    /// cioè il 25% di 1024.
-    public static let instituteAnnualHoursLeavingIRC = 1024
+    /// Ore di un giorno di scuola quando non si sa nulla di quel giorno (32 ore in 5 giorni, per eccesso).
+    public static let fallbackDailyHours = 7
 
     public var ratioOfHeld: Double? { heldHours > 0 ? Double(absentHours) / Double(heldHours) : nil }
     public var ratioOfAnnual: Double? { annualHours.map { Double(absentHours) / Double(max($0, 1)) } }
     public var maxAbsentHours: Int? { annualHours.map { Int((Double($0) * Self.limitRatio).rounded(.down)) } }
     public var remainingHours: Int? { maxAbsentHours.map { max(0, $0 - absentHours) } }
 
-    /// - Parameter excludingReligion: chi esce da scuola durante l'IRC: le ore di religione non sono sue,
-    ///   quindi non contano né fra le ore svolte né fra quelle di assenza (un giorno di assenza vale
-    ///   le ore di quel giorno senza religione).
+    /// - Parameters:
+    ///   - timetable: orario della classe dello studente (`nil` se manca o è di un'altra classe).
+    ///   - annualHours: monte ore già calcolato (`AnnualHours`); `nil` = dall'orario con i ripieghi.
+    ///   - excludingReligion: chi esce da scuola durante l'IRC: le ore di religione non sono sue, quindi
+    ///     non contano né fra le ore svolte né fra quelle di assenza. Un'ora firmata sia da religione sia
+    ///     da un'altra materia resta un'ora di lezione.
     public init(absences: [Absence], lessons: [Lesson], timetable: Timetable?,
-                annualHours: Int? = AbsenceStats.instituteAnnualHours, excludingReligion: Bool = false) {
-        // Ore svolte per giorno: posizioni orarie distinte.
-        var hoursByDay: [String: Set<Int>] = [:]
+                annualHours: Int? = nil, excludingReligion: Bool = false) {
+        let cal = CVDate.calendar
+
+        // Ore firmate per giorno: posizioni orarie distinte (senza religione per chi esce).
+        // Le ore di religione firmate, a parte: servono a non contarle due volte in `evtValue`.
+        var signedByDay: [String: Set<Int>] = [:]
         var religionByDay: [String: Set<Int>] = [:]
         for lesson in lessons {
             guard let pos = lesson.evtHPos else { continue }
             let range = pos..<(pos + max(1, lesson.evtDuration ?? 1))
-            if excludingReligion && SubjectNames.base(lesson.subject) == "Religione" {
+            if excludingReligion && SubjectNames.isReligion(lesson.subject) {
                 religionByDay[lesson.evtDate, default: []].formUnion(range)
             } else {
-                hoursByDay[lesson.evtDate, default: []].formUnion(range)
+                signedByDay[lesson.evtDate, default: []].formUnion(range)
             }
         }
-        // Un'ora firmata sia da religione sia da un'altra materia resta un'ora di lezione.
-        for (day, hours) in religionByDay { religionByDay[day] = hours.subtracting(hoursByDay[day] ?? []) }
-        heldHours = hoursByDay.values.reduce(0) { $0 + $1.count }
-        self.annualHours = annualHours ?? timetable.map { $0.weeklyHours * Self.schoolWeeks }
+        for (day, hours) in religionByDay { religionByDay[day] = hours.subtracting(signedByDay[day] ?? []) }
+        heldHours = signedByDay.values.reduce(0) { $0 + $1.count }
+        self.annualHours = annualHours ?? AnnualHours.resolve(
+            timetable: timetable, classDesc: lessons.lazy.compactMap(\.classDesc).first, lastValid: nil, manual: nil
+        ).total(leavingReligion: excludingReligion)
 
-        func dayHours(_ absence: Absence) -> Set<Int> {
-            if let hours = hoursByDay[absence.evtDate], !hours.isEmpty { return hours }
-            guard let timetable, let date = absence.date else { return [] }
-            let weekday = CVDate.calendar.component(.weekday, from: date)
-            return Set(timetable.slots(on: weekday)
-                .filter { !excludingReligion || SubjectNames.base($0.subject) != "Religione" }
-                .flatMap { $0.hour..<($0.hour + $0.span) })
+        // Senza orario: per ogni giorno della settimana, il massimo di ore firmate in un giorno.
+        var signedMaxByWeekday: [Int: Int] = [:]
+        if timetable == nil {
+            for (day, hours) in signedByDay {
+                guard let date = CVDate.day(day) else { continue }
+                let weekday = cal.component(.weekday, from: date)
+                signedMaxByWeekday[weekday] = max(signedMaxByWeekday[weekday] ?? 0, hours.count)
+            }
         }
 
+        /// Ore previste quel giorno: dall'orario, altrimenti 1…N dalle firme degli altri giorni.
+        func planned(_ absence: Absence) -> Set<Int> {
+            guard let date = absence.date else { return [] }
+            let weekday = cal.component(.weekday, from: date)
+            if let timetable {
+                return Set(timetable.slots(on: weekday)
+                    .filter { !(excludingReligion && $0.isReligion) }
+                    .flatMap(\.hours))
+            }
+            let count = signedMaxByWeekday[weekday] ?? 0
+            return count > 0 ? Set(1...count) : []
+        }
+
+        /// Ore medie di un giorno di scuola, per eccesso: per i giorni di cui non si sa nulla.
+        let averageDay: Int = {
+            guard let timetable, !timetable.weekdays.isEmpty else { return Self.fallbackDailyHours }
+            let weekly = timetable.occupiedHours(excludingReligion: excludingReligion).count
+            let days = timetable.weekdays.count
+            let average = (weekly + days - 1) / days
+            return average > 0 ? average : Self.fallbackDailyHours
+        }()
+
         var byAbsence: [Int: Int] = [:]
+        var estimated = Set<Int>()
         for absence in absences {
+            let signed = signedByDay[absence.evtDate] ?? []
+            let plan = planned(absence)
+            let knowsDay = !signed.isEmpty || !plan.isEmpty
+            /// Ore del giorno che soddisfano `filter`: il massimo fra firmate e previste
+            /// (giorno sconosciuto: le ore 1…media).
+            func count(_ filter: (Int) -> Bool) -> Int {
+                guard knowsDay else { return (1...averageDay).filter(filter).count }
+                return max(signed.filter(filter).count, plan.filter(filter).count)
+            }
+            /// Religione firmata quel giorno nelle ore considerate (solo per chi esce).
+            func religion(_ filter: (Int) -> Bool) -> Int { (religionByDay[absence.evtDate] ?? []).filter(filter).count }
+
             let hours: Int
+            var isEstimate = false
             switch absence.kind {
             case .absence:
-                hours = dayHours(absence).count
-            case .delay:
-                let religion = (religionByDay[absence.evtDate] ?? []).filter { $0 < (absence.evtHPos ?? 1) }.count
-                hours = absence.evtValue.map { max(0, $0 - religion) }
-                    ?? dayHours(absence).filter { $0 < (absence.evtHPos ?? 1) }.count
-            case .exit:
-                let religion = (religionByDay[absence.evtDate] ?? []).filter { $0 >= (absence.evtHPos ?? 99) }.count
-                hours = absence.evtValue.map { max(0, $0 - religion) }
-                    ?? dayHours(absence).filter { $0 >= (absence.evtHPos ?? 99) }.count
+                hours = count { _ in true }
+                // Confermato solo se le firme coprono almeno le ore previste.
+                isEstimate = signed.isEmpty || plan.count > signed.count
+            case .delay, .exit:
+                let isDelay = absence.kind == .delay
+                if let pos = absence.evtHPos {
+                    if let value = absence.evtValue {
+                        // Lettura normale di evtHPos: entrata = ore prima di evtHPos, uscita = da evtHPos in poi.
+                        let missed: (Int) -> Bool = isDelay ? { $0 < pos } : { $0 >= pos }
+                        if knowsDay {
+                            let computed = count(missed)
+                            // Religione firmata in quelle ore: si toglie da evtValue solo se l'orario
+                            // conferma le altre ore (il risultato non scende mai sotto `computed`).
+                            let official = plan.isEmpty ? value : max(0, value - religion(missed))
+                            hours = max(official, computed)
+                            isEstimate = hours != value
+                        } else {
+                            hours = value
+                        }
+                    } else {
+                        // Senza evtValue non si sa se l'ora di evtHPos è persa: si conta.
+                        let missed: (Int) -> Bool = isDelay ? { $0 <= pos } : { $0 >= pos }
+                        hours = count(missed)
+                        isEstimate = true
+                    }
+                } else if let value = absence.evtValue {
+                    hours = value
+                } else {
+                    // Né ora né numero di ore: tutto il giorno tranne un'ora.
+                    hours = max(1, count { _ in true } - 1)
+                    isEstimate = true
+                }
             case .shortDelay, .other:
                 hours = 0
             }
             byAbsence[absence.evtId] = hours
+            if isEstimate { estimated.insert(absence.evtId) }
         }
         hoursByAbsence = byAbsence
+        estimatedAbsences = estimated
         absentHours = byAbsence.values.reduce(0, +)
     }
 }

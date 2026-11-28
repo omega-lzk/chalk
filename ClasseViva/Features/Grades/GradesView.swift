@@ -26,7 +26,8 @@ struct GradesView: View {
         let byName = Dictionary(grouping: filtered) { SubjectNames.base($0.subject) }
         var names = Set(byName.keys)
         for slot in state.snapshot.timetable?.slots ?? [] { names.insert(SubjectNames.base(slot.subject)) }
-        names.subtract(["Supplenza", "Religione", "Sostegno"])
+        names.subtract(["Supplenza", "Sostegno"])
+        names = names.filter { !SubjectNames.isReligion($0) }
         return names.map { SubjectSummary(name: $0, grades: byName[$0] ?? []) }
             .sorted { a, b in
                 if a.grades.isEmpty != b.grades.isEmpty { return !a.grades.isEmpty }
