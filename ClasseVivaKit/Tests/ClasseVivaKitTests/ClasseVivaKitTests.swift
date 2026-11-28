@@ -244,19 +244,19 @@ struct InsightsTests {
         let stats = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable)
         #expect(stats.heldHours == 6)
         #expect(stats.hoursByAbsence[11] == 3) // tutto il giorno
-        // Entrata alla 2ª senza evtValue: non si sa se la 2ª è persa, quindi si conta (prudenza): 2 ore, stimate.
-        #expect(stats.hoursByAbsence[12] == 2)
+        // Entrata alla 2ª senza evtValue, martedì con 1ª e 2ª nell'orario: le ore dell'orario prima della 2ª, 1 (prima 2:
+        // si contava anche la 2ª). Stimata perché manca evtValue.
+        #expect(stats.hoursByAbsence[12] == 1)
         #expect(stats.estimatedAbsences == [12])
-        #expect(stats.absentHours == 5)
-        // Orario di prova da 5 ore: non plausibile come monte ore, quindi ripiego del PTOF (32 × 33).
+        #expect(stats.absentHours == 4) // prima 5
+        // Monte ore fisso del regolamento, qualunque sia l'orario.
         #expect(stats.annualHours == 1056)
         #expect(stats.maxAbsentHours == 264)
-        #expect(stats.ratioOfAnnual.map { ($0 * 1000).rounded(.down) } == 4) // 5/1056 = 0,47 %
+        #expect(stats.ratioOfAnnual.map { ($0 * 1000).rounded(.down) } == 3) // 4/1056 = 0,38 % (prima 5/1056: 4)
         // Esce durante l'IRC: il regolamento fissa il limite a 256 ore.
-        let leavingIRC = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable,
-                                      annualHours: 1024, excludingReligion: true)
+        let leavingIRC = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable, excludingReligion: true)
+        #expect(leavingIRC.annualHours == 1024)
         #expect(leavingIRC.maxAbsentHours == 256)
-        #expect(AbsenceStats(absences: absences, lessons: lessons, timetable: timetable, excludingReligion: true).annualHours == 1024)
     }
 
     /// Chi esce durante l'IRC: l'ora di religione non è né svolta né persa.

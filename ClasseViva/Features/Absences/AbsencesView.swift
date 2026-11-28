@@ -48,7 +48,7 @@ struct AbsencesView: View {
             VStack(alignment: .leading, spacing: 22) {
                 PageHeader(title: "Assenze")
 
-                HoursCard(stats: stats, annualIsGuess: state.annualHours.isGuess)
+                HoursCard(stats: stats)
 
                 TileRow(spacing: 14) {
                     tile(absences.filter { $0.kind == .absence }.count, "Giorni di assenza", kind: .absence)
@@ -341,19 +341,13 @@ private struct JustificationsCard: View {
 /// Su iOS toccando l'anello si passa alla percentuale sulle ore svolte finora.
 private struct HoursCard: View {
     let stats: AbsenceStats
-    /// Monte ore indovinato (senza orario valido): su iPhone e iPad si segna con "~".
-    var annualIsGuess = false
     @Environment(\.isCompact) private var isCompact
     @State private var showsHeld = false
 
     private var ratio: Double? { showsHeld ? stats.ratioOfHeld : stats.ratioOfAnnual }
     private var base: String? {
         if showsHeld { return "\(stats.heldHours) h svolte" }
-        guard let annual = stats.annualHours else { return nil }
-        #if os(iOS)
-        if annualIsGuess { return "/ ~\(annual) h" }
-        #endif
-        return "/ \(annual) h"
+        return "/ \(stats.annualHours) h"
     }
 
     /// Ore di assenza; su iPhone e iPad "~" se qualche ora è stimata per eccesso.
