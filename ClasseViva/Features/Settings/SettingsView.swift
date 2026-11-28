@@ -24,6 +24,11 @@ struct SettingsView: View {
                     Label("Calendario", systemImage: "calendar")
                 }
                 NavigationLink {
+                    NotificationSettings().navigationTitle("Notifiche")
+                } label: {
+                    Label("Notifiche", systemImage: "bell")
+                }
+                NavigationLink {
                     ClassroomSettings().navigationTitle("Classroom")
                 } label: {
                     Label("Classroom", systemImage: "graduationcap")
@@ -159,6 +164,44 @@ private struct CalendarSettings: View {
         }
     }
 }
+
+#if os(iOS)
+private struct NotificationSettings: View {
+    @Environment(AppState.self) private var state
+    @AppStorage(Prefs.notifyGrades) private var grades = true
+    @AppStorage(Prefs.notifyNotes) private var notes = true
+    @AppStorage(Prefs.notifyNotices) private var notices = true
+    @AppStorage(Prefs.notifyTests) private var tests = true
+    @State private var denied = false
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Form {
+            if denied {
+                Section {
+                    HStack {
+                        Label("Notifiche disattivate in Impostazioni", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Palette.warning)
+                        Spacer()
+                        Button("Apri") {
+                            if let url = URL(string: "app-settings:") { openURL(url) } // UIApplication.openSettingsURLString
+                        }
+                    }
+                }
+            }
+            Section {
+                Toggle("Nuovi voti", isOn: $grades)
+                Toggle("Nuove note", isOn: $notes)
+                Toggle("Nuove circolari", isOn: $notices)
+                Toggle("Verifiche del giorno dopo", isOn: $tests)
+            }
+        }
+        .formStyle(.grouped)
+        .task { denied = await LocalNotifications.isDenied() }
+        .onChange(of: tests) { Task { await state.rescheduleTestReminders() } }
+    }
+}
+#endif
 
 private struct ClassroomSettings: View {
     @Environment(AppState.self) private var state

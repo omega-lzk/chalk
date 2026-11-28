@@ -1,10 +1,14 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 @main
 struct ClasseVivaApp: App {
     #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     #else
+    @UIApplicationDelegateAdaptor(PhoneAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
     #endif
     @State private var state = AppState()
@@ -50,6 +54,9 @@ struct ClasseVivaApp: App {
                     await state.bootstrap()
                     if state.isAutotest { await Autotest.run(state) }
                 }
+                .onChange(of: state.phase, initial: true) { _, phase in
+                    if phase == .ready { Task { await state.requestNotificationPermission() } }
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -77,5 +84,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Chiudendo la finestra l'app resta attiva e continua a sincronizzare il calendario.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+#else
+final class PhoneAppDelegate: NSObject, UIApplicationDelegate {
+    /// Il delegate delle notifiche va impostato subito, anche quando l'app si apre toccando una notifica.
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        if !AppState.launchedInDemo { NotificationRouter.shared.activate() }
+        return true
+    }
 }
 #endif
