@@ -87,11 +87,9 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 - **TPSIT** è una materia sola: il nome lungo del registro ora viene riconosciuto.
 
 ### Assenze e libretto web
-- **Monte ore dall'orario**: ore settimanali (coppie giorno/ora distinte) × 33. Per la 4C: 32 ore → **1056, massimo 264**; per le seconde 33 ore → 1089/272. Senza orario valido: ultimo valore della stessa classe, altrimenti 32 ore (33 per le seconde), segnato con "~". Su iPhone e iPad si può scrivere a mano (Impostazioni › Monte ore).
-- **Regola di prudenza**: quando l'app non è sicura conta più ore di assenza, mai meno; le ore stimate hanno "~" su iPhone e iPad. Regole e casi in `docs/superpowers/specs/2026-11-28-monte-ore-e-assenze-design.md`.
-- **Religione** si imposta come Aderente o Non aderente; chi non aderisce sceglie "Resto a scuola" o "Esco da scuola". Con "Esco":
-  - la base scende delle ore di religione × 32 (1056 → 1024, massimo 256);
-  - l'ora di religione è esclusa dai conteggi, ma solo quando è davvero religione.
+- **Monte ore fisso** (regolamento del Volterra, uguale per tutte le classi): **1056, massimo 264** per chi frequenta religione; **1024, massimo 256** per chi esce durante l'ora. Niente calcolo dall'orario, niente 33 ore per le seconde, niente valore personalizzato (`AnnualHours`).
+- **Ore di assenza sull'orario, con tetto per giorno**: se il giorno è nell'orario il conto non supera le ore dell'orario di quel giorno (senza la religione per chi esce). Assenza intera = tutte le ore del giorno; entrata alla Nª = ore prima della Nª, almeno 1 (l'ingresso dopo le 8:30 fa perdere la 1ª ora); uscita dalla Nª = ore dalla Nª in poi; il numero del registro (`evtValue`) vale se è dentro le ore del giorno. Le firme non aggiungono ore. Giorno fuori orario: stima prudente con "~" su iPhone e iPad. Dettagli storici in `docs/superpowers/specs/2026-11-28-monte-ore-e-assenze-design.md` (superata sul monte ore).
+- **Religione**: la domanda "Esci da scuola durante l'ora di religione?" (Sì/No) si fa una volta sola nell'onboarding su iPhone e iPad (chiave `religionAsked`), non è più nelle Impostazioni; senza risposta vale No. Con "Sì" l'ora di religione è esclusa dai conteggi, ma solo quando è davvero religione.
 - **Libretto web**, nel menu Assenze (e il pulsante Giustifica in Agenda):
   - giustificazioni anche in anticipo, con il tasto +;
   - elenco delle giustificazioni, con la possibilità di ritirarle;
