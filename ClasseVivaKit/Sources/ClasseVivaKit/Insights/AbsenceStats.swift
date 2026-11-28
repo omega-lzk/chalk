@@ -53,19 +53,12 @@ public struct AbsenceStats: Sendable, Equatable {
         let cal = CVDate.calendar
 
         // Ore firmate per giorno: posizioni orarie distinte (senza religione per chi esce).
-        // Le ore di religione firmate, a parte: servono a non contarle due volte in `evtValue`.
         var signedByDay: [String: Set<Int>] = [:]
-        var religionByDay: [String: Set<Int>] = [:]
         for lesson in lessons {
             guard let pos = lesson.evtHPos else { continue }
-            let range = pos..<(pos + max(1, lesson.evtDuration ?? 1))
-            if excludingReligion && SubjectNames.isReligion(lesson.subject) {
-                religionByDay[lesson.evtDate, default: []].formUnion(range)
-            } else {
-                signedByDay[lesson.evtDate, default: []].formUnion(range)
-            }
+            if excludingReligion && SubjectNames.isReligion(lesson.subject) { continue }
+            signedByDay[lesson.evtDate, default: []].formUnion(pos..<(pos + max(1, lesson.evtDuration ?? 1)))
         }
-        for (day, hours) in religionByDay { religionByDay[day] = hours.subtracting(signedByDay[day] ?? []) }
         heldHours = signedByDay.values.reduce(0) { $0 + $1.count }
         self.annualHours = AnnualHours.total(leavingReligion: excludingReligion)
 
@@ -100,8 +93,8 @@ public struct AbsenceStats: Sendable, Equatable {
                 .flatMap(\.hours))
         }
 
-        /// Ore di sola religione dell'orario in quel giorno (solo per chi esce): non sono sue, ma il numero
-        /// del registro (`evtValue`) può includerle.
+        /// Ore di sola religione dell'orario in quel giorno (solo per chi esce): non contano nel tetto,
+        /// ma un'entrata o un'uscita può cadere proprio lì.
         func timetableReligion(_ absence: Absence, plan: Set<Int>) -> Set<Int> {
             guard excludingReligion, let timetable, let date = absence.date else { return [] }
             return Set(timetable.slots(on: cal.component(.weekday, from: date)).filter(\.isReligion).flatMap(\.hours))
@@ -126,8 +119,6 @@ public struct AbsenceStats: Sendable, Equatable {
             let ttPlan = timetablePlan(absence)
             /// Ore dell'orario di quel giorno che soddisfano `filter` (solo con il giorno nell'orario).
             func planned(_ filter: (Int) -> Bool) -> Int { ttPlan.filter(filter).count }
-            /// Religione firmata quel giorno nelle ore considerate (solo per chi esce).
-            func religion(_ filter: (Int) -> Bool) -> Int { (religionByDay[absence.evtDate] ?? []).filter(filter).count }
 
             let hours: Int
             var isEstimate = false
@@ -142,14 +133,12 @@ public struct AbsenceStats: Sendable, Equatable {
                     if let pos = absence.evtHPos {
                         let missed: (Int) -> Bool = isDelay ? { $0 < pos } : { $0 >= pos }
                         var computed = planned(missed)
-                        // Un'entrata o un'uscita in un'ora dell'orario perde almeno un'ora:
-                        // l'ingresso dopo le 8:30 fa perdere la 1ª ora (regolamento, punto 4).
-                        if ttPlan.contains(pos) { computed = max(computed, 1) }
-                        // Il numero del registro conta se è dentro le ore del giorno (tolta la religione, firmata o dell'orario).
-                        let religionHours = max(religion(missed), timetableReligion(absence, plan: ttPlan).filter(missed).count)
-                        let official = absence.evtValue.map { max(0, $0 - religionHours) }
-                        hours = min(max(computed, official ?? 0), ttPlan.count)
-                        isEstimate = official != hours
+                        // Un'entrata o un'uscita in un'ora del giorno perde almeno un'ora (anche se quell'ora è
+                        // religione per chi esce): l'ingresso dopo le 8:30 fa perdere la 1ª ora (regolamento, punto 4).
+                        if ttPlan.union(timetableReligion(absence, plan: ttPlan)).contains(pos) { computed = max(computed, 1) }
+                        // Scelta prudente: il numero del registro conta così com'è, entro le ore del giorno.
+                        hours = min(max(computed, absence.evtValue ?? 0), ttPlan.count)
+                        isEstimate = absence.evtValue != hours
                     } else if let value = absence.evtValue {
                         hours = min(value, ttPlan.count)
                         isEstimate = value > ttPlan.count
