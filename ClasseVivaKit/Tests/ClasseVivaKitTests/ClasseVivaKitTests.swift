@@ -591,34 +591,47 @@ struct TargetGradeTests {
         let t = try #require(grades([5, 6]).targetGrade)               // (6·300 − 1100)/100 = 7
         #expect(t == TargetGrade(target: 6, grade: 7, count: 1))
         #expect(t.text == "Per il 6 serve almeno 7")
-        #expect(grades([7, 7]).targetGrade == TargetGrade(target: 8, grade: 10, count: 1))  // 8·3 − 14 = 10 esatto
-        #expect(grades([3, 4]).targetGrade == TargetGrade(target: 4, grade: 5, count: 1))   // obiettivo: il 4, non il 6
+        #expect(grades([2]).targetGrade == TargetGrade(target: 6, grade: 10, count: 1))  // 12 − 2 = 10 esatto
     }
 
     @Test func roundsUpToHalf() throws {
-        #expect(try #require(grades([5, 6, 5.5]).targetGrade).text == "Per il 6 serve almeno 7½")
+        #expect(try #require(grades([5, 6, 5.5]).targetGrade).text == "Per il 6 serve almeno 7½")  // 7,5
         #expect(grades([5.25, 5.75]).targetGrade?.grade == 7)          // 7 esatto
         #expect(grades([5.2, 5.75]).targetGrade?.grade == 7.5)         // 7,05 → 7½
     }
 
-    @Test func nextIntegerAboveAverage() {
-        #expect(grades([6.8]).targetGrade?.target == 7)
-        #expect(grades([6, 6]).targetGrade?.target == 7)               // media esatta 6 → obiettivo 7
-        #expect(grades([5.9, 6.1]).targetGrade?.target == 7)           // 6,0 in virgola mobile
+    @Test func onlyWhenInsufficient() {
+        #expect(grades([6.8]).targetGrade == nil)
+        #expect(grades([6, 6]).targetGrade == nil)                     // media esatta 6
+        #expect(grades([5.9, 6.1]).targetGrade == nil)                 // 6,0 in virgola mobile
+        #expect(grades([9.2]).targetGrade == nil)
+        #expect(grades([5.9]).targetGrade == TargetGrade(target: 6, grade: 6.5, count: 1))  // 12 − 5,9 = 6,1 → 6½
     }
 
     @Test func twoGrades() throws {
-        // media 5,1 su cinque voti: un voto 6·7 − 25,5 = 10,5; due (6·7 − 25,5)/2 = 8,25 → 8½
+        #expect(grades([3, 4]).targetGrade == TargetGrade(target: 6, grade: 8.5, count: 2))  // uno: 11; due: 17/2
+        // media 5,1 su cinque voti: un voto 42 − 25,5 = 16,5; due (42 − 25,5)/2 = 8,25 → 8½
         let t = try #require(grades([5, 5, 5, 5, 5.5]).targetGrade)
         #expect(t == TargetGrade(target: 6, grade: 8.5, count: 2))
         #expect(t.text == "Per il 6 servono due voti da 8½")
     }
 
+    @Test func manyGrades() throws {
+        // dieci 5: uno 16, due 11, tre (78 − 50)/3 = 9,33 → 9½
+        let tens = try #require(grades(Array(repeating: 5, count: 10)).targetGrade)
+        #expect(tens == TargetGrade(target: 6, grade: 9.5, count: 3))
+        #expect(tens.text == "Per il 6 servono tre voti da 9½")
+        // dieci 4,5: tre (78 − 45)/3 = 11; quattro (84 − 45)/4 = 9,75 → 10
+        #expect(try #require(grades(Array(repeating: 4.5, count: 10)).targetGrade).text == "Per il 6 servono quattro voti da 10")
+        // venti 1: n voti da 10 con 6·(20 + n) − 20 ≤ 10·n → n ≥ 25 → (6·45 − 20)/25 = 10
+        let low = try #require(grades(Array(repeating: 1, count: 20)).targetGrade)
+        #expect(low == TargetGrade(target: 6, grade: 10, count: 25))
+        #expect(low.text == "Per il 6 servono 25 voti da 10")
+    }
+
     @Test func hidden() {
         #expect(grades([]).targetGrade == nil)
-        #expect(grades(Array(repeating: 5, count: 10)).targetGrade == nil)  // due voti: (72 − 50)/2 = 11
-        #expect(grades([9.2]).targetGrade == nil)                      // obiettivo 10, due voti: 10,4
-        #expect(grades([10]).targetGrade == nil)                       // obiettivo 11
+        #expect(grades([10]).targetGrade == nil)
         #expect(decode([json(1, 5, color: "blue"), json(2, 5, noAverage: true), json(3, 5, canceled: true)]).targetGrade == nil)
     }
 
