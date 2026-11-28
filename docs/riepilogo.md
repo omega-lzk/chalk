@@ -105,8 +105,16 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
   - all'apertura;
   - tornando nell'app dopo più di 10 minuti;
   - a mano;
-  - in background su iPhone non prima di 6 ore (decide poi iOS);
+  - in background su iPhone non prima di 2 ore (decide poi iOS);
   - su Mac ogni 30 minuti.
+
+### Notifiche (iPhone e iPad)
+- Nuovo voto ("Nuovo voto in Matematica: 7½"), nuova nota (tipo e docente, senza testo), nuova circolare, verifica domani.
+- Notifiche locali, senza server: si controllano dopo ogni aggiornamento riuscito, anche in background.
+- Al primo aggiornamento tutto risulta già visto; più di 3 novità dello stesso tipo arrivano in un solo riassunto.
+- Le verifiche sono programmate alle 18 del giorno prima, quindi arrivano anche se iOS non risveglia l'app.
+- Un interruttore per tipo in Impostazioni › Notifiche. Toccando la notifica si apre la sezione giusta.
+- Spec in `docs/superpowers/specs/2026-11-28-notifiche-design.md`.
 
 ## 4. Tema scuro
 

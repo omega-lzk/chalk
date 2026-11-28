@@ -93,13 +93,22 @@ enum Prefs {
     static let googleClientSecret = "googleClientSecret"
     static let ircChoice = "ircChoice"
     static let showSupportLessons = "showSupportLessons"
+    // Notifiche (solo iPhone e iPad)
+    static let notifyGrades = "notifyGrades"
+    static let notifyNotes = "notifyNotes"
+    static let notifyNotices = "notifyNotices"
+    static let notifyTests = "notifyTests"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
             calendarSyncEnabled: true,
             includeHomework: true,
             homeworkReminderHour: 18,
-            eventReminderMinutes: 60
+            eventReminderMinutes: 60,
+            notifyGrades: true,
+            notifyNotes: true,
+            notifyNotices: true,
+            notifyTests: true
         ])
     }
 }
@@ -175,6 +184,8 @@ final class AppState {
     /// salvataggio su disco e sincronizzazione del Calendario veri, per trovare i blocchi dell'interfaccia.
     let isAutotest: Bool
     private let snapshotWriter = SnapshotWriter()
+    /// L'ultima scrittura dello snapshot in corso (ognuna aspetta la precedente).
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
     static var launchedInDemo: Bool {
         ProcessInfo.processInfo.arguments.contains("-demo") || ProcessInfo.processInfo.environment["CLASSEVIVA_DEMO"] == "1"
@@ -223,6 +234,10 @@ final class AppState {
         defer { isBootstrapping = false }
         snapshot = await Task.detached(priority: .userInitiated) { SnapshotStore.load() }.value
         resetFocusDay()
+        #if os(iOS)
+        // Dopo `resetFocusDay`: un tocco su una notifica arrivato prima sceglie la pagina da aprire.
+        NotificationRouter.shared.attach(self)
+        #endif
         guard let credentials = KeychainStore.load() else {
             phase = .loggedOut
             return
@@ -249,7 +264,17 @@ final class AppState {
     private func persist(_ snapshot: Snapshot) {
         guard !isDemo || isAutotest else { return }
         // Scrittura su disco in background: lo snapshot di un anno intero è qualche MB di JSON.
-        Task { await snapshotWriter.save(snapshot) }
+        let previous = pendingSave
+        let writer = snapshotWriter
+        pendingSave = Task {
+            await previous?.value
+            await writer.save(snapshot)
+        }
+    }
+
+    /// Aspetta che lo snapshot sia davvero su disco (prima di chiudere un aggiornamento in background).
+    func waitForPendingSave() async {
+        await pendingSave?.value
     }
 
     func login(uid: String, password: String) async throws {
@@ -286,6 +311,10 @@ final class AppState {
         justifications = []
         KeychainStore.delete()
         SnapshotStore.clear()
+        #if os(iOS)
+        NotificationLedgerStore.clear()
+        LocalNotifications.removeAll()
+        #endif
         if removeCalendars, calendar.hasAccess { try? await calendar.removeCalendars() }
         defaults.removeObject(forKey: Prefs.onboardingDone)
         snapshot = Snapshot()
@@ -348,6 +377,9 @@ final class AppState {
             next.updatedAt = now
             snapshot = next
             persist(next)
+            #if os(iOS)
+            await deliverNotifications(for: next)
+            #endif
             lastError = nil
             await loadNoticeReplies()
         } catch {
@@ -493,11 +525,11 @@ final class AppState {
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.backgroundRefreshID)
     }
 
-    /// Non prima di 6 ore (poi decide iOS): i dati della scuola cambiano di rado e aprendo l'app si aggiorna comunque.
+    /// Non prima di 2 ore (poi decide iOS): abbastanza spesso per le notifiche di voti, note e circolari.
     func scheduleBackgroundRefresh() {
         guard !isDemo, phase == .ready else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.backgroundRefreshID)
-        request.earliestBeginDate = .now.addingTimeInterval(6 * 60 * 60)
+        request.earliestBeginDate = .now.addingTimeInterval(2 * 60 * 60)
         do {
             try BGTaskScheduler.shared.submit(request)
         } catch {
@@ -511,6 +543,8 @@ final class AppState {
         } else {
             await refresh()
         }
+        // iOS sospende l'app appena il compito finisce: lo snapshot deve essere già scritto.
+        await waitForPendingSave()
         scheduleBackgroundRefresh()
     }
 
@@ -519,6 +553,58 @@ final class AppState {
         guard phase == .ready else { return }
         if let updated = snapshot.updatedAt, Date.now.timeIntervalSince(updated) < 10 * 60 { return }
         await refresh()
+    }
+
+    // MARK: Notifiche
+
+    var notificationPrefs: NotificationPrefs {
+        NotificationPrefs(grades: defaults.bool(forKey: Prefs.notifyGrades),
+                          notes: defaults.bool(forKey: Prefs.notifyNotes),
+                          notices: defaults.bool(forKey: Prefs.notifyNotices),
+                          tests: defaults.bool(forKey: Prefs.notifyTests))
+    }
+
+    /// Il permesso si chiede una volta, la prima volta che l'app è pronta (mai in demo o nell'autotest).
+    func requestNotificationPermission() async {
+        guard !isDemo, phase == .ready else { return }
+        if await LocalNotifications.requestAuthorizationIfNeeded() {
+            await rescheduleTestReminders()
+        }
+    }
+
+    /// Dopo un aggiornamento riuscito: novità rispetto al registro e promemoria delle verifiche.
+    private func deliverNotifications(for snapshot: Snapshot) async {
+        guard !isDemo else { return }
+        let ledger = NotificationLedgerStore.load()
+        let news = NotificationPlanner.news(snapshot: snapshot, ledger: ledger, prefs: notificationPrefs)
+        if news.ledger != ledger { NotificationLedgerStore.save(news.ledger) }
+        if !news.alerts.isEmpty { await LocalNotifications.post(news.alerts) }
+        await rescheduleTestReminders()
+    }
+
+    /// Ricalcola i promemoria delle verifiche (anche quando si cambia l'interruttore nelle Impostazioni).
+    func rescheduleTestReminders() async {
+        guard !isDemo, phase == .ready || phase == .calendarOnboarding else { return }
+        let resolver = self.resolver
+        let reminders = NotificationPlanner.testReminders(agenda: snapshot.agenda, prefs: notificationPrefs, now: .now) {
+            resolver.subject(for: $0)
+        }
+        await LocalNotifications.replaceTestReminders(with: reminders)
+    }
+
+    /// Tocco su una notifica: la sezione giusta; per una verifica il giorno della verifica.
+    func open(_ kind: LocalAlert.Kind, identifier: String) {
+        switch kind {
+        case .grade: section = .grades
+        case .note: section = .notes
+        case .notice: section = .noticeboard
+        case .test:
+            section = .tomorrow
+            let day = NotificationPlanner.testDay(fromIdentifier: identifier)
+            focusDay = day.map { CVDate.calendar.isDateInToday($0) } == true ? .today : .nextSchoolDay
+        }
+        // Il ritorno in primo piano non deve rimettere il giorno di prima.
+        backgroundedAt = nil
     }
     #endif
 
