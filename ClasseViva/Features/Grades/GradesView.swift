@@ -414,6 +414,15 @@ private struct SubjectDetail: View {
                         }
                     }
                 }
+
+                #if os(iOS)
+                if let target = subject.grades.targetGrade {
+                    Text(target.text)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                }
+                #endif
             }
             .padding(isCompact ? 16 : 0)
         }
