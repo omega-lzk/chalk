@@ -17,7 +17,7 @@ enum LocalNotifications {
         do {
             return try await center.requestAuthorization(options: [.alert, .sound, .badge])
         } catch {
-            Log.app.error("permesso notifiche: \(error.localizedDescription, privacy: .public)")
+            Log.write(.app, .error, "permesso notifiche: \(error.localizedDescription)")
             return false
         }
     }
@@ -37,7 +37,7 @@ enum LocalNotifications {
             do {
                 try await center.add(request)
             } catch {
-                Log.app.error("notifica non inviata: \(error.localizedDescription, privacy: .public)")
+                Log.write(.app, .error, "notifica non inviata: \(error.localizedDescription)")
             }
         }
     }
@@ -61,7 +61,7 @@ enum LocalNotifications {
             do {
                 try await center.add(request)
             } catch {
-                Log.app.error("promemoria non programmato: \(error.localizedDescription, privacy: .public)")
+                Log.write(.app, .error, "promemoria non programmato: \(error.localizedDescription)")
             }
         }
     }
