@@ -569,3 +569,64 @@ struct ExitTimeTests {
         }
     }
 }
+
+@Suite("Voto per il prossimo intero")
+struct TargetGradeTests {
+    private func json(_ id: Int, _ value: Double, weight: Double? = 100, color: String = "green",
+                      noAverage: Bool = false, canceled: Bool = false) -> String {
+        let weightField = weight.map { #","weightFactor":\#($0)"# } ?? ""
+        return #"{"evtId":\#(id),"evtDate":"2025-10-10","subjectDesc":"MATEMATICA","decimalValue":\#(value)\#(weightField),"noAverage":\#(noAverage),"canceled":\#(canceled),"color":"\#(color)"}"#
+    }
+
+    private func decode(_ items: [String]) -> [Grade] {
+        (try? JSONDecoder().decode([Grade].self, from: Data(("[" + items.joined(separator: ",") + "]").utf8))) ?? []
+    }
+
+    /// Voti a peso pieno (100).
+    private func grades(_ values: [Double]) -> [Grade] {
+        decode(values.enumerated().map { json($0.offset + 1, $0.element) })
+    }
+
+    @Test func oneGradeEnough() throws {
+        let t = try #require(grades([5, 6]).targetGrade)               // (6·300 − 1100)/100 = 7
+        #expect(t == TargetGrade(target: 6, grade: 7, count: 1))
+        #expect(t.text == "Per il 6 serve almeno 7")
+        #expect(grades([2]).targetGrade == TargetGrade(target: 6, grade: 10, count: 1))  // esattamente 10
+    }
+
+    @Test func roundsUpToHalf() throws {
+        #expect(try #require(grades([5, 6, 5.5]).targetGrade).text == "Per il 6 serve almeno 7½")
+        #expect(grades([5.25, 5.75]).targetGrade?.grade == 7)          // 7 esatto
+        #expect(grades([5.2, 5.75]).targetGrade?.grade == 7.5)         // 7,05 → 7½
+    }
+
+    @Test func nextIntegerAboveAverage() {
+        #expect(grades([6.8]).targetGrade?.target == 7)
+        #expect(grades([6, 6]).targetGrade?.target == 7)               // media esatta 6 → obiettivo 7
+        #expect(grades([5.9, 6.1]).targetGrade?.target == 7)           // 6,0 in virgola mobile
+    }
+
+    @Test func twoGrades() throws {
+        let t = try #require(grades([3, 4]).targetGrade)               // un voto: 11; due: (2400 − 700)/200 = 8,5
+        #expect(t == TargetGrade(target: 6, grade: 8.5, count: 2))
+        #expect(t.text == "Per il 6 servono due voti da 8½")
+    }
+
+    @Test func hidden() {
+        #expect(grades([]).targetGrade == nil)
+        #expect(grades([1, 1]).targetGrade == nil)                     // due voti: 11
+        #expect(grades([9.2]).targetGrade == nil)                      // obiettivo 10, due voti: 10,4
+        #expect(grades([10]).targetGrade == nil)                       // obiettivo 11
+        #expect(decode([json(1, 5, color: "blue"), json(2, 5, noAverage: true), json(3, 5, canceled: true)]).targetGrade == nil)
+    }
+
+    @Test func weightsAndExcludedGrades() {
+        // 6 (peso 50) e 5 (peso 100); i 10 blu, noAverage e annullato non contano: (6·250 − 800)/100 = 7
+        let mixed = decode([json(1, 6, weight: 50), json(2, 5), json(3, 10, color: "blue"),
+                            json(4, 10, noAverage: true), json(5, 10, canceled: true)])
+        #expect(mixed.targetGrade == TargetGrade(target: 6, grade: 7, count: 1))
+        // senza weightFactor (scala 1): (18 − 11)/1 = 7
+        let unweighted = decode([json(1, 5, weight: nil), json(2, 6, weight: nil)])
+        #expect(unweighted.targetGrade == TargetGrade(target: 6, grade: 7, count: 1))
+    }
+}
