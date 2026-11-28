@@ -78,10 +78,11 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 - **TPSIT** è una materia sola: il nome lungo del registro ora viene riconosciuto.
 
 ### Assenze e libretto web
-- Le ore di assenza sono calcolate sul monte ore del Volterra: **1056 ore, massimo 264**.
+- **Monte ore dall'orario**: ore settimanali (coppie giorno/ora distinte) × 33. Per la 4C: 32 ore → **1056, massimo 264**; per le seconde 33 ore → 1089/272. Senza orario valido: ultimo valore della stessa classe, altrimenti 32 ore (33 per le seconde), segnato con "~". Su iPhone e iPad si può scrivere a mano (Impostazioni › Monte ore).
+- **Regola di prudenza**: quando l'app non è sicura conta più ore di assenza, mai meno; le ore stimate hanno "~" su iPhone e iPad. Regole e casi in `docs/superpowers/specs/2026-11-28-monte-ore-e-assenze-design.md`.
 - **Religione** si imposta come Aderente o Non aderente; chi non aderisce sceglie "Resto a scuola" o "Esco da scuola". Con "Esco":
-  - la base diventa 1024 ore, con un massimo di 256;
-  - l'ora di religione è esclusa da tutti i conteggi.
+  - la base scende delle ore di religione × 32 (1056 → 1024, massimo 256);
+  - l'ora di religione è esclusa dai conteggi, ma solo quando è davvero religione.
 - **Libretto web**, nel menu Assenze (e il pulsante Giustifica in Agenda):
   - giustificazioni anche in anticipo, con il tasto +;
   - elenco delle giustificazioni, con la possibilità di ritirarle;
@@ -132,6 +133,7 @@ Queste funzioni sono state costruite sulla documentazione non ufficiale delle AP
 - accesso al libretto con CIE e con l'account genitore;
 - ora di uscita presa dalla giustificazione;
 - media generale uguale a ClasseViva (6,18);
+- ore di assenza uguali al totale ufficiale (sito o coordinatore) e significato di `evtHPos`/`evtValue` (vedi la spec del monte ore);
 - Google Classroom;
 - pulsante Giustifica in Agenda;
 - gesto e animazioni di Oggi/Domani su iPad (barra laterale e trackpad).
