@@ -153,6 +153,24 @@ struct AbsenceCountingTests {
         #expect(full.hoursByAbsence[2] == 5)
     }
 
+    @Test func lateEntryAfterEightThirtyLosesFirstHour() {
+        // Regolamento (punto 4): l'ingresso dopo le 8:30 fa perdere la 1ª ora, anche se giustificato.
+        // Entrata alla 2ª ora (ABR0): 1 ora, con o senza evtValue, giustificata o no.
+        func delay(_ id: Int, justified: Bool, value: Int?) -> Absence {
+            Absence(evtId: id, evtCode: "ABR0", evtDate: "2025-10-06", evtHPos: 2, evtValue: value, isJustified: justified,
+                    justifReasonDesc: nil, webJustifStatus: nil)
+        }
+        let absences = [delay(1, justified: true, value: nil), delay(2, justified: false, value: nil),
+                        delay(3, justified: true, value: 1)]
+        let stats = AbsenceStats(absences: absences, lessons: fullMonday, timetable: week)
+        #expect(stats.hoursByAbsence[1] == 1)
+        #expect(stats.hoursByAbsence[2] == 1)
+        #expect(stats.hoursByAbsence[3] == 1)
+        // Il ritardo breve (8:10-8:30, ABR1) non fa perdere l'ora.
+        let short = AbsenceStats(absences: [event(4, "ABR1", "2025-10-06", hPos: 1)], lessons: fullMonday, timetable: week)
+        #expect(short.hoursByAbsence[4] == 0)
+    }
+
     @Test func fullDayWithCompleteSignatures() {
         let absences = [event(1, "ABA0", "2025-10-06")]
         let stats = AbsenceStats(absences: absences, lessons: fullMonday, timetable: week)
