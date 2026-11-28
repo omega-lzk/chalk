@@ -256,9 +256,9 @@ struct AbsenceCountingTests {
         // Uscita dalla 4ª con evtValue 1: ore dell'orario dalla 4ª in poi = {5, 6, 7} = 3 (prima 4 con l'unione).
         let exit = AbsenceStats(absences: [event(2, "ABU0", "2025-10-06", hPos: 4, value: 1)], lessons: signed, timetable: gap)
         #expect(exit.hoursByAbsence[2] == 3)
-        // Entrata alla 5ª con evtValue 1: ore dell'orario prima della 5ª = {1, 2, 3} = 3 (prima 4: la 4ª firmata).
+        // Entrata alla 5ª con evtValue 1: solo la 1ª ora, 1 (prima 3, e 4 con l'unione).
         let delay = AbsenceStats(absences: [event(3, "ABR0", "2025-10-06", hPos: 5, value: 1)], lessons: signed, timetable: gap)
-        #expect(delay.hoursByAbsence[3] == 3)
+        #expect(delay.hoursByAbsence[3] == 1)
 
         // Chi esce durante religione, con religione alla 6ª: orario {1, 2, 3, 5, 7} = 5 ore (prima 6 con la 4ª firmata).
         let withReligion = Timetable(className: "4C", title: "Orario", slots: [
@@ -320,6 +320,8 @@ struct AbsenceCountingTests {
         let timetable: Timetable?
         var leaving = false
         let golden: [Int: Int]   // evtId → ore del vecchio conteggio
+        /// Dove la regola dell'entrata (solo la 1ª ora) scende sotto il vecchio conteggio: il minimo che vale ora.
+        var floorNow: [Int: Int] = [:]
     }
 
     private static let gapTimetable = Timetable(className: "4C", title: "Orario", slots: [1, 2, 3, 5, 6, 7].map { slot(2, $0, 1, "MAT") })
@@ -361,7 +363,7 @@ struct AbsenceCountingTests {
                absences: [event(1, "ABR0", "2025-10-06", hPos: 4)],
                lessons: (3...8).map { lesson($0, "2025-10-06", $0) }, timetable: nil, golden: [1: 4]),
         Golden(name: "entrata con evtValue troppo basso", absences: [event(1, "ABR0", "2025-10-06", hPos: 3, value: 1)],
-               lessons: fullMonday, timetable: week, golden: [1: 2]),
+               lessons: fullMonday, timetable: week, golden: [1: 2], floorNow: [1: 1]),
         Golden(name: "ritardo breve", absences: [event(1, "ABR1", "2025-10-06", hPos: 1)], lessons: fullMonday, timetable: week, golden: [1: 0]),
         Golden(name: "assenza intera chi esce, firme incomplete", absences: [event(1, "ABA0", "2025-10-06")],
                lessons: [lesson(1, "2025-10-06", 1, duration: 2), lesson(2, "2025-10-06", 3)], timetable: week, leaving: true, golden: [1: 5]),
@@ -381,7 +383,8 @@ struct AbsenceCountingTests {
             #expect(legacy.hours == g.golden, "\(g.name): il vecchio conteggio è cambiato (\(legacy.hours) invece di \(g.golden))")
             let stats = AbsenceStats(absences: g.absences, lessons: g.lessons, timetable: g.timetable, excludingReligion: g.leaving)
             for (id, old) in g.golden {
-                #expect((stats.hoursByAbsence[id] ?? -1) >= old, "\(g.name), evento \(id): \(stats.hoursByAbsence[id] ?? -1) < \(old)")
+                let floor = g.floorNow[id] ?? old
+                #expect((stats.hoursByAbsence[id] ?? -1) >= floor, "\(g.name), evento \(id): \(stats.hoursByAbsence[id] ?? -1) < \(floor)")
             }
         }
     }
@@ -391,10 +394,10 @@ struct AbsenceCountingTests {
         let ok = AbsenceStats(absences: [event(1, "ABR0", "2025-10-06", hPos: 3, value: 2)], lessons: fullMonday, timetable: week)
         #expect(ok.hoursByAbsence[1] == 2)
         #expect(!ok.isEstimated)
-        // evtValue 1 ma prima della 3ª ci sono 2 ore. Prima: 1. Ora: 2 (dall'orario), stimato.
+        // evtValue 1 alla 3ª: l'entrata dopo le 8:30 fa perdere solo la 1ª ora. Prima: 1, poi 2. Ora: 1, non stimato.
         let low = AbsenceStats(absences: [event(1, "ABR0", "2025-10-06", hPos: 3, value: 1)], lessons: fullMonday, timetable: week)
-        #expect(low.hoursByAbsence[1] == 2)
-        #expect(low.isEstimated)
+        #expect(low.hoursByAbsence[1] == 1)
+        #expect(!low.isEstimated)
         // evtValue più alto delle ore dell'orario prima della 3ª, ma dentro le ore del giorno (6): vale evtValue.
         // Prima: 3. Con il tetto 2 (commit precedente). Ora: 3 (il numero del registro vince entro il tetto).
         let high = AbsenceStats(absences: [event(1, "ABR0", "2025-10-06", hPos: 3, value: 3)], lessons: fullMonday, timetable: week)
@@ -406,10 +409,14 @@ struct AbsenceCountingTests {
     }
 
     @Test func delayWithoutValue() {
-        // Entrata alla 3ª senza evtValue. Prima: 2. Poi: 3 (3ª compresa). Ora: 2 (ore dell'orario prima della 3ª), stimato.
+        // Entrata alla 3ª senza evtValue. Prima: 2. Poi: 3. Poi 2 (ore prima della 3ª). Ora: 1 (solo la 1ª ora), stimato.
         let stats = AbsenceStats(absences: [event(1, "ABR0", "2025-10-06", hPos: 3)], lessons: fullMonday, timetable: week)
-        #expect(stats.hoursByAbsence[1] == 2)
+        #expect(stats.hoursByAbsence[1] == 1)
         #expect(stats.isEstimated)
+        // Entrata alla 5ª senza evtValue su un lunedì da 6 ore: sempre solo la 1ª ora, 1 (prima 4).
+        let fifth = AbsenceStats(absences: [event(2, "ABR0", "2025-10-06", hPos: 5)], lessons: fullMonday, timetable: week)
+        #expect(fifth.hoursByAbsence[2] == 1)
+        #expect(fifth.isEstimated)
     }
 
     @Test func delayOrExitWithoutPosition() {
