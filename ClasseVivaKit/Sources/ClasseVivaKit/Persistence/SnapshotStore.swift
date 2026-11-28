@@ -63,9 +63,10 @@ public enum SnapshotStore {
         return snapshot
     }
 
+    /// Leggibile anche a telefono bloccato (dopo il primo sblocco): serve all'aggiornamento in background.
     public static func save(_ snapshot: Snapshot) {
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        try? data.write(to: url, options: [.atomic, .completeFileProtection])
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     public static func clear() {
