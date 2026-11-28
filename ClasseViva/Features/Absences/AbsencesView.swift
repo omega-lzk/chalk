@@ -48,7 +48,7 @@ struct AbsencesView: View {
             VStack(alignment: .leading, spacing: 22) {
                 PageHeader(title: "Assenze")
 
-                HoursCard(stats: stats)
+                HoursCard(stats: stats, annualIsGuess: state.annualHours.isGuess)
 
                 TileRow(spacing: 14) {
                     tile(absences.filter { $0.kind == .absence }.count, "Giorni di assenza", kind: .absence)
@@ -83,7 +83,8 @@ struct AbsencesView: View {
                     Card(padding: 6) {
                         VStack(spacing: 0) {
                             ForEach(absences) { absence in
-                                row(absence, hours: stats.hoursByAbsence[absence.evtId] ?? 0)
+                                row(absence, hours: stats.hoursByAbsence[absence.evtId] ?? 0,
+                                    estimated: stats.estimatedAbsences.contains(absence.evtId))
                                 if absence.id != absences.last?.id { Divider().padding(.leading, 60) }
                             }
                         }
@@ -144,7 +145,7 @@ struct AbsencesView: View {
         }
     }
 
-    private func row(_ absence: Absence, hours: Int) -> some View {
+    private func row(_ absence: Absence, hours: Int, estimated: Bool) -> some View {
         HStack(spacing: 14) {
             Image(systemName: absence.kind.symbol)
                 .foregroundStyle(absence.kind.tint)
@@ -157,13 +158,22 @@ struct AbsencesView: View {
                 if isCompact { justification(absence).padding(.top, 2) }
             }
             Spacer()
-            Text(hours == 0 ? "0 ore" : hours == 1 ? "1 ora" : "\(hours) ore")
+            Text(Self.hoursLabel(hours, estimated: estimated))
                 .font(.callout.monospacedDigit().weight(.medium))
                 .foregroundStyle(hours == 0 ? .tertiary : .secondary)
                 .frame(width: 60, alignment: .trailing)
             if !isCompact { justification(absence) }
         }
         .padding(12)
+    }
+
+    /// "3 ore"; su iPhone e iPad "~3 ore" se le ore sono stimate per eccesso.
+    private static func hoursLabel(_ hours: Int, estimated: Bool) -> String {
+        let label = hours == 0 ? "0 ore" : hours == 1 ? "1 ora" : "\(hours) ore"
+        #if os(iOS)
+        if estimated { return "~" + label }
+        #endif
+        return label
     }
 
     @ViewBuilder private func justification(_ absence: Absence) -> some View {
@@ -331,12 +341,27 @@ private struct JustificationsCard: View {
 /// Su iOS toccando l'anello si passa alla percentuale sulle ore svolte finora.
 private struct HoursCard: View {
     let stats: AbsenceStats
+    /// Monte ore indovinato (senza orario valido): su iPhone e iPad si segna con "~".
+    var annualIsGuess = false
     @Environment(\.isCompact) private var isCompact
     @State private var showsHeld = false
 
     private var ratio: Double? { showsHeld ? stats.ratioOfHeld : stats.ratioOfAnnual }
     private var base: String? {
-        showsHeld ? "\(stats.heldHours) h svolte" : stats.annualHours.map { "/ \($0) h" }
+        if showsHeld { return "\(stats.heldHours) h svolte" }
+        guard let annual = stats.annualHours else { return nil }
+        #if os(iOS)
+        if annualIsGuess { return "/ ~\(annual) h" }
+        #endif
+        return "/ \(annual) h"
+    }
+
+    /// Ore di assenza; su iPhone e iPad "~" se qualche ora è stimata per eccesso.
+    private var absentText: String {
+        #if os(iOS)
+        if stats.isEstimated { return "~\(stats.absentHours)" }
+        #endif
+        return "\(stats.absentHours)"
     }
 
     var body: some View {
@@ -351,7 +376,7 @@ private struct HoursCard: View {
 
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(stats.absentHours)")
+                        Text(absentText)
                             .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
                         Text("ore").font(.title3).foregroundStyle(.secondary)
                     }

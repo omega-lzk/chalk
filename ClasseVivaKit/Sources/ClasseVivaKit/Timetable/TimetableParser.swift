@@ -33,7 +33,8 @@ public struct Timetable: Codable, Sendable, Equatable {
         slots.filter { $0.weekday == weekday }.sorted { $0.hour < $1.hour }
     }
 
-    public var weeklyHours: Int { slots.reduce(0) { $0 + $1.span } }
+    /// Ore di lezione a settimana: coppie (giorno, ora) distinte (vedi `occupiedHours`).
+    public var weeklyHours: Int { occupiedHours().count }
 
     public var weekdays: [Int] { Array(Set(slots.map(\.weekday))).sorted() }
 
