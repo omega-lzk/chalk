@@ -132,15 +132,11 @@ struct CalendarOnboardingView: View {
     @State private var denied = false
     @AppStorage(Prefs.calendarSourceID) private var sourceID = ""
     @AppStorage(Prefs.includeHomework) private var includeHomework = true
-    #if os(iOS)
     /// Domanda sulla religione: solo se non è già stata fatta (`ReligionQuestion`). Non si può saltare:
     /// finché non c'è una risposta i pulsanti per proseguire restano spenti.
     @State private var asksLeavesReligion = false
     @State private var leavesReligion: Bool?
     private var mustAnswerReligion: Bool { asksLeavesReligion && leavesReligion == nil }
-    #else
-    private let mustAnswerReligion = false
-    #endif
 
     var body: some View {
         ZStack {
@@ -166,7 +162,6 @@ struct CalendarOnboardingView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 16) {
-                            #if os(iOS)
                             if asksLeavesReligion {
                                 Text("Esci da scuola durante l'ora di religione?").font(.headline)
                                 Picker("Esci da scuola durante l'ora di religione?", selection: $leavesReligion) {
@@ -183,7 +178,6 @@ struct CalendarOnboardingView: View {
                                 }
                                 Divider()
                             }
-                            #endif
                             FeatureRow(symbol: "calendar", tint: Palette.event,
                                        title: "ClasseViva – Agenda", detail: "Verifiche, compiti assegnati e annotazioni, con la materia")
                             FeatureRow(symbol: "book.closed.fill", tint: Palette.homework,
@@ -248,9 +242,7 @@ struct CalendarOnboardingView: View {
             }
         }
         .onAppear {
-            #if os(iOS)
             asksLeavesReligion = ReligionQuestion.needsAsking()
-            #endif
             granted = state.calendar.hasAccess
             denied = state.calendar.accessWasDenied
             if granted { Task { sources = await state.calendar.availableSources() } }
