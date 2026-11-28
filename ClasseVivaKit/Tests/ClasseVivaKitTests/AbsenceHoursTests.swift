@@ -142,12 +142,16 @@ struct AbsenceCountingTests {
     }
 
     @Test func exitFromReligionHourForStudentsLeaving() {
-        // Lunedì: la 4ª è religione. Uscita alla 4ª: chi esce da scuola perde 5ª e 6ª (2), chi frequenta 4ª, 5ª e 6ª (3).
+        // Lunedì: la 4ª è religione. Uscita alla 4ª con evtValue 3: chi frequenta 3; chi esce, prima 2, ora 3
+        // (scelta prudente: evtValue vale così com'è, entro le 5 ore del giorno).
         let absences = [event(1, "ABU0", "2025-10-06", hPos: 4, value: 3)]
         let attends = AbsenceStats(absences: absences, lessons: [], timetable: week)
         #expect(attends.hoursByAbsence[1] == 3)
         let leaving = AbsenceStats(absences: absences, lessons: [], timetable: week, excludingReligion: true)
-        #expect(leaving.hoursByAbsence[1] == 2)
+        #expect(leaving.hoursByAbsence[1] == 3)
+        // Senza evtValue, per chi esce, il conto dall'orario è il tetto di religione: 5ª e 6ª = 2.
+        let noValue = AbsenceStats(absences: [event(5, "ABU0", "2025-10-06", hPos: 4)], lessons: [], timetable: week, excludingReligion: true)
+        #expect(noValue.hoursByAbsence[5] == 2)
         // Assenza intera: tutte le ore dell'orario senza la religione (6 → 5).
         let full = AbsenceStats(absences: [event(2, "ABA0", "2025-10-06")], lessons: [], timetable: week, excludingReligion: true)
         #expect(full.hoursByAbsence[2] == 5)
@@ -184,6 +188,15 @@ struct AbsenceCountingTests {
         // Uscita: nessun conto sotto evtValue, entro il tetto (dalla 6ª: 1 ora dall'orario, evtValue 2).
         let exit = AbsenceStats(absences: [event(4, "ABU0", "2025-10-06", hPos: 6, value: 2)], lessons: [], timetable: week)
         #expect(exit.hoursByAbsence[4] == 2)
+    }
+
+    @Test func entryAtReligionHourForStudentsLeavingLosesAtLeastOneHour() {
+        // Religione alla 1ª (martedì: REL, MAT, MAT). Entrata alla 1ª senza evtValue, chi esce: almeno 1, stimata.
+        let tuesday = Timetable(className: "4C", title: "Orario", slots: [slot(3, 1, 1, "REL"), slot(3, 2, 1, "MAT"), slot(3, 3, 1, "MAT")])
+        let stats = AbsenceStats(absences: [event(1, "ABR0", "2025-10-07", hPos: 1)], lessons: [], timetable: tuesday,
+                                 excludingReligion: true)
+        #expect(stats.hoursByAbsence[1] == 1)
+        #expect(stats.estimatedAbsences == [1])
     }
 
     @Test func fullDayWithCompleteSignatures() {
@@ -428,11 +441,11 @@ struct AbsenceCountingTests {
 
     @Test func exitLeavingDuringReligion() {
         // Chi esce durante religione esce alla 4ª (religione): perse 5ª e 6ª.
-        // evtValue 3 (religione compresa): prima 3 − 1 = 2, ora max(3 − 1, 2) = 2.
+        // evtValue 3 (religione compresa): prima 2 (si toglieva la religione), ora 3 (scelta prudente: vale evtValue).
         let withReligion = AbsenceStats(absences: [event(1, "ABU0", "2025-10-06", hPos: 4, value: 3)], lessons: fullMonday,
                                         timetable: week, excludingReligion: true)
-        #expect(withReligion.hoursByAbsence[1] == 2)
-        // evtValue 2 (religione già esclusa dal registro): prima 2 − 1 = 1 (sottostima), ora max(1, 2) = 2.
+        #expect(withReligion.hoursByAbsence[1] == 3)
+        // evtValue 2 (religione già esclusa dal registro): max(2, 2) = 2, invariato.
         let withoutReligion = AbsenceStats(absences: [event(1, "ABU0", "2025-10-06", hPos: 4, value: 2)], lessons: fullMonday,
                                            timetable: week, excludingReligion: true)
         #expect(withoutReligion.hoursByAbsence[1] == 2)
