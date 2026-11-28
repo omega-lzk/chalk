@@ -49,6 +49,15 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 - **Prossimi giorni:** solo l'icona al posto della scritta "Verifica", così c'è più spazio per materia e argomento.
 - Il riquadro delle consegne si chiama **Classroom**, con l'icona.
 
+### Widget Oggi/Domani (iPhone e iPad)
+- Piccolo e medio sulla Home, rettangolare sulla schermata di blocco: le prossime ore (ora, inizio, materia nel suo
+  colore, ✎ se c'è una verifica) e le verifiche del giorno. Sfondo di sistema, colori delle materie come nell'app.
+- Fino alla fine dell'ultima ora mostra **Oggi** dall'ora in corso; dopo, o nei giorni senza scuola, il prossimo giorno
+  di scuola ("Domani", il venerdì "Lunedì") dalla 1ª ora. Senza dati: icona e "Apri ClasseViva"; dati vecchi di oltre
+  2 giorni: icona discreta accanto al titolo.
+- L'app salva i dati nell'App Group a ogni aggiornamento (il nome del gruppo lo trova da sola, anche con SideStore); al
+  logout li cancella. Nell'IPA app e widget sono firmati ad-hoc con l'App Group. Spec in `docs/superpowers/specs/`.
+
 ### Agenda
 - Su iPhone un giorno per pagina, con la riga dei 5 giorni in alto.
 - In cima alla pagina c'è la **fascia di assenza, ritardo o uscita**:
@@ -154,7 +163,8 @@ Queste funzioni sono state costruite sulla documentazione non ufficiale delle AP
 - media generale uguale a ClasseViva (6,18);
 - Google Classroom;
 - pulsante Giustifica in Agenda;
-- gesto e animazioni di Oggi/Domani su iPad (barra laterale e trackpad).
+- gesto e animazioni di Oggi/Domani su iPad (barra laterale e trackpad);
+- widget Oggi/Domani installato con SideStore (App Group rinominato) e aggiornamento al cambio d'ora.
 
 ## 7. Regole fissate per il progetto
 
