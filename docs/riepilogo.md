@@ -100,7 +100,10 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 - Filtro "Da confermare". Pallino arancione sulle comunicazioni ancora in sospeso.
 
 ### Orario e aggiornamenti
-- **Orario:** viene dal PDF della circolare "orari" più recente in bacheca. La classe viene dal registro dello studente ("4C INFORMATICA" → "4C"), quindi ogni compagno vede la sua classe.
+- **Orario:** viene dal PDF della circolare "orari" più recente in bacheca (non gli orari di ricevimento o segreteria); si provano tutti gli allegati "…Classi…", poi gli altri PDF. La classe viene dal registro dello studente ("4C INFORMATICA", "1^A", "1 A" → "4C", "1A"), quindi ogni compagno vede la sua classe.
+  - Mai l'orario di un'altra classe in silenzio: "1A" non prende "1AG"; "4C INFORMATICA" prende "4CI" perché la "I" la conferma l'indirizzo.
+  - Se la classe non si trova o è ambigua (es. "5AI" e "5AT"), la scheda Orario lo dice; su iPhone e iPad c'è "Scegli la classe" (anche in Impostazioni › Account). La scelta vale finché non cambia la classe nel registro.
+  - Al cambio d'anno l'orario della classe vecchia si scarta.
 - **Aggiornamenti:**
   - all'apertura;
   - tornando nell'app dopo più di 10 minuti;
