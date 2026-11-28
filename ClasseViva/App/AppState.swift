@@ -98,6 +98,9 @@ enum Prefs {
     static let notifyNotes = "notifyNotes"
     static let notifyNotices = "notifyNotices"
     static let notifyTests = "notifyTests"
+    /// Riga del PDF d'orario scelta a mano e classe del registro per cui vale (vedi `TimetableClassChoice`).
+    static let timetableClassOverride = "timetableClassOverride"
+    static let timetableClassOverrideClass = "timetableClassOverrideClass"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
@@ -144,6 +147,20 @@ final class AppState {
             rebuildDerived()
         }
     }
+
+    /// Classe dell'orario scelta a mano quando quella del registro non si trova o è ambigua.
+    private(set) var timetableChoice: TimetableClassChoice? {
+        didSet {
+            if let timetableChoice {
+                defaults.set(timetableChoice.label, forKey: Prefs.timetableClassOverride)
+                defaults.set(timetableChoice.classDesc, forKey: Prefs.timetableClassOverrideClass)
+            } else {
+                defaults.removeObject(forKey: Prefs.timetableClassOverride)
+                defaults.removeObject(forKey: Prefs.timetableClassOverrideClass)
+            }
+        }
+    }
+    var isLoadingTimetable = false
 
     // Classroom
     var classroomEmail: String?
@@ -208,6 +225,10 @@ final class AppState {
         ircChoice = defaults.string(forKey: Prefs.ircChoice).flatMap { IRCChoice(rawValue: $0) } ?? .attends
         showSupportLessons = defaults.bool(forKey: Prefs.showSupportLessons)
         if demo { return }
+        if let label = defaults.string(forKey: Prefs.timetableClassOverride),
+           let classDesc = defaults.string(forKey: Prefs.timetableClassOverrideClass) {
+            timetableChoice = TimetableClassChoice(label: label, classDesc: classDesc)
+        }
         doneTasks = Set(defaults.stringArray(forKey: Prefs.doneHomework) ?? [])
         if let tokens = GoogleOAuth.storedTokens(), let clientID = googleClientID {
             classroom = ClassroomClient(clientID: clientID, clientSecret: googleClientSecret, tokens: tokens)
@@ -315,6 +336,7 @@ final class AppState {
         NotificationLedgerStore.clear()
         LocalNotifications.removeAll()
         #endif
+        timetableChoice = nil
         if removeCalendars, calendar.hasAccess { try? await calendar.removeCalendars() }
         defaults.removeObject(forKey: Prefs.onboardingDone)
         snapshot = Snapshot()
@@ -371,9 +393,7 @@ final class AppState {
             if let session = await client.session, !session.displayName.isEmpty {
                 next.studentName = session.displayName
             }
-            if let timetable = await loadTimetable(notices: next.notices, classDesc: next.classDesc) {
-                next.timetable = timetable
-            }
+            await updateTimetable(in: &next)
             next.updatedAt = now
             snapshot = next
             persist(next)
@@ -396,21 +416,82 @@ final class AppState {
         if phase == .ready { await syncCalendar() }
     }
 
-    /// Orario dalla circolare più recente in bacheca (PDF), per la classe dello studente.
-    private func loadTimetable(notices: [Notice], classDesc: String?) async -> Timetable? {
-        guard let classDesc else { return nil }
-        do {
-            guard let file = try await TimetableSource.fetch(from: notices, client: client) else { return nil }
-            // Lettura del PDF fuori dal thread principale: sull'iPhone bloccava l'interfaccia per secondi.
-            let timetable = try await Task.detached(priority: .utility) {
-                try TimetableParser.parse(url: file, classDesc: classDesc)
-            }.value
-            Log.write(.app, .info, "orario: \(timetable.weeklyHours) ore")
-            return timetable
-        } catch {
-            Log.write(.app, .error, "orario non disponibile: \(String(describing: error))")
-            return nil
+    /// Orario dalle circolari in bacheca (PDF), per la classe dello studente. Un orario salvato di un'altra classe
+    /// (cambio d'anno) si scarta subito; se la classe non si trova o è ambigua resta lo stato, e lo studente sceglie.
+    private func updateTimetable(in next: inout Snapshot) async {
+        guard let classDesc = next.classDesc else { return }
+        // La scelta a mano vale solo per la classe con cui è stata fatta.
+        if timetableChoice != nil, TimetableClassChoice.validated(timetableChoice, for: classDesc) == nil {
+            timetableChoice = nil
         }
+        if let saved = next.timetable, !saved.belongs(to: classDesc, choice: timetableChoice) {
+            Log.write(.app, .info, "orario salvato di un'altra classe: scartato")
+            next.timetable = nil
+            next.timetableStatus = nil
+            next.timetableLabels = []
+        }
+        guard let search = await searchTimetable(notices: next.notices, classDesc: classDesc,
+                                                 choice: timetableChoice?.label) else { return }
+        let status = search.status
+        next.timetableStatus = status
+        if !search.labels.isEmpty { next.timetableLabels = search.labels }
+        switch status {
+        case .ok:
+            next.timetable = search.timetable
+        case .classNotFound, .ambiguous:
+            // Il PDF più recente non ha (con certezza) la classe: meglio nessun orario che quello di un'altra classe.
+            next.timetable = nil
+        case .noNotice, .unreadable:
+            break // si tiene l'orario salvato, se c'è
+        }
+    }
+
+    /// Prova i PDF candidati dal più recente finché trova la classe. `nil` se un download non è riuscito e
+    /// la classe non si è trovata: si riproverà al prossimo aggiornamento, senza toccare quello che c'è.
+    private func searchTimetable(notices: [Notice], classDesc: String, choice: String?) async -> TimetableSearch? {
+        var search = TimetableSearch(classDesc: classDesc, choice: choice)
+        var downloadFailed = false
+        for candidate in TimetableSource.candidates(in: notices) {
+            let file: URL?
+            do {
+                file = try await TimetableSource.fetch(candidate.notice, candidate.attachment, client: client)
+            } catch {
+                Log.write(.app, .error, "allegato orario non scaricato: \(error.localizedDescription)")
+                downloadFailed = true
+                continue
+            }
+            var document: TimetableDocument?
+            if let file {
+                // Lettura del PDF fuori dal thread principale: sull'iPhone bloccava l'interfaccia per secondi.
+                document = try? await Task.detached(priority: .utility) { try TimetableParser.read(url: file) }.value
+            }
+            if search.consider(document) { break }
+        }
+        let status = search.status
+        switch status {
+        case .ok, .ambiguous: break
+        case .classNotFound, .unreadable, .noNotice:
+            // La classe poteva essere proprio nell'allegato non scaricato.
+            if downloadFailed { return nil }
+        }
+        if let timetable = search.timetable {
+            Log.write(.app, .info, "orario: \(timetable.weeklyHours) ore")
+        } else {
+            Log.write(.app, .error, "orario non disponibile: \(status.logLabel)")
+        }
+        return search
+    }
+
+    /// Classe dell'orario scelta dallo studente (`nil` = di nuovo automatica); rilegge subito i PDF già in cache.
+    func chooseTimetableClass(_ label: String?) async {
+        guard !isDemo, let classDesc = snapshot.classDesc else { return }
+        timetableChoice = label.map { TimetableClassChoice(label: $0, classDesc: classDesc) }
+        isLoadingTimetable = true
+        defer { isLoadingTimetable = false }
+        var next = snapshot
+        await updateTimetable(in: &next)
+        snapshot = next
+        persist(next)
     }
 
     private func rebuildDerived() {

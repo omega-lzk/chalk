@@ -213,6 +213,15 @@ private struct ScheduleCard: View {
     @Environment(AppState.self) private var state
     let day: Date
     let tests: [AgendaEvent]
+    #if os(iOS)
+    @State private var choosingClass = false
+    #endif
+
+    /// Perché la scheda è vuota: giorno senza lezioni, oppure orario che manca e il motivo.
+    private var emptyText: String {
+        if state.snapshot.timetable != nil { return "Nessuna lezione in orario" }
+        return state.snapshot.timetableStatus?.message ?? "Orario non ancora disponibile in bacheca"
+    }
 
     var body: some View {
         let weekday = CVDate.calendar.component(.weekday, from: day)
@@ -223,7 +232,13 @@ private struct ScheduleCard: View {
                 CardHeader(title: "Orario", symbol: "clock.fill", tint: .indigo,
                            trailing: slots.isEmpty ? nil : "\(slots.reduce(0) { $0 + $1.span }) ore")
                 if slots.isEmpty {
-                    EmptyHint(text: "Orario non ancora disponibile in bacheca", symbol: "questionmark.circle")
+                    EmptyHint(text: emptyText, symbol: "questionmark.circle")
+                    #if os(iOS)
+                    if state.snapshot.timetable == nil, state.snapshot.timetableStatus?.needsChoice == true {
+                        Button("Scegli la classe") { choosingClass = true }
+                            .buttonStyle(.bordered)
+                    }
+                    #endif
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(slots) { slot in
@@ -233,6 +248,11 @@ private struct ScheduleCard: View {
                 }
             }
         }
+        #if os(iOS)
+        .sheet(isPresented: $choosingClass) {
+            TimetableClassSheet()
+        }
+        #endif
     }
 }
 
