@@ -182,6 +182,21 @@ public struct AbsenceStats: Sendable, Equatable {
             byAbsence[absence.evtId] = hours
             if isEstimate { estimated.insert(absence.evtId) }
         }
+
+        // Prudenza: mai meno del conteggio di 09d7403 (`LegacyAbsenceCount`). Dove il nuovo conteggio
+        // aggiunge ore (unione, media per eccesso) il dato è stimato; dove vince il vecchio, resta stimato
+        // se lo era uno dei due.
+        let legacy = LegacyAbsenceCount.hours(absences: absences, lessons: lessons, timetable: timetable,
+                                              excludingReligion: excludingReligion)
+        for (id, old) in legacy.hours {
+            let new = byAbsence[id] ?? 0
+            if new > old {
+                estimated.insert(id)
+            } else if old > new {
+                byAbsence[id] = old
+                if legacy.estimated.contains(id) { estimated.insert(id) }
+            }
+        }
         hoursByAbsence = byAbsence
         estimatedAbsences = estimated
         absentHours = byAbsence.values.reduce(0, +)
