@@ -7,7 +7,7 @@ public enum SubjectNames {
         "ITA": "Italiano", "STO": "Storia", "ING": "Inglese", "MAT": "Matematica",
         "MATCMPL": "Complementi di matematica", "INF": "Informatica", "SISTRETI": "Sistemi e reti",
         "SISRETI": "Sistemi e reti", "TPSIT": "TPSIT", "TELECOM": "Telecomunicazioni", "TEL": "Telecomunicazioni",
-        "SCMOT": "Scienze motorie", "REL": "Religione", "DIR": "Diritto", "GEO": "Geografia",
+        "SCMOT": "Scienze motorie", "REL": "Religione", "IRC": "Religione", "RC": "Religione", "RELALT": "Religione", "DIR": "Diritto", "GEO": "Geografia",
         "FIS": "Fisica", "CHIM": "Chimica", "STA": "Scienze e tecnologie applicate", "TTRG": "Tecnologie grafiche",
         "SCSPERF": "Fisica", "SCSPERC": "Chimica", "SCSPERST": "Scienze della terra", "SUPPL": "Supplenza",
         "GPRO": "Gestione progetto", "ELTELN": "Elettrotecnica", "SISTEL": "Sistemi elettronici", "TPSE": "TPSE"
@@ -47,6 +47,19 @@ public enum SubjectNames {
         if upper.hasPrefix("TECNOLOGIE E PROGETTAZIONE") || upper.contains("PROGETTAZIONE DI SISTEMI INFORMATICI") { return "TPSIT" }
         let lower = upper.lowercased()
         return lower.prefix(1).uppercased() + lower.dropFirst()
+    }
+
+    /// Sigle dell'ora di religione (solo lettere): "REL", "IRC", "I.R.C.", "RC", "REL/ALT".
+    private static let religionKeys: Set<String> = ["REL", "IRC", "RC", "RELALT", "IRCALT", "RELCATT"]
+
+    /// Ora di religione cattolica, comunque sia scritta: nome dell'app ("Religione"), nome di ClasseViva
+    /// ("RELIGIONE CATTOLICA", "I.R.C.") o sigla dell'orario ("REL", "IRC", "REL/ALT").
+    /// Da usare al posto dei confronti con "Religione": esclusione dai voti e conteggio delle ore.
+    public static func isReligion(_ value: String) -> Bool {
+        let upper = value.uppercased().trimmingCharacters(in: .whitespaces)
+        if upper.hasPrefix("RELIGION") || upper.hasPrefix("IRC ") { return true }
+        if base(value).uppercased().hasPrefix("RELIGION") { return true }
+        return religionKeys.contains(key(value))
     }
 
     /// Materia "di base" per colori e raggruppamenti: il laboratorio ha il colore della teoria.

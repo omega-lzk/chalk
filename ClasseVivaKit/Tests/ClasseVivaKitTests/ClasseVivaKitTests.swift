@@ -244,19 +244,19 @@ struct InsightsTests {
         let stats = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable)
         #expect(stats.heldHours == 6)
         #expect(stats.hoursByAbsence[11] == 3) // tutto il giorno
-        #expect(stats.hoursByAbsence[12] == 1) // entrata alla 2ª, evtValue assente
-        #expect(stats.absentHours == 4)
+        // Entrata alla 2ª senza evtValue: non si sa se la 2ª è persa, quindi si conta (prudenza): 2 ore, stimate.
+        #expect(stats.hoursByAbsence[12] == 2)
+        #expect(stats.estimatedAbsences == [12])
+        #expect(stats.absentHours == 5)
+        // Orario di prova da 5 ore: non plausibile come monte ore, quindi ripiego del PTOF (32 × 33).
         #expect(stats.annualHours == 1056)
         #expect(stats.maxAbsentHours == 264)
-        #expect(stats.ratioOfAnnual.map { ($0 * 1000).rounded(.down) } == 3) // 4/1056 = 0,37 %
-        // Senza monte ore d'istituto: dall'orario (5 ore a settimana × 33).
-        let fromTimetable = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable, annualHours: nil)
-        #expect(fromTimetable.annualHours == 5 * 33)
-        #expect(fromTimetable.maxAbsentHours == 41)
+        #expect(stats.ratioOfAnnual.map { ($0 * 1000).rounded(.down) } == 4) // 5/1056 = 0,47 %
         // Esce durante l'IRC: il regolamento fissa il limite a 256 ore.
         let leavingIRC = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable,
-                                      annualHours: AbsenceStats.instituteAnnualHoursLeavingIRC)
+                                      annualHours: 1024, excludingReligion: true)
         #expect(leavingIRC.maxAbsentHours == 256)
+        #expect(AbsenceStats(absences: absences, lessons: lessons, timetable: timetable, excludingReligion: true).annualHours == 1024)
     }
 
     /// Chi esce durante l'IRC: l'ora di religione non è né svolta né persa.
@@ -271,8 +271,7 @@ struct InsightsTests {
         let absences = try! JSONDecoder().decode([Absence].self, from: Data(json.utf8))
         let attends = AbsenceStats(absences: absences, lessons: lessons, timetable: nil)
         #expect(attends.absentHours == 3)
-        let leaving = AbsenceStats(absences: absences, lessons: lessons, timetable: nil,
-                                   annualHours: AbsenceStats.instituteAnnualHoursLeavingIRC, excludingReligion: true)
+        let leaving = AbsenceStats(absences: absences, lessons: lessons, timetable: nil, excludingReligion: true)
         #expect(leaving.absentHours == 2)
         #expect(leaving.heldHours == 2)
     }
