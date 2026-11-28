@@ -272,6 +272,26 @@ struct AbsenceCountingTests {
         #expect(stats.isEstimated)
     }
 
+    @Test func dayWithoutTimetableOrSignaturesNeverBelowAverage() {
+        // Mercoledì 8/10 fuori orario e senza firme; mercoledì 1/10 firmato solo {1, 2}. Le firme di un altro
+        // giorno non bastano: media per eccesso (11 ore / 2 giorni → 6), stimato. Senza la regola: 2.
+        let lessons = [lesson(1, "2025-10-01", 1), lesson(2, "2025-10-01", 2)]
+        let stats = AbsenceStats(absences: [event(1, "ABA0", "2025-10-08")], lessons: lessons, timetable: week)
+        #expect(stats.hoursByAbsence[1] == 6)
+        #expect(stats.isEstimated)
+    }
+
+    @Test func exitLeavingReligionPlanFromOtherDaysOnly() {
+        // Senza orario. Lunedì 6/10: 1-4 e 6 firmate, la 5ª è religione; lunedì 13/10 firmato 1-6.
+        // Chi esce durante religione, uscita alla 5ª con evtValue 3: il piano viene solo da un altro giorno,
+        // quindi non si toglie la religione da evtValue: 3. Prima: 3 − 1 = 2 (sottostima).
+        let day = (1...6).map { lesson($0, "2025-10-06", $0, $0 == 5 ? "RELIGIONE CATTOLICA" : "MATEMATICA") }
+        let other = (1...6).map { lesson(10 + $0, "2025-10-13", $0) }
+        let stats = AbsenceStats(absences: [event(1, "ABU0", "2025-10-06", hPos: 5, value: 3)], lessons: day + other,
+                                 timetable: nil, excludingReligion: true)
+        #expect(stats.hoursByAbsence[1] == 3)
+    }
+
     @Test func delayWithValue() {
         // Entrata alla 3ª con evtValue 2: coincide con l'orario (1ª e 2ª), non stimato.
         let ok = AbsenceStats(absences: [event(1, "ABR0", "2025-10-06", hPos: 3, value: 2)], lessons: fullMonday, timetable: week)
