@@ -36,7 +36,7 @@ Si parla in italiano.
   `ClasseVivaKit/.../Insights/SchoolDays.swift`, `PullMenuTracker.swift`. Spec e piano in `docs/superpowers/`.
 - **Orario**: PDF della circolare "orari" più recente in bacheca (allegato "…Classi…"); la classe viene dal `classDesc`
   di agenda/lezioni dello studente ("4C INFORMATICA" → "4C"). Quindi ogni studente vede la sua classe.
-- **Aggiornamenti**: all'apertura, al ritorno nell'app dopo più di 10 minuti, a mano; in background su iOS non prima di 6 ore
+- **Aggiornamenti**: all'apertura, al ritorno nell'app dopo più di 10 minuti, a mano; in background su iOS non prima di 2 ore
   (su Mac ogni 30 minuti).
 
 ## Accesso e CIE (deciso finora)
