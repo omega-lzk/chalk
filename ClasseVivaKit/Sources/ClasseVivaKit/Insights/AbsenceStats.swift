@@ -7,11 +7,15 @@ import Foundation
 /// Sottostimare è l'errore pericoloso (oltre il 25% del monte ore l'anno non è valido).
 /// Le ore contate per eccesso sono "stimate" (`estimatedAbsences`, `isEstimated`).
 ///
-/// Ore "del giorno": quelle firmate e quelle previste. Le previste vengono dall'orario; senza orario,
-/// dalle ore 1…N dove N è il massimo di ore firmate in quel giorno della settimana.
+/// Ore "del giorno": l'**unione** delle ore firmate e di quelle previste (non il massimo dei due conteggi:
+/// se le due liste non coincidono, ogni ora che compare in una sola va contata). Le previste vengono
+/// dall'orario e dalle ore firmate negli altri giorni con lo stesso giorno della settimana (si prende
+/// quello con più ore); senza orario, solo da queste ultime.
 ///
-/// - Assenza (ABA0): il massimo fra ore firmate e ore previste. Se non c'è nessuna delle due, le ore
-///   medie giornaliere dell'orario (per eccesso) o 7, e il dato è stimato.
+/// - Assenza (ABA0): l'unione delle ore firmate e previste; stimata se le firme non coprono tutte le
+///   ore previste. Se il giorno non è noto (nessuna firma né ora prevista), oppure ha solo firme, non
+///   compare nell'orario e ne ha meno di un giorno medio: almeno le ore medie giornaliere dell'orario
+///   (per eccesso) o 7, e il dato è stimato.
 /// - Entrata in ritardo (ABR0) e uscita anticipata (ABU0):
 ///   - con `evtValue` e `evtHPos`: il massimo fra `evtValue` e le ore prima dell'ingresso
 ///     (o dall'ora di uscita in poi) calcolate sul giorno;
@@ -71,27 +75,34 @@ public struct AbsenceStats: Sendable, Equatable {
             timetable: timetable, classDesc: lessons.lazy.compactMap(\.classDesc).first, lastValid: nil, manual: nil
         ).total(leavingReligion: excludingReligion)
 
-        // Senza orario: per ogni giorno della settimana, il massimo di ore firmate in un giorno.
-        var signedMaxByWeekday: [Int: Int] = [:]
-        if timetable == nil {
-            for (day, hours) in signedByDay {
-                guard let date = CVDate.day(day) else { continue }
-                let weekday = cal.component(.weekday, from: date)
-                signedMaxByWeekday[weekday] = max(signedMaxByWeekday[weekday] ?? 0, hours.count)
-            }
+        // Per ogni giorno della settimana, le ore firmate di ogni giorno (con o senza orario).
+        var signedByWeekday: [Int: [String: Set<Int>]] = [:]
+        for (day, hours) in signedByDay {
+            guard let date = CVDate.day(day) else { continue }
+            signedByWeekday[cal.component(.weekday, from: date), default: [:]][day] = hours
         }
 
-        /// Ore previste quel giorno: dall'orario, altrimenti 1…N dalle firme degli altri giorni.
+        /// Ore firmate negli ALTRI giorni con lo stesso giorno della settimana: quelle del giorno più pieno
+        /// (a parità di ore, l'unione), perché un'assenza intera con poche firme non è un giorno corto.
+        func otherDaysSigned(_ absence: Absence) -> Set<Int> {
+            guard let date = absence.date else { return [] }
+            let others = (signedByWeekday[cal.component(.weekday, from: date)] ?? [:])
+                .filter { $0.key != absence.evtDate }.values
+            guard let most = others.map(\.count).max() else { return [] }
+            return others.filter { $0.count == most }.reduce(into: Set<Int>()) { $0.formUnion($1) }
+        }
+
+        /// Ore previste quel giorno: dall'orario e dalle firme degli altri giorni con lo stesso giorno della settimana.
         func planned(_ absence: Absence) -> Set<Int> {
             guard let date = absence.date else { return [] }
-            let weekday = cal.component(.weekday, from: date)
+            var hours = otherDaysSigned(absence)
             if let timetable {
-                return Set(timetable.slots(on: weekday)
+                let weekday = cal.component(.weekday, from: date)
+                hours.formUnion(timetable.slots(on: weekday)
                     .filter { !(excludingReligion && $0.isReligion) }
                     .flatMap(\.hours))
             }
-            let count = signedMaxByWeekday[weekday] ?? 0
-            return count > 0 ? Set(1...count) : []
+            return hours
         }
 
         /// Ore medie di un giorno di scuola, per eccesso: per i giorni di cui non si sa nulla.
@@ -109,11 +120,11 @@ public struct AbsenceStats: Sendable, Equatable {
             let signed = signedByDay[absence.evtDate] ?? []
             let plan = planned(absence)
             let knowsDay = !signed.isEmpty || !plan.isEmpty
-            /// Ore del giorno che soddisfano `filter`: il massimo fra firmate e previste
+            /// Ore del giorno che soddisfano `filter`: l'unione di firmate e previste
             /// (giorno sconosciuto: le ore 1…media).
             func count(_ filter: (Int) -> Bool) -> Int {
                 guard knowsDay else { return (1...averageDay).filter(filter).count }
-                return max(signed.filter(filter).count, plan.filter(filter).count)
+                return signed.union(plan).filter(filter).count
             }
             /// Religione firmata quel giorno nelle ore considerate (solo per chi esce).
             func religion(_ filter: (Int) -> Bool) -> Int { (religionByDay[absence.evtDate] ?? []).filter(filter).count }
@@ -122,9 +133,16 @@ public struct AbsenceStats: Sendable, Equatable {
             var isEstimate = false
             switch absence.kind {
             case .absence:
-                hours = count { _ in true }
-                // Confermato solo se le firme coprono almeno le ore previste.
-                isEstimate = signed.isEmpty || plan.count > signed.count
+                var counted = count { _ in true }
+                // Confermato solo se le firme coprono tutte le ore previste.
+                isEstimate = signed.isEmpty || !plan.isSubset(of: signed)
+                // Giorno con sole firme (né orario né altri giorni uguali) e meno ore di un giorno medio:
+                // potrebbero mancare firme, quindi almeno la media per eccesso, stimato.
+                if plan.isEmpty && !signed.isEmpty && timetable != nil && signed.count < averageDay {
+                    counted = averageDay
+                    isEstimate = true
+                }
+                hours = counted
             case .delay, .exit:
                 let isDelay = absence.kind == .delay
                 if let pos = absence.evtHPos {
