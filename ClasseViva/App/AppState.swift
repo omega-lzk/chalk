@@ -383,7 +383,7 @@ final class AppState {
             lastError = nil
             await loadNoticeReplies()
         } catch {
-            Log.app.error("aggiornamento fallito: \(error.localizedDescription, privacy: .public)")
+            Log.write(.app, .error, "aggiornamento fallito: \(error.localizedDescription)")
             lastError = error.localizedDescription
             if case ClasseVivaError.invalidCredentials = error {
                 await logout(removeCalendars: false)
@@ -405,10 +405,10 @@ final class AppState {
             let timetable = try await Task.detached(priority: .utility) {
                 try TimetableParser.parse(url: file, classDesc: classDesc)
             }.value
-            Log.app.info("orario \(timetable.className, privacy: .public): \(timetable.weeklyHours, privacy: .public) ore")
+            Log.write(.app, .info, "orario: \(timetable.weeklyHours) ore")
             return timetable
         } catch {
-            Log.app.error("orario non disponibile: \(String(describing: error), privacy: .public)")
+            Log.write(.app, .error, "orario non disponibile: \(String(describing: error))")
             return nil
         }
     }
@@ -469,7 +469,7 @@ final class AppState {
                 sourceID: defaults.string(forKey: Prefs.calendarSourceID))
             calendarError = nil
         } catch {
-            Log.sync.error("sync calendario fallita: \(error.localizedDescription, privacy: .public)")
+            Log.write(.sync, .error, "sync calendario fallita: \(error.localizedDescription)")
             calendarError = error.localizedDescription
         }
     }
@@ -533,7 +533,7 @@ final class AppState {
         do {
             try BGTaskScheduler.shared.submit(request)
         } catch {
-            Log.app.error("aggiornamento in background non programmato: \(error.localizedDescription, privacy: .public)")
+            Log.write(.app, .error, "aggiornamento in background non programmato: \(error.localizedDescription)")
         }
     }
 
@@ -663,7 +663,7 @@ final class AppState {
             snapshot.classroomUpdatedAt = .now
             persist(snapshot)
             classroomError = nil
-            Log.app.info("classroom: \(tasks.count, privacy: .public) compiti")
+            Log.write(.app, .info, "classroom: \(tasks.count) compiti")
         } catch GoogleAuthError.notConnected {
             // Accesso revocato: si ricollega da capo.
             GoogleOAuth.forget()
@@ -817,7 +817,7 @@ final class AppState {
             librettoConfig = nil
             librettoError = LibrettoError.webSessionExpired.localizedDescription
         } catch {
-            Log.app.error("libretto web: \(error.localizedDescription, privacy: .public)")
+            Log.write(.app, .error, "libretto web: \(error.localizedDescription)")
             librettoConfig = nil
             librettoError = error.localizedDescription
         }

@@ -116,6 +116,15 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 - Un interruttore per tipo in Impostazioni › Notifiche. Toccando la notifica si apre la sezione giusta.
 - Spec in `docs/superpowers/specs/2026-11-28-notifiche-design.md`.
 
+### Segnala un problema e versione nuova (iPhone e iPad)
+- **Segnala un problema** nelle Impostazioni: campo "Cosa è successo?", diagnostica in sola lettura (versione, build,
+  commit, modello, iOS, stato, ultime 100 righe del registro), Invia e Copia. Niente nome, scuola, classe, voti, ID.
+- I log passano dal `Redactor` (ID, email, token → `•`/`#`) e su iOS finiscono anche in un registro circolare
+  (300 righe, 7 giorni).
+- **Versione nuova:** l'app legge `source.json` del repository pubblico `omega-lzk/classeviva-app` al massimo una volta
+  al giorno; riga "Versione … disponibile" nelle Impostazioni e pallino sull'ingranaggio. Build = numero del run.
+  Come pubblicare: `docs/pubblicazione.md`.
+
 ## 4. Tema scuro
 
 - Tutti i colori dell'app hanno una variante scura, che è quella principale: materie, voti, stati e colore principale.

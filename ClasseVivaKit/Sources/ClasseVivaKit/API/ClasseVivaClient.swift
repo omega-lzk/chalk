@@ -78,7 +78,7 @@ public actor ClasseVivaClient {
         var request = baseRequest(path: "auth/login", method: "POST")
         request.httpBody = try JSONEncoder().encode(LoginRequest(uid: credentials.uid, pass: credentials.password))
         let (data, response) = try await send(request, urlSession: urlSession)
-        Log.api.info("login → \(response.statusCode, privacy: .public)")
+        Log.write(.api, .info, "login → \(response.statusCode)")
         switch response.statusCode {
         case 200..<300:
             if let session = try? JSONDecoder().decode(Session.self, from: data) { return session }
@@ -120,7 +120,7 @@ public actor ClasseVivaClient {
         } catch let error as ClasseVivaError {
             throw error
         } catch {
-            Log.api.error("rete: \(error.localizedDescription, privacy: .public)")
+            Log.write(.api, .error, "rete: \(error.localizedDescription)")
             throw ClasseVivaError.network(error.localizedDescription)
         }
     }
@@ -146,15 +146,15 @@ public actor ClasseVivaClient {
             let (data, response) = try await Self.send(request, urlSession: urlSession)
             switch response.statusCode {
             case 200..<300:
-                Log.api.debug("\(method, privacy: .public) \(path, privacy: .public) → \(response.statusCode, privacy: .public) (\(data.count, privacy: .public) byte)")
+                Log.write(.api, .debug, "\(method) \(path) → \(response.statusCode) (\(data.count) byte)")
                 Self.dump(data, path: path, contentType: response.value(forHTTPHeaderField: "Content-Type"))
                 return data
             case 401 where attempt == 0:
-                Log.api.info("\(path, privacy: .public) → 401, rinnovo il token")
+                Log.write(.api, .info, "\(path) → 401, rinnovo il token")
                 session = try await relogin()
             default:
                 let message = Self.serverMessage(data)
-                Log.api.error("\(method, privacy: .public) \(path, privacy: .public) → \(response.statusCode, privacy: .public): \(message ?? "-", privacy: .public)")
+                Log.write(.api, .error, "\(method) \(path) → \(response.statusCode): \(message ?? "-")")
                 throw ClasseVivaError.http(status: response.statusCode, message: message)
             }
         }
@@ -182,7 +182,7 @@ public actor ClasseVivaClient {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
-            Log.api.error("decodifica \(path, privacy: .public): \(String(describing: error), privacy: .public)")
+            Log.write(.api, .error, "decodifica \(path): \(String(describing: error))")
             throw ClasseVivaError.decoding(path.split(separator: "/").first.map(String.init) ?? path)
         }
     }

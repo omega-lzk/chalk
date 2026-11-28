@@ -85,6 +85,7 @@ struct MainView: View {
     /// In basso c'è la barra delle schede.
     private static let bannerEdge = Edge.top
     @Environment(\.isCompact) private var isCompact
+    @Environment(UpdateModel.self) private var updates: UpdateModel?
     @State private var showSettings = false
     @State private var phoneTab: PhoneTab = .section(.tomorrow)
     @State private var morePath: [AppSection] = []
@@ -140,7 +141,7 @@ struct MainView: View {
                         }
                         Section {
                             Button { showSettings = true } label: {
-                                Label("Impostazioni", systemImage: "gearshape")
+                                SettingsLabel()
                             }
                         }
                     }
@@ -152,7 +153,7 @@ struct MainView: View {
                 }
                 .refreshable { await state.refresh() }
             }
-            .badge(Self.moreSections.reduce(0) { $0 + badge(for: $1) })
+            .badge(Self.moreSections.reduce(0) { $0 + badge(for: $1) } + (updates?.available != nil ? 1 : 0))
         }
         // Le scorciatoie (es. i riquadri di "Domani") cambiano `state.section`: si apre la scheda giusta.
         .onChange(of: state.section, initial: true) { _, section in
@@ -175,7 +176,7 @@ struct MainView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Impostazioni", systemImage: "gearshape") { showSettings = true }
+                        Button { showSettings = true } label: { SettingsLabel() }
                     }
                 }
         }

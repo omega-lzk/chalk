@@ -18,6 +18,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                UpdateSection()
                 NavigationLink {
                     CalendarSettings().navigationTitle("Calendario")
                 } label: {
@@ -38,6 +39,7 @@ struct SettingsView: View {
                 } label: {
                     Label("Account", systemImage: "person.crop.circle")
                 }
+                SupportSection()
             }
             .navigationTitle("Impostazioni")
             .toolbar {

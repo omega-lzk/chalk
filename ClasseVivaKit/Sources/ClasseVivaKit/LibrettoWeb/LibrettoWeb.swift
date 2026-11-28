@@ -331,18 +331,18 @@ public actor LibrettoWebClient {
             ClasseVivaClient.dump(data, path: "w1-\(method)-\(path)", contentType: response.value(forHTTPHeaderField: "Content-Type"))
             switch response.statusCode {
             case 200..<300:
-                Log.api.info("libretto \(method, privacy: .public) \(path, privacy: .public) → \(response.statusCode, privacy: .public)")
+                Log.write(.api, .info, "libretto \(method) \(path) → \(response.statusCode)")
                 return data
             case 401 where webSession != nil, 403 where webSession != nil:
                 // Con CIE non si può rifare il login da soli: serve un nuovo accesso dall'utente.
                 loggedIn = false
                 throw LibrettoError.webSessionExpired
             case 401 where attempt == 0, 403 where attempt == 0:
-                Log.api.info("libretto \(path, privacy: .public) → \(response.statusCode, privacy: .public), rifaccio il login web")
+                Log.write(.api, .info, "libretto \(path) → \(response.statusCode), rifaccio il login web")
                 try await login()
             default:
                 let message = Self.message(in: data)
-                Log.api.error("libretto \(method, privacy: .public) \(path, privacy: .public) → \(response.statusCode, privacy: .public): \(message ?? "-", privacy: .public)")
+                Log.write(.api, .error, "libretto \(method) \(path) → \(response.statusCode): \(message ?? "-")")
                 throw ClasseVivaError.http(status: response.statusCode, message: message)
             }
         }
@@ -357,7 +357,7 @@ public actor LibrettoWebClient {
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         request.httpBody = Self.form(["uid": credentials.uid, "pwd": credentials.password, "cid": "", "pin": "", "target": ""])
         let (data, response) = try await send(request)
-        Log.api.info("login web → \(response.statusCode, privacy: .public)")
+        Log.write(.api, .info, "login web → \(response.statusCode)")
         guard (200..<300).contains(response.statusCode) else {
             throw ClasseVivaError.http(status: response.statusCode, message: Self.message(in: data))
         }
