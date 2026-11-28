@@ -54,7 +54,8 @@ enum AppSection: String, CaseIterable, Identifiable {
     }
 }
 
-/// Ora di religione cattolica: chi esce da scuola ha un monte ore (e un limite di assenze) più basso.
+/// Ora di religione cattolica: chi esce da scuola ha un monte ore (e un limite di assenze) più basso
+/// (vedi `AnnualHours.total(leavingReligion:)`).
 enum IRCChoice: String, CaseIterable, Identifiable {
     case attends, alternative, leaves
 
@@ -70,10 +71,6 @@ enum IRCChoice: String, CaseIterable, Identifiable {
 
     /// Chi non si avvale della religione.
     var isNonAdherent: Bool { self != .attends }
-
-    var annualHours: Int {
-        self == .leaves ? AbsenceStats.instituteAnnualHoursLeavingIRC : AbsenceStats.instituteAnnualHours
-    }
 }
 
 enum Phase: Equatable {
@@ -93,6 +90,10 @@ enum Prefs {
     static let googleClientSecret = "googleClientSecret"
     static let ircChoice = "ircChoice"
     static let showSupportLessons = "showSupportLessons"
+    /// Monte ore scritto a mano (0 = automatico, dall'orario).
+    static let customAnnualHours = "customAnnualHours"
+    /// Ultime ore settimanali valide lette dall'orario (`AnnualHours.Record` in JSON).
+    static let lastWeeklyHours = "lastWeeklyHours"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
@@ -136,6 +137,14 @@ final class AppState {
         }
     }
 
+    /// Monte ore scritto a mano (Impostazioni, solo iOS); `nil` = automatico.
+    var customAnnualHours: Int? {
+        didSet {
+            defaults.set(customAnnualHours ?? 0, forKey: Prefs.customAnnualHours)
+            rebuildDerived()
+        }
+    }
+
     // Classroom
     var classroomEmail: String?
     var classroomError: String?
@@ -151,6 +160,16 @@ final class AppState {
     // Dati derivati, ricalcolati quando cambia lo snapshot.
     private(set) var resolver = SubjectResolver(timetable: nil, lessons: [])
     private(set) var absenceStats = AbsenceStats(absences: [], lessons: [], timetable: nil)
+    /// Monte ore usato per le assenze: dall'orario, dall'ultimo valido, indovinato o scritto a mano.
+    private(set) var annualHours = AnnualHours.resolve(timetable: nil, classDesc: nil, lastValid: nil, manual: nil)
+    /// Ultime ore settimanali valide della classe: servono quando l'orario non si legge.
+    @ObservationIgnored private var lastValidWeeklyHours: AnnualHours.Record?
+
+    /// Monte ore automatico (senza quello scritto a mano), per le Impostazioni.
+    var automaticAnnualHours: AnnualHours {
+        AnnualHours.resolve(timetable: snapshot.timetable, classDesc: snapshot.classDesc,
+                            lastValid: lastValidWeeklyHours, manual: nil)
+    }
     /// Agenda e compiti per giorno (mezzanotte): le viste li chiedono giorno per giorno a ogni ridisegno.
     private(set) var agendaByDay: [Date: [AgendaEvent]] = [:]
     private(set) var tasksByDay: [Date: [ClassroomTask]] = [:]
@@ -194,6 +213,12 @@ final class AppState {
         isDemo = demo
         isAutotest = demo && AppState.launchedInAutotest
         Prefs.register()
+        if !demo {
+            lastValidWeeklyHours = defaults.data(forKey: Prefs.lastWeeklyHours)
+                .flatMap { try? JSONDecoder().decode(AnnualHours.Record.self, from: $0) }
+            let custom = defaults.integer(forKey: Prefs.customAnnualHours)
+            customAnnualHours = custom > 0 ? custom : nil
+        }
         ircChoice = defaults.string(forKey: Prefs.ircChoice).flatMap { IRCChoice(rawValue: $0) } ?? .attends
         showSupportLessons = defaults.bool(forKey: Prefs.showSupportLessons)
         if demo { return }
@@ -383,8 +408,19 @@ final class AppState {
 
     private func rebuildDerived() {
         resolver = SubjectResolver(timetable: snapshot.timetable, lessons: snapshot.yearLessons)
-        absenceStats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: snapshot.timetable,
-                                    annualHours: ircChoice.annualHours, excludingReligion: ircChoice == .leaves)
+        let classDesc = snapshot.classDesc
+        annualHours = AnnualHours.resolve(timetable: snapshot.timetable, classDesc: classDesc,
+                                          lastValid: lastValidWeeklyHours, manual: customAnnualHours)
+        if let record = annualHours.record, record != lastValidWeeklyHours, !isDemo,
+           let data = try? JSONEncoder().encode(record) {
+            lastValidWeeklyHours = record
+            defaults.set(data, forKey: Prefs.lastWeeklyHours)
+        }
+        // L'orario di un'altra classe non dice quali ore ha perso lo studente.
+        let classTimetable = snapshot.timetable.flatMap { AnnualHours.matchesClass($0, classDesc: classDesc) ? $0 : nil }
+        let leaves = ircChoice == .leaves
+        absenceStats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: classTimetable,
+                                    annualHours: annualHours.total(leavingReligion: leaves), excludingReligion: leaves)
         subjectCache = [:]
         let cal = CVDate.calendar
         agendaByDay = Dictionary(grouping: snapshot.agenda.filter { $0.begin != nil }) { cal.startOfDay(for: $0.begin!) }
@@ -591,7 +627,7 @@ final class AppState {
     // MARK: Presa visione e adesione
 
     /// Voti senza religione: la sezione Voti e le medie la escludono sempre (si valuta con un giudizio).
-    var grades: [Grade] { snapshot.grades.filter { SubjectNames.base($0.subject) != "Religione" } }
+    var grades: [Grade] { snapshot.grades.filter { !SubjectNames.isReligion($0.subject) } }
 
     /// Ancora da confermare: manca la presa visione (o l'adesione, se è l'unica cosa che la circolare chiede).
     func needsConfirmation(_ notice: Notice) -> Bool {
