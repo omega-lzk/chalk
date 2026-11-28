@@ -8,8 +8,9 @@ import Foundation
 /// quel giorno (senza le ore di sola religione per chi esce). Le firme non aggiungono mai ore fuori
 /// dall'orario, e se il docente non ha firmato il conto resta lo stesso.
 /// - Assenza (ABA0): tutte le ore dell'orario del giorno.
-/// - Entrata in ritardo (ABR0) alla Nª ora: le ore dell'orario prima della Nª.
-/// - Uscita anticipata (ABU0) dalla Nª ora: le ore dell'orario dalla Nª in poi.
+/// - Entrata in ritardo (ABR0) alla Nª ora: le ore dell'orario prima della Nª, almeno 1 (l'ingresso dopo
+///   le 8:30 fa perdere la 1ª ora); con `evtValue`, il maggiore dei due, entro le ore del giorno.
+/// - Uscita anticipata (ABU0) dalla Nª ora: le ore dell'orario dalla Nª in poi; con `evtValue`, il maggiore.
 /// - Senza `evtHPos` ma con `evtValue`: `evtValue`, al massimo le ore del giorno. Senza nessuno dei due:
 ///   le ore del giorno meno una (stimato).
 /// - Ritardo breve (ABR1): nessuna ora persa.
@@ -99,6 +100,14 @@ public struct AbsenceStats: Sendable, Equatable {
                 .flatMap(\.hours))
         }
 
+        /// Ore di sola religione dell'orario in quel giorno (solo per chi esce): non sono sue, ma il numero
+        /// del registro (`evtValue`) può includerle.
+        func timetableReligion(_ absence: Absence, plan: Set<Int>) -> Set<Int> {
+            guard excludingReligion, let timetable, let date = absence.date else { return [] }
+            return Set(timetable.slots(on: cal.component(.weekday, from: date)).filter(\.isReligion).flatMap(\.hours))
+                .subtracting(plan)
+        }
+
         /// Ore medie di un giorno di scuola, per eccesso: per i giorni di cui non si sa nulla.
         let averageDay: Int = {
             guard let timetable, !timetable.weekdays.isEmpty else { return Self.fallbackDailyHours }
@@ -132,9 +141,14 @@ public struct AbsenceStats: Sendable, Equatable {
                     let isDelay = absence.kind == .delay
                     if let pos = absence.evtHPos {
                         let missed: (Int) -> Bool = isDelay ? { $0 < pos } : { $0 >= pos }
-                        hours = planned(missed)
-                        // Stimato se il registro non conferma il numero (assente o diverso, tolta la religione firmata).
-                        let official = absence.evtValue.map { max(0, $0 - religion(missed)) }
+                        var computed = planned(missed)
+                        // Un'entrata o un'uscita in un'ora dell'orario perde almeno un'ora:
+                        // l'ingresso dopo le 8:30 fa perdere la 1ª ora (regolamento, punto 4).
+                        if ttPlan.contains(pos) { computed = max(computed, 1) }
+                        // Il numero del registro conta se è dentro le ore del giorno (tolta la religione, firmata o dell'orario).
+                        let religionHours = max(religion(missed), timetableReligion(absence, plan: ttPlan).filter(missed).count)
+                        let official = absence.evtValue.map { max(0, $0 - religionHours) }
+                        hours = min(max(computed, official ?? 0), ttPlan.count)
                         isEstimate = official != hours
                     } else if let value = absence.evtValue {
                         hours = min(value, ttPlan.count)
