@@ -66,7 +66,27 @@ Per `NSRegularExpression` o JavaScript:
   scegliere il profilo (`ClasseVivaError.multipleProfiles`). Va controllato con un account genitore vero prima di
   contarci.
 
-## 4. Quando cambia il numero
+## 4. Richieste di rete (nessuna API JSON)
+
+Controllato con il registro delle richieste di Chrome, ricaricando la pagina, e leggendo il suo JavaScript.
+
+- All'apertura c'è **una sola richiesta di dati**: `GET /tic/app/default/consultasingolo.php`, senza parametri, con i
+  cookie della sessione. Tutte le altre sono CSS, script, immagini e font. Nessuna richiesta XHR o fetch, nessun JSON.
+- Il numero arriva solo dentro quell'HTML. Il tab Sintetica non carica niente: mostra la tabella `.group_sintesi`, che
+  c'è già nella pagina.
+- Il JavaScript della pagina fa richieste solo dopo un clic, e nessuna porta il numero:
+
+| Quando | Richiesta | Che cosa fa |
+|---|---|---|
+| clic su Eventi / Sintetica / Calendario | `GET consultasingolo_switch.php?osv=eventi\|sintesi\|calendario` | risposta non usata (il sito ricorda il tab) |
+| clic su un evento | `GET consultasingolo_info.php?id_ori=…` | HTML della finestra "Info Evento" |
+| stampa | `POST stampa_certificato.php` (`ope=RPT`, studente, report, `dal`, `al`, …) | genera una stampa |
+| giustificazione | `regassenzeins_giu.php` | **scrive** una giustificazione: l'app non deve mai chiamarlo da qui |
+
+- L'altra fonte ufficiale con lo stesso totale è la stampa "Asz. Materie" (`tools/app/default/stampacy.php`,
+  report `RegistroOreStudente_master`). È un PDF allegato, con parametri firmati dal server, non JSON.
+
+## 5. Quando cambia il numero
 
 - Contiene solo le ore **firmate** dai docenti in cui lo studente era fuori: assenza, entrata dopo l'ora, uscita prima.
   È stato verificato materia per materia con la stampa "Asz. Materie", un PDF allegato generato da
