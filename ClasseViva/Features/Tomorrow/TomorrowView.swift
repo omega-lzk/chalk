@@ -395,7 +395,7 @@ private struct StatsStrip: View {
 
     var body: some View {
         let average = state.grades.generalAverage
-        let stats = state.absenceStats
+        let official = state.officialAbsence
         let unread = state.snapshot.notices.filter { !$0.isRead }.count
         let lastGrade = state.grades.first
 
@@ -406,8 +406,8 @@ private struct StatsStrip: View {
                     Stat(value: lastGrade.displayValue ?? "–", label: "Ultimo voto · \(lastGrade.subject)",
                          tint: Palette.grade(lastGrade.decimalValue)) { state.section = .grades }
                 }
-                Stat(value: stats.ratioOfAnnual.map(Fmt.percent) ?? "\(stats.absentHours) h", label: "Assenze",
-                     tint: Palette.absenceTint(stats.ratioOfAnnual)) { state.section = .absences }
+                Stat(value: official.map { Fmt.percent($0.ratio) } ?? "–", label: "Assenze",
+                     tint: Palette.absenceTint(official?.ratio)) { state.section = .absences }
                 Stat(value: "\(unread)", label: "Circolari nuove", tint: unread > 0 ? .accentColor : .secondary) { state.section = .noticeboard }
             }
         }

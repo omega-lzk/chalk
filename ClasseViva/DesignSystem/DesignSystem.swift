@@ -119,6 +119,16 @@ enum Fmt {
         return truncated.formatted(.percent.precision(.fractionLength(1)).locale(locale))
     }
 
+    /// Ore di assenza ufficiali: "142" oppure "12,5" se il registro dà un decimale.
+    static func hours(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+    }
+
+    /// "27/11"
+    static func shortDay(_ date: Date) -> String {
+        date.formatted(Self.date.day().month(.twoDigits))
+    }
+
     static func weekdayShort(_ date: Date) -> String {
         date.formatted(Self.date.weekday(.abbreviated)).capitalizedFirst
     }
