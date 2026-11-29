@@ -37,3 +37,17 @@ struct OfficialAbsenceSummaryTests {
         #expect(read.isFromToday(now: date(2026, 11, 27, 23), calendar: cal))
     }
 }
+
+@Suite("Codice genitore")
+struct ParentCodeTests {
+    @Test func parentCodesStartWithG() {
+        #expect(ParentCode.isParent("G1234567X"))
+        #expect(ParentCode.isParent("g1234567x"))
+        #expect(ParentCode.isParent(" G1234567X"))
+    }
+
+    @Test func studentCodesAreNotParents() {
+        #expect(ParentCode.isParent("S1234567X") == false)
+        #expect(ParentCode.isParent("") == false)
+    }
+}

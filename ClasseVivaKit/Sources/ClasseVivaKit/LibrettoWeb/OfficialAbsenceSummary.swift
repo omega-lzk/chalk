@@ -24,3 +24,11 @@ public struct OfficialAbsenceSummary: Sendable, Equatable {
         calendar.isDate(readAt, inSameDayAs: now)
     }
 }
+
+/// Codice utente di un genitore ("G…"): per i genitori il numero non è verificato e non si legge.
+public enum ParentCode {
+    public static func isParent(_ uid: String) -> Bool {
+        guard let first = uid.trimmingCharacters(in: .whitespaces).first else { return false }
+        return first == "G" || first == "g"
+    }
+}

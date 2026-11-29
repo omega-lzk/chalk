@@ -251,6 +251,7 @@ public actor LibrettoWebClient {
     static let loginURL = URL(string: "https://web.spaggiari.eu/auth-p7/app/default/AuthApi4.php?a=aLoginPwd")!
     static let baseURL = URL(string: "https://web.spaggiari.eu/rest/w1/")!
     static let sinteticaURL = URL(string: "https://web.spaggiari.eu/tic/app/default/consultasingolo.php")!
+    static let menuURL = URL(string: "https://web.spaggiari.eu/home/app/default/menu_webinfoschool_studenti.php")!
     static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
 
     private let urlSession: URLSession
@@ -323,22 +324,25 @@ public actor LibrettoWebClient {
             try await login()
             didLogin = true
         }
-        var page = try await fetchSintetica()
+        var page = try await fetchPage(Self.sinteticaURL)
         if page.isLogin {
             loggedIn = false
             if webSession != nil { throw LibrettoError.webSessionExpired }
-            // Appena fatto il login e la pagina è ancora il login: un secondo tentativo non servirebbe.
-            if didLogin {
-                Log.write(.api, .error, "sintetica: login web senza effetto")
-                return nil
+            if !didLogin {
+                Log.write(.api, .info, "sintetica: sessione scaduta, rifaccio il login web")
+                try await login()
+                page = try await fetchPage(Self.sinteticaURL)
             }
-            Log.write(.api, .info, "sintetica: sessione scaduta, rifaccio il login web")
-            try await login()
-            page = try await fetchSintetica()
             if page.isLogin {
-                loggedIn = false
-                Log.write(.api, .error, "sintetica: login web senza effetto")
-                return nil
+                // Subito dopo un login riuscito: un GET (in lettura) del menu studenti, poi la Sintetica una volta.
+                Log.write(.api, .info, "sintetica: ancora il login, apro il menu studenti")
+                _ = try await fetchPage(Self.menuURL)
+                page = try await fetchPage(Self.sinteticaURL)
+                if page.isLogin {
+                    loggedIn = false
+                    Log.write(.api, .error, "sintetica: login web senza effetto")
+                    return nil
+                }
             }
         }
         guard let hours = SinteticaPage.parse(html: page.html) else {
@@ -348,13 +352,13 @@ public actor LibrettoWebClient {
         return OfficialAbsenceHours(hours: hours, readAt: .now)
     }
 
-    private func fetchSintetica() async throws -> (html: String, isLogin: Bool) {
-        var request = URLRequest(url: Self.sinteticaURL)
+    private func fetchPage(_ url: URL) async throws -> (html: String, isLogin: Bool) {
+        var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("text/html,application/xhtml+xml,*/*", forHTTPHeaderField: "Accept")
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         let (data, response) = try await send(request)
-        Log.write(.api, .info, "sintetica → \(response.statusCode)")
+        Log.write(.api, .info, "pagina web → \(response.statusCode)")
         guard (200..<300).contains(response.statusCode) else {
             throw ClasseVivaError.http(status: response.statusCode, message: nil)
         }

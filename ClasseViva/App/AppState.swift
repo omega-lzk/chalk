@@ -174,8 +174,12 @@ final class AppState {
     // Dati derivati, ricalcolati quando cambia lo snapshot.
     private(set) var resolver = SubjectResolver(timetable: nil, lessons: [])
     private(set) var absenceStats = AbsenceStats(absences: [], lessons: [], timetable: nil)
+    /// Il codice con cui si è entrati è di un genitore (inizia per G).
+    private(set) var isParentLogin = false
     /// Ore di assenza ufficiali del registro con limite e monte ore dell'utente; `nil` se mai lette (mai una stima).
     var officialAbsence: OfficialAbsenceSummary? {
+        // Con un accesso genitore il numero non è verificato: niente valori di un altro tipo di accesso.
+        guard parentCredentials == nil, !isParentLogin else { return nil }
         let leaves = ircChoice == .leaves
         return snapshot.officialAbsenceHours.map {
             OfficialAbsenceSummary($0, annualHours: AnnualHours.total(leavingReligion: leaves),
@@ -274,6 +278,7 @@ final class AppState {
             phase = .loggedOut
             return
         }
+        isParentLogin = ParentCode.isParent(credentials.uid)
         await client.restore(credentials: credentials, session: nil)
         phase = defaults.bool(forKey: Prefs.onboardingDone) ? .ready : .calendarOnboarding
         startScheduler()
@@ -337,6 +342,7 @@ final class AppState {
         let credentials = Credentials(uid: uid, password: password)
         let session = try await client.login(credentials)
         try KeychainStore.save(credentials)
+        isParentLogin = ParentCode.isParent(uid)
         snapshot = Snapshot()
         snapshot.studentName = session.displayName
         phase = defaults.bool(forKey: Prefs.onboardingDone) ? .ready : .calendarOnboarding
@@ -376,6 +382,7 @@ final class AppState {
         if removeCalendars, calendar.hasAccess { try? await calendar.removeCalendars() }
         defaults.removeObject(forKey: Prefs.onboardingDone)
         snapshot = Snapshot()
+        isParentLogin = false
         lastSyncReport = nil
         lastError = nil
         section = .tomorrow
@@ -433,12 +440,12 @@ final class AppState {
             next.updatedAt = now
             snapshot = next
             persist(next)
-            await refreshOfficialHours()
             #if os(iOS)
             await deliverNotifications(for: next)
             #endif
             lastError = nil
             await loadNoticeReplies()
+            await refreshOfficialHours()
         } catch {
             Log.write(.app, .error, "aggiornamento fallito: \(error.localizedDescription)")
             lastError = error.localizedDescription
@@ -457,7 +464,7 @@ final class AppState {
     /// se la pagina non risponde, non è più valida o non contiene il numero, resta l'ultimo valore ufficiale
     /// (con la sua data), mai 0 né una stima. Non si legge in demo né con l'account genitore (non verificato).
     private func refreshOfficialHours() async {
-        guard !isDemo, parentCredentials == nil, let credentials = KeychainStore.load(),
+        guard !isDemo, parentCredentials == nil, let credentials = KeychainStore.load(), !isParentLogin,
               let studentId = await client.session?.studentId else { return }
         // Con CIE/SPID vale la sessione del sito e `LibrettoWebClient` non rifà mai il login con la password.
         await libretto.useWebSession(cieSession)
