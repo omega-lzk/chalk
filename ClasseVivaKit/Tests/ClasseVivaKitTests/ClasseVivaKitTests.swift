@@ -644,3 +644,36 @@ struct TargetGradeTests {
         #expect(unweighted.targetGrade == TargetGrade(target: 6, grade: 7, count: 1))
     }
 }
+
+@Suite("Migliore materia")
+struct BestSubjectTests {
+    private func grades(_ values: [Double]) -> [Grade] {
+        let items = values.enumerated().map {
+            #"{"evtId":\#($0.offset + 1),"evtDate":"2025-10-10","subjectDesc":"MATEMATICA","decimalValue":\#($0.element),"weightFactor":100,"color":"green"}"#
+        }
+        return (try? JSONDecoder().decode([Grade].self, from: Data(("[" + items.joined(separator: ",") + "]").utf8))) ?? []
+    }
+
+    @Test func oneHighGradeDoesNotBeatManyGoodOnes() {
+        // Un solo 10 contro quattro 8: vince la materia con più voti.
+        #expect(BestSubject.index(in: [grades([10]), grades([8, 8, 8, 8])]) == 1)
+    }
+
+    @Test func fewerThanThreeGradesIsEnoughWhenNobodyHasThree() {
+        // Inizio periodo: nessuna ha 3 voti, si guardano tutte.
+        #expect(BestSubject.index(in: [grades([7, 7]), grades([9])]) == 1)
+    }
+
+    @Test func threeGradesIsEnough() {
+        #expect(BestSubject.index(in: [grades([9, 9]), grades([7, 7, 7])]) == 1)
+    }
+
+    @Test func tieKeepsTheFirst() {
+        #expect(BestSubject.index(in: [grades([8, 8, 8]), grades([8, 8, 8])]) == 0)
+    }
+
+    @Test func noGradesMeansNoBest() {
+        #expect(BestSubject.index(in: []) == nil)
+        #expect(BestSubject.index(in: [[], []]) == nil)
+    }
+}

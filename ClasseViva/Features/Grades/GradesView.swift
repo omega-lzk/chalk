@@ -137,7 +137,12 @@ private struct SummaryStrip: View {
     var body: some View {
         let overall = grades.generalAverage
         let graded = subjects.filter { $0.average != nil }
+        #if os(iOS)
+        // Solo le materie con almeno 3 voti: un solo 10 non basta per essere la migliore.
+        let best = BestSubject.index(in: graded.map(\.grades)).map { graded[$0] }
+        #else
         let best = graded.max { ($0.average ?? 0) < ($1.average ?? 0) }
+        #endif
         let below = graded.filter { ($0.average ?? 10) < 6 }
         let last = grades.first
         Group {
