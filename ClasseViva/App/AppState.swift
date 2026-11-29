@@ -425,6 +425,7 @@ final class AppState {
             next.updatedAt = now
             snapshot = next
             persist(next)
+            await refreshOfficialHours()
             #if os(iOS)
             await deliverNotifications(for: next)
             #endif
@@ -442,6 +443,29 @@ final class AppState {
 
         await refreshClassroom()
         if phase == .ready { await syncCalendar() }
+    }
+
+    /// Totale ufficiale di ore di assenza dal registro web (scheda Sintetica). Non fa mai fallire `refresh()`:
+    /// se la pagina non risponde, non è più valida o non contiene il numero, resta l'ultimo valore ufficiale
+    /// (con la sua data), mai 0 né una stima. Non si legge in demo né con l'account genitore (non verificato).
+    private func refreshOfficialHours() async {
+        guard !isDemo, parentCredentials == nil, let credentials = KeychainStore.load(),
+              let studentId = await client.session?.studentId else { return }
+        // Con CIE/SPID vale la sessione del sito e `LibrettoWebClient` non rifà mai il login con la password.
+        await libretto.useWebSession(cieSession)
+        await libretto.setCredentials(credentials)
+        do {
+            guard let official = try await libretto.officialAbsenceHours() else { return }
+            // Nel frattempo c'è stato un logout o un cambio di account: il valore non è più di questo studente.
+            guard phase == .ready || phase == .calendarOnboarding,
+                  await client.session?.studentId == studentId else { return }
+            var next = snapshot
+            next.officialAbsenceHours = official
+            snapshot = next
+            persist(next)
+        } catch {
+            Log.write(.app, .error, "ore di assenza ufficiali: \(error.localizedDescription)")
+        }
     }
 
     /// Orario dalle circolari in bacheca (PDF), per la classe dello studente. Un orario salvato di un'altra classe
