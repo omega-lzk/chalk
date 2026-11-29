@@ -174,6 +174,14 @@ final class AppState {
     // Dati derivati, ricalcolati quando cambia lo snapshot.
     private(set) var resolver = SubjectResolver(timetable: nil, lessons: [])
     private(set) var absenceStats = AbsenceStats(absences: [], lessons: [], timetable: nil)
+    /// Ore di assenza ufficiali del registro con limite e monte ore dell'utente; `nil` se mai lette (mai una stima).
+    var officialAbsence: OfficialAbsenceSummary? {
+        let leaves = ircChoice == .leaves
+        return snapshot.officialAbsenceHours.map {
+            OfficialAbsenceSummary($0, annualHours: AnnualHours.total(leavingReligion: leaves),
+                                   maxAbsentHours: AnnualHours.maxAbsentHours(leavingReligion: leaves))
+        }
+    }
     /// Agenda e compiti per giorno (mezzanotte): le viste li chiedono giorno per giorno a ogni ridisegno.
     private(set) var agendaByDay: [Date: [AgendaEvent]] = [:]
     private(set) var tasksByDay: [Date: [ClassroomTask]] = [:]
