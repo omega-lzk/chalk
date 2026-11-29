@@ -22,6 +22,8 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var timetableLabels: [String] = []
     public var classroom: [ClassroomTask] = []
     public var classroomUpdatedAt: Date?
+    /// Ultimo totale ufficiale di ore di assenza letto dal registro web (mai una stima).
+    public var officialAbsenceHours: OfficialAbsenceHours?
     public var updatedAt: Date?
 
     public init() {}
@@ -46,6 +48,7 @@ public struct Snapshot: Codable, Sendable, Equatable {
         timetableLabels = (try? c.decodeIfPresent([String].self, forKey: .timetableLabels)) ?? []
         classroom = (try? c.decodeIfPresent([ClassroomTask].self, forKey: .classroom)) ?? []
         classroomUpdatedAt = try? c.decodeIfPresent(Date.self, forKey: .classroomUpdatedAt)
+        officialAbsenceHours = try? c.decodeIfPresent(OfficialAbsenceHours.self, forKey: .officialAbsenceHours)
         updatedAt = try? c.decodeIfPresent(Date.self, forKey: .updatedAt)
     }
 
