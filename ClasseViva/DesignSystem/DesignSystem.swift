@@ -126,7 +126,7 @@ enum Fmt {
 
     /// "27/11"
     static func shortDay(_ date: Date) -> String {
-        date.formatted(Self.date.day().month(.twoDigits))
+        date.formatted(Self.date.day(.twoDigits).month(.twoDigits))
     }
 
     static func weekdayShort(_ date: Date) -> String {
