@@ -250,6 +250,7 @@ public enum LibrettoError: LocalizedError, Equatable, Sendable {
 public actor LibrettoWebClient {
     static let loginURL = URL(string: "https://web.spaggiari.eu/auth-p7/app/default/AuthApi4.php?a=aLoginPwd")!
     static let baseURL = URL(string: "https://web.spaggiari.eu/rest/w1/")!
+    static let sinteticaURL = URL(string: "https://web.spaggiari.eu/tic/app/default/consultasingolo.php")!
     static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
 
     private let urlSession: URLSession
@@ -310,6 +311,57 @@ public actor LibrettoWebClient {
 
     public func delete(id: Int, studentId: String) async throws {
         _ = try await call("students/\(studentId)/absences/librettoweb/\(id)", method: "DELETE")
+    }
+
+    /// Totale ufficiale di ore di assenza dalla scheda Sintetica del registro web (un solo GET, nessuna scrittura).
+    /// `nil` se la pagina non contiene il numero: chi chiama tiene il valore precedente, mai 0.
+    /// Con CIE/SPID non si rifà il login (lancia `webSessionExpired`); con password si rifà una sola volta.
+    public func officialAbsenceHours() async throws -> OfficialAbsenceHours? {
+        var didLogin = false
+        if !loggedIn {
+            if webSession != nil { throw LibrettoError.webSessionExpired }
+            try await login()
+            didLogin = true
+        }
+        var page = try await fetchSintetica()
+        if page.isLogin {
+            loggedIn = false
+            if webSession != nil { throw LibrettoError.webSessionExpired }
+            // Appena fatto il login e la pagina è ancora il login: un secondo tentativo non servirebbe.
+            if didLogin {
+                Log.write(.api, .error, "sintetica: login web senza effetto")
+                return nil
+            }
+            Log.write(.api, .info, "sintetica: sessione scaduta, rifaccio il login web")
+            try await login()
+            page = try await fetchSintetica()
+            if page.isLogin {
+                loggedIn = false
+                Log.write(.api, .error, "sintetica: login web senza effetto")
+                return nil
+            }
+        }
+        guard let hours = SinteticaPage.parse(html: page.html) else {
+            Log.write(.api, .error, "sintetica: numero non trovato")
+            return nil
+        }
+        return OfficialAbsenceHours(hours: hours, readAt: .now)
+    }
+
+    private func fetchSintetica() async throws -> (html: String, isLogin: Bool) {
+        var request = URLRequest(url: Self.sinteticaURL)
+        request.httpMethod = "GET"
+        request.setValue("text/html,application/xhtml+xml,*/*", forHTTPHeaderField: "Accept")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await send(request)
+        Log.write(.api, .info, "sintetica → \(response.statusCode)")
+        guard (200..<300).contains(response.statusCode) else {
+            throw ClasseVivaError.http(status: response.statusCode, message: nil)
+        }
+        let html = String(decoding: data, as: UTF8.self)
+        // La sessione scaduta risponde 200 dopo un redirect alla pagina di login.
+        let redirected = response.url?.path.contains("login.php") ?? false
+        return (html, redirected || SinteticaPage.isLogin(html: html))
     }
 
     // MARK: Login web e richieste
