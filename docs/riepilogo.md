@@ -117,7 +117,8 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 ## 5. Altro
 
 - Lo **showcase PDF** per i compagni è stato aggiornato: 8 pagine, screenshot in scuro, nuove funzioni e istruzioni di installazione.
-- Il **plugin superpowers** è dichiarato in `.claude/settings.json` e si attiva in ogni sessione di Claude Code sul progetto.
+- I **plugin superpowers e ponytail** sono dichiarati in `.claude/settings.json` e si attivano in ogni sessione di Claude Code sul progetto.
+- La skill **napkin** (`.claude/skills/napkin/`) tiene in `.claude/napkin.md` un promemoria degli errori da non ripetere.
 - **`CLAUDE.md`** raccoglie le regole e le decisioni prese, perché Claude non ricorda le sessioni precedenti.
 - **Accesso con la CIE a tutta l'app: scartato.** Dalla CIE non si ottiene il token dell'API delle app, e la sessione del sito dura circa 90 minuti. Resta aperta l'idea di usare la CIE per collegare l'account la prima volta (dettagli in `CLAUDE.md`).
 - Spec e piano di Oggi/Domani sono in `docs/superpowers/`.
