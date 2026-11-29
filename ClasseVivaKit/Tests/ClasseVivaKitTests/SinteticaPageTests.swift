@@ -39,4 +39,27 @@ struct SinteticaPageTests {
         // Una pagina che nomina il login ma contiene la scheda non è il login.
         #expect(SinteticaPage.isLogin(html: "Login CVV " + page("x")) == false)
     }
+
+    @Test func snapshotWithoutOfficialHoursStillDecodes() throws {
+        // Cache scritta da una versione precedente: il campo non c'è.
+        let old = try JSONEncoder().encode(Snapshot())
+        var object = try #require(try JSONSerialization.jsonObject(with: old) as? [String: Any])
+        object.removeValue(forKey: "officialAbsenceHours")
+        let data = try JSONSerialization.data(withJSONObject: object)
+        let decoded = try JSONDecoder().decode(Snapshot.self, from: data)
+        #expect(decoded.officialAbsenceHours == nil)
+    }
+
+    @Test func snapshotKeepsOfficialHoursRoundTrip() throws {
+        var snapshot = Snapshot()
+        let official = OfficialAbsenceHours(hours: 12.5, readAt: Date(timeIntervalSince1970: 1_790_000_000))
+        snapshot.officialAbsenceHours = official
+        let decoded = try JSONDecoder().decode(Snapshot.self, from: try JSONEncoder().encode(snapshot))
+        #expect(decoded.officialAbsenceHours == official)
+    }
+
+    @Test func freshSnapshotHasNoOfficialHours() {
+        // Dopo il logout lo snapshot è nuovo: nessun valore del precedente studente.
+        #expect(Snapshot().officialAbsenceHours == nil)
+    }
 }
