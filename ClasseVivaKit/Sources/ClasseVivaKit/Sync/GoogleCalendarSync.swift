@@ -25,6 +25,21 @@ public struct GoogleCalendarSync: Sendable {
         case create(GoogleEventBody, calendarID: String)
         case update(GoogleEventBody, eventID: String, calendarID: String)
         case delete(eventID: String, calendarID: String)
+
+        var name: String {
+            switch self {
+            case .create: "creazione"
+            case .update: "aggiornamento"
+            case .delete: "eliminazione"
+            }
+        }
+    }
+
+    /// Un rifiuto permanente di un solo evento (400, 404, 422…): quell'evento si salta e si riprova alla prossima
+    /// sincronizzazione. 401, 403, 429 e gli errori di rete o del server interrompono tutto.
+    static func isPermanent(_ error: any Error) -> Bool {
+        guard let auth = error as? GoogleAuthError, case .http(let status, _) = auth else { return false }
+        return (400..<500).contains(status) && ![401, 403, 429].contains(status)
     }
 
     public func sync(_ specs: [CalendarItemSpec], window: DateInterval, options: SyncOptions) async throws -> SyncReport {
@@ -66,26 +81,23 @@ public struct GoogleCalendarSync: Sendable {
         }
 
         let plan = SyncPlanner.plan(desired: desired, existing: existing)
-        var report = SyncReport()
         var operations: [Operation] = []
 
         for spec in plan.create {
             guard let calendarID = calendars[spec.target] else { continue }
             operations.append(.create(GoogleCalendarMapping.body(for: spec), calendarID: calendarID))
-            report.created += 1
         }
         for (identifier, spec) in plan.update {
             guard let place = locations[identifier] else { continue }
             operations.append(.update(GoogleCalendarMapping.body(for: spec), eventID: place.eventID, calendarID: place.calendarID))
-            report.updated += 1
         }
         for identifier in plan.delete {
             guard let place = locations[identifier] else { continue }
             operations.append(.delete(eventID: place.eventID, calendarID: place.calendarID))
-            report.deleted += 1
         }
 
-        try await run(operations)
+        // Il rapporto conta solo le scritture riuscite.
+        let report = try await run(operations)
         Log.sync.info("sync Google: \(desired.count, privacy: .public) eventi attesi, \(existing.count, privacy: .public) presenti → +\(report.created, privacy: .public) ~\(report.updated, privacy: .public) -\(report.deleted, privacy: .public)")
         return report
     }
@@ -103,28 +115,45 @@ public struct GoogleCalendarSync: Sendable {
         }
     }
 
-    /// A gruppi di 4 alla volta.
-    private func run(_ operations: [Operation]) async throws {
+    /// A gruppi di 4 alla volta. Un evento rifiutato in modo permanente si salta (e si registra, senza id né token).
+    private func run(_ operations: [Operation]) async throws -> SyncReport {
         let api = self.api
+        var report = SyncReport()
         var index = 0
         while index < operations.count {
             let batch = operations[index..<min(index + Self.batchSize, operations.count)]
             index += Self.batchSize
-            try await withThrowingTaskGroup(of: Void.self) { group in
+            let done: [Operation] = try await withThrowingTaskGroup(of: Operation?.self) { group in
                 for operation in batch {
                     group.addTask {
-                        switch operation {
-                        case .create(let body, let calendarID):
-                            try await api.insert(body, calendarID: calendarID)
-                        case .update(let body, let eventID, let calendarID):
-                            try await api.patch(eventID: eventID, body: body, calendarID: calendarID)
-                        case .delete(let eventID, let calendarID):
-                            try await api.delete(eventID: eventID, calendarID: calendarID)
+                        do {
+                            switch operation {
+                            case .create(let body, let calendarID):
+                                try await api.insert(body, calendarID: calendarID)
+                            case .update(let body, let eventID, let calendarID):
+                                try await api.patch(eventID: eventID, body: body, calendarID: calendarID)
+                            case .delete(let eventID, let calendarID):
+                                try await api.delete(eventID: eventID, calendarID: calendarID)
+                            }
+                            return operation
+                        } catch where Self.isPermanent(error) {
+                            Log.sync.error("evento Google saltato (\(operation.name, privacy: .public)): \(error.localizedDescription, privacy: .public)")
+                            return nil
                         }
                     }
                 }
-                try await group.waitForAll()
+                var finished: [Operation] = []
+                for try await operation in group { if let operation { finished.append(operation) } }
+                return finished
+            }
+            for operation in done {
+                switch operation {
+                case .create: report.created += 1
+                case .update: report.updated += 1
+                case .delete: report.deleted += 1
+                }
             }
         }
+        return report
     }
 }
