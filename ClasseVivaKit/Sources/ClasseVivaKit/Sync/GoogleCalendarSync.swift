@@ -28,13 +28,24 @@ public struct GoogleCalendarSync: Sendable {
     }
 
     public func sync(_ specs: [CalendarItemSpec], window: DateInterval, options: SyncOptions) async throws -> SyncReport {
-        // Il calendario Compiti serve se i compiti sono attivi, oppure c'è già (per ripulirlo).
+        // Il calendario Compiti serve se i compiti sono attivi; con i compiti spenti si usa solo se esiste ancora
+        // (per ripulirlo) e non lo si ricrea mai, nemmeno se l'utente l'ha cancellato a mano.
         var calendars: [CalendarTarget: String] = [:]
         for target in CalendarTarget.allCases {
-            let known = defaults.string(forKey: Self.calendarKeys[target]!)
-            guard target == .agenda || options.includeHomework || known != nil else { continue }
-            let id = try await api.ensureCalendar(title: Self.titles[target]!, knownID: known)
-            defaults.set(id, forKey: Self.calendarKeys[target]!)
+            let key = Self.calendarKeys[target]!
+            let title = Self.titles[target]!
+            let known = defaults.string(forKey: key)
+            let id: String?
+            if target == .agenda || options.includeHomework {
+                id = try await api.ensureCalendar(title: title, knownID: known)
+            } else {
+                id = try await api.findCalendar(title: title, knownID: known)
+            }
+            guard let id else {
+                defaults.removeObject(forKey: key)
+                continue
+            }
+            defaults.set(id, forKey: key)
             calendars[target] = id
         }
 
@@ -79,12 +90,15 @@ public struct GoogleCalendarSync: Sendable {
         return report
     }
 
-    /// Elimina i calendari ClasseViva da Google (e quindi tutti i loro eventi).
+    /// Elimina i calendari ClasseViva da Google (e quindi tutti i loro eventi), come su Apple.
+    /// Si cercano anche per titolo: dopo una reinstallazione gli id salvati si perdono.
     public func removeCalendars() async throws {
         for target in CalendarTarget.allCases {
             let key = Self.calendarKeys[target]!
-            guard let id = defaults.string(forKey: key) else { continue }
-            try await api.deleteCalendar(id: id)
+            let known = defaults.string(forKey: key)
+            if let id = try await api.findCalendar(title: Self.titles[target]!, knownID: known) {
+                try await api.deleteCalendar(id: id)
+            }
             defaults.removeObject(forKey: key)
         }
     }

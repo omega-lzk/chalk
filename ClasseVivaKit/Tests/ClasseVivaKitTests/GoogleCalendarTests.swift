@@ -216,6 +216,16 @@ struct GoogleCalendarTests {
         #expect(GoogleCalendarClient.error(status: 403, message: nil) == .http(403, nil))
     }
 
+    @Test func notEnabledApiGetsItsOwnError() {
+        let notEnabled = GoogleCalendarClient.failure(status: 403, reason: "accessNotConfigured", message: "x")
+        #expect(notEnabled as? GoogleCalendarError == .apiNotEnabled)
+        #expect((notEnabled as? GoogleCalendarError)?.errorDescription
+                == "Attiva Google Calendar API nel progetto Google Cloud (Libreria › Google Calendar API).")
+        #expect(GoogleCalendarClient.failure(status: 403, reason: "forbidden", message: "no") as? GoogleAuthError == .http(403, "no"))
+        #expect(GoogleCalendarClient.failure(status: 404, reason: "accessNotConfigured", message: nil) as? GoogleAuthError == .http(404, nil))
+        #expect(GoogleCalendarClient.failure(status: 401, reason: nil, message: nil) as? GoogleAuthError == .notConnected)
+    }
+
     @Test func errorMessagesFitClassroomAndCalendar() {
         #expect(GoogleAuthError.notConnected.errorDescription == "Google non è collegato.")
         let forbidden = GoogleAuthError.http(403, nil).errorDescription ?? ""
@@ -347,6 +357,51 @@ struct GoogleCalendarTests {
         #expect(await fake.calendarTitles() == ["ClasseViva – Agenda"])
     }
 
+    @Test func homeworkCalendarDeletedByHandIsNotRecreatedWhenDisabled() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        _ = try await sync.sync([day(1, key: "1"), day(2, key: "gc-1", target: .homework)], window: window, options: SyncOptions())
+        let homework = try #require(defaults.string(forKey: "google.calendar.homework.id"))
+        await fake.removeCalendarByHand(homework)
+
+        _ = try await sync.sync([day(1, key: "1")], window: window, options: SyncOptions(includeHomework: false))
+        #expect(await fake.calendarTitles() == ["ClasseViva – Agenda"])
+        #expect(defaults.string(forKey: "google.calendar.homework.id") == nil)
+    }
+
+    @Test func foreignCalendarWithSameTitleIsNeverUsed() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let foreign = await fake.addForeignCalendar(title: "ClasseViva – Agenda")
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        _ = try await sync.sync([day(1, key: "1")], window: window, options: SyncOptions())
+        let agenda = try #require(defaults.string(forKey: "google.calendar.agenda.id"))
+        #expect(agenda != foreign)
+        #expect(await fake.eventCount(foreign) == 0)
+        #expect(await fake.eventCount(agenda) == 1)
+
+        // Neanche la pulizia finale lo tocca.
+        try await sync.removeCalendars()
+        #expect(await fake.foreignCalendarCount() == 1)
+    }
+
+    @Test func removeCalendarsFindsThemByTitleWhenIDsAreLost() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        _ = try await sync.sync([day(1, key: "1"), day(2, key: "gc-1", target: .homework)], window: window, options: SyncOptions())
+        // Reinstallazione: gli id salvati si perdono, i calendari su Google restano.
+        defaults.removeObject(forKey: "google.calendar.agenda.id")
+        defaults.removeObject(forKey: "google.calendar.homework.id")
+        #expect(await fake.calendarTitles().count == 2)
+        try await sync.removeCalendars()
+        #expect(await fake.calendarTitles().isEmpty)
+    }
+
     @Test func removeCalendarsDeletesBoth() async throws {
         let (defaults, cleanup) = freshDefaults()
         defer { cleanup() }
@@ -368,7 +423,14 @@ actor FakeGoogleCalendar: GoogleCalendarAPI {
         var properties: [String: String]?
     }
 
-    private var calendars: [String: (title: String, events: [String: Stored])] = [:]
+    struct StoredCalendar {
+        var title: String
+        var events: [String: Stored] = [:]
+        /// Un calendario non nostro (stesso nome, o creato con un altro Client ID): per Google non si può leggere.
+        var foreign = false
+    }
+
+    private var calendars: [String: StoredCalendar] = [:]
     private var counter = 0
     private var inserts = 0
     private var patchCalls = 0
@@ -380,11 +442,15 @@ actor FakeGoogleCalendar: GoogleCalendarAPI {
         return "\(prefix)\(counter)"
     }
 
+    func findCalendar(title: String, knownID: String?) async throws -> String? {
+        if let knownID, let known = calendars[knownID], !known.foreign { return knownID }
+        return calendars.first(where: { $0.value.title == title && !$0.value.foreign })?.key
+    }
+
     func ensureCalendar(title: String, knownID: String?) async throws -> String {
-        if let knownID, calendars[knownID] != nil { return knownID }
-        if let found = calendars.first(where: { $0.value.title == title }) { return found.key }
+        if let found = try await findCalendar(title: title, knownID: knownID) { return found }
         let id = nextID("cal")
-        calendars[id] = (title, [:])
+        calendars[id] = StoredCalendar(title: title)
         return id
     }
 
@@ -420,7 +486,16 @@ actor FakeGoogleCalendar: GoogleCalendarAPI {
         calendars[calendarID]?.events[id] = Stored(summary: summary, properties: nil)
     }
 
-    func calendarTitles() -> [String] { calendars.values.map(\.title) }
+    func addForeignCalendar(title: String) -> String {
+        let id = nextID("altrui")
+        calendars[id] = StoredCalendar(title: title, foreign: true)
+        return id
+    }
+
+    func removeCalendarByHand(_ id: String) { calendars[id] = nil }
+    func foreignCalendarCount() -> Int { calendars.values.filter(\.foreign).count }
+
+    func calendarTitles() -> [String] { calendars.values.filter { !$0.foreign }.map(\.title) }
     func eventCount(_ calendarID: String) -> Int { calendars[calendarID]?.events.count ?? 0 }
     func summaries(calendarID: String) -> [String] { (calendars[calendarID]?.events.values.map(\.summary) ?? []).sorted() }
     func summaries() -> [String] { calendars.values.flatMap { $0.events.values.map(\.summary) } }
