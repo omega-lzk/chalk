@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Synchronization
 
 /// Le funzioni dell'app che usano Google, ognuna con i suoi permessi. Un solo accesso le copre tutte.
 public enum GoogleFeature: String, Codable, Sendable, CaseIterable {
@@ -158,9 +159,48 @@ public enum GoogleOAuth {
 
     // MARK: Portachiavi
 
-    public static func storedTokens() -> GoogleTokens? { KeychainStore.load(GoogleTokens.self, service: keychainService) }
-    public static func store(_ tokens: GoogleTokens) { try? KeychainStore.save(tokens, service: keychainService) }
-    public static func forget() { KeychainStore.delete(service: keychainService) }
+    /// Letture e scritture del token una alla volta: il rinnovo di un client (lettura e poi scrittura)
+    /// non deve accavallarsi a uno scollegamento o a un nuovo accesso.
+    private static let keychainLock = Mutex(())
+
+    public static func storedTokens() -> GoogleTokens? {
+        keychainLock.withLock { _ in KeychainStore.load(GoogleTokens.self, service: keychainService) }
+    }
+
+    public static func store(_ tokens: GoogleTokens) {
+        keychainLock.withLock { _ in _ = try? KeychainStore.save(tokens, service: keychainService) }
+    }
+
+    public static func forget() {
+        keychainLock.withLock { _ in KeychainStore.delete(service: keychainService) }
+    }
+
+    /// I token da salvare dopo un rinnovo fatto con `usedRefreshToken`, oppure `nil` se nel Portachiavi non c'è più
+    /// quella sessione: dopo uno scollegamento, un'uscita o un nuovo accesso, un client vecchio ancora al lavoro non
+    /// deve far "risorgere" il token né sovrascrivere quello nuovo. Email e permessi restano quelli salvati, che possono
+    /// essere più recenti di quelli che conosce il client (per esempio dopo aver collegato anche il Calendario).
+    static func tokensToStore(renewed: GoogleTokens, usedRefreshToken: String, stored: GoogleTokens?) -> GoogleTokens? {
+        guard let stored, stored.refreshToken == usedRefreshToken else { return nil }
+        var next = stored
+        next.accessToken = renewed.accessToken
+        next.expiresAt = renewed.expiresAt
+        next.refreshToken = renewed.refreshToken // Google può mandarne uno nuovo
+        return next
+    }
+
+    /// Salva i token rinnovati solo se nel Portachiavi c'è ancora la stessa sessione (vedi `tokensToStore`).
+    /// `usedRefreshToken` è il refresh token usato per il rinnovo. Restituisce `true` se ha salvato.
+    @discardableResult
+    public static func storeIfSameSession(_ renewed: GoogleTokens, usedRefreshToken: String) -> Bool {
+        keychainLock.withLock { _ -> Bool in
+            let stored = KeychainStore.load(GoogleTokens.self, service: keychainService)
+            guard let next = tokensToStore(renewed: renewed, usedRefreshToken: usedRefreshToken, stored: stored) else {
+                return false
+            }
+            _ = try? KeychainStore.save(next, service: keychainService)
+            return true
+        }
+    }
 
     // MARK: -
 

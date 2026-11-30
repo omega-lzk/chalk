@@ -102,14 +102,16 @@ public actor GoogleCalendarClient: GoogleCalendarAPI {
                 task = running
             } else {
                 task = Task { [tokens, clientID, clientSecret] in
-                    try await GoogleOAuth.refreshed(tokens, clientID: clientID, clientSecret: clientSecret)
+                    let renewed = try await GoogleOAuth.refreshed(tokens, clientID: clientID, clientSecret: clientSecret)
+                    // Solo se nel Portachiavi c'è ancora questa sessione (non dopo uno scollegamento o un nuovo accesso).
+                    GoogleOAuth.storeIfSameSession(renewed, usedRefreshToken: tokens.refreshToken)
+                    return renewed
                 }
                 refreshing = task
             }
             // Si azzera solo se è ancora il nostro rinnovo (un altro potrebbe averlo già sostituito).
             defer { if refreshing == task { refreshing = nil } }
             tokens = try await task.value
-            GoogleOAuth.store(tokens)
         }
         return tokens.accessToken
     }
