@@ -94,6 +94,26 @@ public struct AgendaEvent: Codable, Sendable, Hashable, Identifiable {
 
 struct AgendaEnvelope: Decodable { let agenda: [AgendaEvent] }
 
+/// Un compito assegnato (`homeworks`): campi usati, il resto (messaggi, file, stato) si ignora.
+struct HomeworkItem: Decodable {
+    let evtId: Int
+    /// Giorno di scadenza, "2026-12-01".
+    let expiryDate: String?
+    let homeworkDesc: String?
+    let subjectDesc: String?
+    let teacherName: String?
+
+    /// Come evento dell'agenda di tutto il giorno, nel giorno di scadenza; nil senza una data valida.
+    var agendaEvent: AgendaEvent? {
+        guard let expiryDate, CVDate.day(expiryDate) != nil else { return nil }
+        return AgendaEvent(evtId: evtId, evtCode: "AGHW", evtDatetimeBegin: expiryDate, evtDatetimeEnd: nil,
+                           isFullDay: true, notes: homeworkDesc, authorName: teacherName, classDesc: nil,
+                           subjectId: nil, subjectDesc: subjectDesc)
+    }
+}
+
+struct HomeworksEnvelope: Decodable { let items: [HomeworkItem] }
+
 // MARK: - Voti
 
 public struct Grade: Codable, Sendable, Hashable, Identifiable {
