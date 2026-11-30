@@ -44,6 +44,9 @@ public enum GoogleAuthError: LocalizedError, Equatable {
     case cancelled
     case denied(String)
     case notConnected
+    /// Google ha rifiutato il rinnovo del token (`invalid_grant`): revocato o scaduto per sempre.
+    /// Il token è uno solo, quindi non vale più per nessuna funzione.
+    case revoked
     case http(Int, String?)
 
     public var errorDescription: String? {
@@ -54,6 +57,7 @@ public enum GoogleAuthError: LocalizedError, Equatable {
         case .cancelled: "Accesso annullato."
         case .denied(let reason): "Google ha rifiutato l'accesso: \(reason)"
         case .notConnected: "Google non è collegato."
+        case .revoked: "L'accesso a Google è scaduto o è stato revocato: collegati di nuovo."
         case .http(let status, let message):
             status == 403
                 ? "Google ha negato l'accesso (403). La scuola potrebbe non consentire app esterne\(message.map { ": \($0)" } ?? ".")"
@@ -145,16 +149,28 @@ public enum GoogleOAuth {
         return tokens
     }
 
+    /// Un rinnovo rifiutato (`invalid_grant`) lancia `GoogleAuthError.revoked`.
     public static func refreshed(_ tokens: GoogleTokens, clientID: String,
                                  clientSecret: String? = nil) async throws -> GoogleTokens {
-        let response = try await tokenRequest([
-            "client_id": clientID, "refresh_token": tokens.refreshToken, "grant_type": "refresh_token"
-        ], clientSecret: clientSecret)
+        let response: TokenResponse
+        do {
+            response = try await tokenRequest([
+                "client_id": clientID, "refresh_token": tokens.refreshToken, "grant_type": "refresh_token"
+            ], clientSecret: clientSecret)
+        } catch {
+            throw renewalError(error)
+        }
         var next = tokens // email e permessi concessi restano quelli dell'accesso
         next.accessToken = response.access_token
         next.expiresAt = .now.addingTimeInterval(TimeInterval(response.expires_in))
         if let refresh = response.refresh_token { next.refreshToken = refresh }
         return next
+    }
+
+    /// Nel rinnovo `invalid_grant` (che `tokenRequest` riporta come `.notConnected`) vuol dire token revocato:
+    /// diventa `.revoked`, così si distingue da un 401 di un'API. Gli altri errori restano com'erano.
+    static func renewalError(_ error: any Error) -> any Error {
+        (error as? GoogleAuthError) == .notConnected ? GoogleAuthError.revoked : error
     }
 
     // MARK: Portachiavi

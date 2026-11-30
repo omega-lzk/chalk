@@ -324,8 +324,19 @@ struct GoogleCalendarTests {
         #expect(GoogleCalendarClient.failure(status: 401, reason: nil, message: nil) as? GoogleAuthError == .notConnected)
     }
 
+    @Test func refusedRenewalMeansRevoked() {
+        // `invalid_grant` nel rinnovo: il token è morto per tutte le funzioni.
+        #expect(GoogleOAuth.renewalError(GoogleAuthError.notConnected) as? GoogleAuthError == .revoked)
+        #expect(GoogleOAuth.renewalError(GoogleAuthError.http(500, "guasto")) as? GoogleAuthError == .http(500, "guasto"))
+        #expect(GoogleOAuth.renewalError(GoogleAuthError.missingClientSecret) as? GoogleAuthError == .missingClientSecret)
+        #expect(GoogleOAuth.renewalError(URLError(.notConnectedToInternet)) is URLError)
+        // Un 401 dell'API resta "non collegato", non "revocato".
+        #expect(GoogleCalendarClient.error(status: 401, message: nil) == .notConnected)
+    }
+
     @Test func errorMessagesFitClassroomAndCalendar() {
         #expect(GoogleAuthError.notConnected.errorDescription == "Google non è collegato.")
+        #expect(GoogleAuthError.revoked.errorDescription == "L'accesso a Google è scaduto o è stato revocato: collegati di nuovo.")
         let forbidden = GoogleAuthError.http(403, nil).errorDescription ?? ""
         #expect(forbidden.hasPrefix("Google ha negato l'accesso (403)"))
         #expect(!forbidden.contains("Classroom"))
@@ -477,6 +488,7 @@ struct GoogleCalendarTests {
             #expect(!GoogleCalendarSync.isPermanent(GoogleAuthError.http(status, nil)))
         }
         #expect(!GoogleCalendarSync.isPermanent(GoogleAuthError.notConnected))
+        #expect(!GoogleCalendarSync.isPermanent(GoogleAuthError.revoked))
         #expect(!GoogleCalendarSync.isPermanent(GoogleCalendarError.apiNotEnabled))
         #expect(!GoogleCalendarSync.isPermanent(CancellationError()))
     }

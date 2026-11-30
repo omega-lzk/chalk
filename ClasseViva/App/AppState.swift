@@ -721,6 +721,34 @@ final class AppState {
         }
     }
 
+    /// Google ha rifiutato il rinnovo del token (`invalid_grant`: revocato, password cambiata, scaduto). Il token è uno
+    /// solo, quindi è morto per tutte le funzioni: si fermano tutte e lo si cancella dal Portachiavi (un client rimasto
+    /// "in uso" su un token morto bloccherebbe anche il nuovo accesso con la regola dello stesso account).
+    /// `client` è quello che ha ricevuto l'errore: se nel frattempo un nuovo accesso ha già sostituito i client,
+    /// l'errore riguarda il token vecchio e non si tocca niente.
+    private func googleTokenRevoked(by client: AnyObject) {
+        guard client === classroom || client === googleCalendar else { return }
+        let hadClassroom = classroom != nil
+        #if os(iOS)
+        let hadCalendar = googleCalendar != nil
+        #endif
+        classroom = nil
+        classroomEmail = nil
+        googleCalendar = nil
+        googleEmail = nil
+        guard !isDemo else { return } // la demo non tocca il Portachiavi
+        GoogleOAuth.forget()
+        defaults.removeObject(forKey: Prefs.googleFeatures)
+        Log.app.error("google: rinnovo del token rifiutato, accesso cancellato")
+        if hadClassroom { classroomError = Self.classroomExpired }
+        #if os(iOS)
+        if hadCalendar, calendarDestination == .google {
+            lastSyncReport = nil
+            calendarError = Self.googleExpired
+        }
+        #endif
+    }
+
     func refreshClassroom() async {
         guard !isDemo, let classroom else { return }
         let since = CVDate.calendar.date(byAdding: .day, value: -30, to: CVDate.calendar.startOfDay(for: .now))!
@@ -731,12 +759,9 @@ final class AppState {
             persist(snapshot)
             classroomError = nil
             Log.app.info("classroom: \(tasks.count, privacy: .public) compiti")
-        } catch GoogleAuthError.notConnected {
-            // Accesso revocato: si ricollega da capo (il Calendario, se usa Google, resta finché funziona).
-            // Se nel frattempo un nuovo accesso ha già sostituito il client, l'errore è di quello vecchio.
-            guard self.classroom === classroom else { return }
-            stopUsingGoogle(.classroom)
-            classroomError = Self.classroomExpired
+        } catch GoogleAuthError.revoked {
+            // Rinnovo rifiutato: il token è uno solo, quindi è morto anche per il Calendario.
+            googleTokenRevoked(by: classroom)
         } catch {
             classroomError = error.localizedDescription
         }
@@ -817,8 +842,11 @@ final class AppState {
             lastSyncReport = try await GoogleCalendarSync(api: api).sync(items.specs, window: items.window,
                                                                          options: items.options)
             calendarError = nil
+        } catch GoogleAuthError.revoked {
+            // Rinnovo del token rifiutato: vale per tutte le funzioni (anche Classroom).
+            googleTokenRevoked(by: api)
         } catch GoogleAuthError.notConnected {
-            // Scaduto o revocato: niente nuovi tentativi finché non ci si ricollega.
+            // 401 dall'API: niente nuovi tentativi finché non ci si ricollega.
             Log.sync.error("sync Google: accesso scaduto o revocato")
             if googleCalendar === api { stopUsingGoogle(.calendar) }
             lastSyncReport = nil
