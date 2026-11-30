@@ -89,6 +89,24 @@ struct GoogleCalendarTests {
         #expect(decoded.has(.calendar))
     }
 
+    @Test func missingScopeFallsBackToRequested() throws {
+        let request = try GoogleOAuth.makeRequest(clientID: clientID, features: [.calendar])
+        #expect(request.features == [.calendar])
+        #expect(request.scope == query(request)["scope"])
+        #expect(try GoogleOAuth.makeRequest(clientID: clientID).features == [.classroom])
+
+        // Google non manda "scope": valgono i permessi chiesti.
+        let fallback = GoogleOAuth.grantedScope(nil, request: request)
+        #expect(fallback == request.scope)
+        #expect(tokens(scope: fallback).has(.calendar))
+        #expect(!tokens(scope: fallback).has(.classroom))
+        #expect(GoogleOAuth.grantedScope("", request: request) == request.scope)
+
+        // Se lo manda, vale quello di Google (anche con meno permessi di quelli chiesti).
+        let granted = (["openid"] + classroomScopes).joined(separator: " ")
+        #expect(GoogleOAuth.grantedScope(granted, request: request) == granted)
+    }
+
     @Test func everyScopeOfTheFeatureIsNeeded() {
         let partial = tokens(scope: "openid https://www.googleapis.com/auth/calendar.app.created")
         #expect(!partial.has(.calendar))
