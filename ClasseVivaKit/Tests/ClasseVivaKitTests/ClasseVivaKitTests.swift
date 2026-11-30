@@ -188,12 +188,12 @@ struct SyncPlannerTests {
 
 @Suite("Orario, materie e assenze")
 struct InsightsTests {
-    /// Orario minimo della 4C: lunedì 1ª Lab. informatica (Bruno), 2ª Storia, 3ª Italiano (Galloni).
+    /// Orario minimo della 4C: lunedì 1ª Lab. informatica, 2ª Storia, 3ª Italiano.
     let timetable = Timetable(className: "4C", title: "Orario", slots: [
-        TimetableSlot(weekday: 2, hour: 1, span: 1, code: "L.INF", teachers: ["BRUNO", "VERDINI"], room: "LIG", start: 490, end: 540),
-        TimetableSlot(weekday: 2, hour: 2, span: 1, code: "STO", teachers: ["GALLONI"], room: "2_33", start: 540, end: 590),
-        TimetableSlot(weekday: 2, hour: 3, span: 1, code: "ITA", teachers: ["GALLONI"], room: "2_33", start: 600, end: 660),
-        TimetableSlot(weekday: 3, hour: 1, span: 2, code: "SIST RETI", teachers: ["FERRARI F.", "ORSINI"], room: nil, start: 490, end: 590)
+        TimetableSlot(weekday: 2, hour: 1, span: 1, code: "L.INF", teachers: ["DOCA", "DOCB"], room: "LIG", start: 490, end: 540),
+        TimetableSlot(weekday: 2, hour: 2, span: 1, code: "STO", teachers: ["DOCC"], room: "2_33", start: 540, end: 590),
+        TimetableSlot(weekday: 2, hour: 3, span: 1, code: "ITA", teachers: ["DOCC"], room: "2_33", start: 600, end: 660),
+        TimetableSlot(weekday: 3, hour: 1, span: 2, code: "SIST RETI", teachers: ["DOCD A.", "DOCE"], room: nil, start: 490, end: 590)
     ])
 
     private func event(_ notes: String, author: String, begin: String, fullDay: Bool) -> AgendaEvent {
@@ -212,21 +212,21 @@ struct InsightsTests {
     }
 
     @Test func teacherMatching() {
-        #expect(SubjectResolver.matches(teacher: "FERRARI F.", author: "FERRARI FABIO"))
-        #expect(SubjectResolver.matches(teacher: "BIANCHI'", author: "BIANCHI' MONICA"))
-        #expect(!SubjectResolver.matches(teacher: "BRUNO", author: "BRUNONI MARCO"))
+        #expect(SubjectResolver.matches(teacher: "DOCD A.", author: "DOCD ALFA"))
+        #expect(SubjectResolver.matches(teacher: "DOCF'", author: "DOCF' BETA"))
+        #expect(!SubjectResolver.matches(teacher: "DOCA", author: "DOCAB ALFA"))
     }
 
     @Test func subjectFromTimetable() {
         let resolver = SubjectResolver(timetable: timetable, lessons: [])
         // Unica materia del docente.
-        #expect(resolver.subject(for: event("TEST PRATICO DI C++", author: "BRUNO ALESSANDRO",
+        #expect(resolver.subject(for: event("TEST PRATICO DI C++", author: "DOCA ALFA",
                                             begin: "2026-09-16T12:00:00+02:00", fullDay: false)) == "Informatica")
         // Più materie: decide l'ora della lezione (lunedì 9:10 = Storia).
-        #expect(resolver.subject(for: event("Portare il libro", author: "GALLONI PAOLA",
+        #expect(resolver.subject(for: event("Portare il libro", author: "DOCC BETA",
                                             begin: "2026-09-21T09:10:00+02:00", fullDay: false)) == "Storia")
         // Più materie, tutto il giorno: decide il testo.
-        #expect(resolver.subject(for: event("Letteratura Es 2,3 pag 657", author: "GALLONI PAOLA",
+        #expect(resolver.subject(for: event("Letteratura Es 2,3 pag 657", author: "DOCC BETA",
                                             begin: "2026-09-17T00:00:00+02:00", fullDay: true)) == "Italiano")
         #expect(resolver.subject(for: event("x", author: "SCONOSCIUTO", begin: "2026-09-17T00:00:00+02:00", fullDay: true)) == nil)
     }

@@ -7,7 +7,7 @@ Si parla in italiano.
 ## Regole fisse
 
 - Risposte sempre in italiano. Riepilogo completo del progetto: `docs/riepilogo.md`.
-- Commit a nome di **Massimo Jan Conte <contemassimojan@gmail.com>** (`git config user.name/user.email`), **senza righe
+- Commit a nome di **Massimo Jan Conte <121957438+omega-lzk@users.noreply.github.com>** (`git config user.name/user.email`), **senza righe
   Co-Authored-By o Claude-Session** e senza attribuzione a Claude nei commit e nelle PR.
 - **Nessun dato personale nel repository**: snapshot, PDF dell'orario, risposte grezze del server.
 - Niente sottotitoli o testi superflui nell'interfaccia. Il tema scuro viene prima del chiaro.

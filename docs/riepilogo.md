@@ -181,7 +181,7 @@ Queste funzioni sono state costruite sulla documentazione non ufficiale delle AP
 ## 7. Regole fissate per il progetto
 
 - Risposte sempre **in italiano**.
-- Autore dei commit: **Massimo Jan Conte <contemassimojan@gmail.com>**, senza righe di attribuzione nei commit e nelle PR.
+- Autore dei commit: **Massimo Jan Conte <121957438+omega-lzk@users.noreply.github.com>**, senza righe di attribuzione nei commit e nelle PR.
 - **Nessun dato personale nel repository**: snapshot, PDF dell'orario, risposte grezze del server.
 - Niente sottotitoli o testi superflui nell'interfaccia.
 - Le giustificazioni si gestiscono nel menu Assenze; in Agenda c'è solo il pulsante Giustifica sulle singole assenze.

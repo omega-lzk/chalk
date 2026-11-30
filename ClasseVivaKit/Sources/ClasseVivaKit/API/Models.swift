@@ -78,7 +78,7 @@ public struct AgendaEvent: Codable, Sendable, Hashable, Identifiable {
         return .note
     }
 
-    /// "BRUNO ALESSANDRO" → "Bruno Alessandro"
+    /// "COGNOME NOME" → "Cognome Nome"
     public var teacherName: String? {
         authorName?.nonEmpty?.localizedCapitalized
     }
