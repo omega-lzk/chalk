@@ -21,6 +21,12 @@ public struct GoogleCalendarSync: Sendable {
         self.defaults = defaults
     }
 
+    /// Vero se l'app ha salvato l'id di almeno un calendario ClasseViva su Google (creato o ritrovato e non ancora
+    /// tolto): serve a dire che lì possono essere rimasti calendari anche quando Google non è più collegato.
+    public static func hasSavedCalendars(in defaults: UserDefaults = .standard) -> Bool {
+        calendarKeys.values.contains { defaults.string(forKey: $0) != nil }
+    }
+
     private enum Operation: Sendable {
         case create(GoogleEventBody, calendarID: String)
         case update(GoogleEventBody, eventID: String, calendarID: String)

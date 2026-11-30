@@ -685,6 +685,19 @@ struct GoogleCalendarTests {
         #expect(await fake.calendarTitles().isEmpty)
     }
 
+    @Test func savedCalendarsAreKnownUntilRemoved() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        #expect(!GoogleCalendarSync.hasSavedCalendars(in: defaults))
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        _ = try await sync.sync([day(1, key: "1")], window: window, options: SyncOptions(includeHomework: false))
+        // Basta il calendario Agenda.
+        #expect(GoogleCalendarSync.hasSavedCalendars(in: defaults))
+        try await sync.removeCalendars()
+        #expect(!GoogleCalendarSync.hasSavedCalendars(in: defaults))
+    }
+
     @Test func removeCalendarsDeletesBoth() async throws {
         let (defaults, cleanup) = freshDefaults()
         defer { cleanup() }

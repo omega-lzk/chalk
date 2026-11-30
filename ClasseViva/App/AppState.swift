@@ -335,7 +335,12 @@ final class AppState {
             await waitForCalendarSync()
             if calendar.hasAccess, let message = await removeAppleCalendars() { notRemoved.append(message) }
             // Anche da Google; i token restano (come il Client ID), per Classroom e per un nuovo accesso.
-            if let message = await removeGoogleCalendars() { notRemoved.append(message) }
+            if googleCalendar != nil {
+                if let message = await removeGoogleCalendars() { notRemoved.append(message) }
+            } else if GoogleCalendarSync.hasSavedCalendars() || calendarDestination == .google {
+                // Google non collegato (scollegato o accesso revocato): lì possono essere rimasti dei calendari.
+                notRemoved.append(Self.notRemovedGoogleNotConnected)
+            }
         }
         #else
         if removeCalendars, calendar.hasAccess { try? await calendar.removeCalendars() }
@@ -860,6 +865,8 @@ final class AppState {
     private static let notRemovedFromGoogle = "Calendari ClasseViva non tolti da Google: "
     private static let notRemovedFromGoogleExpired = notRemovedFromGoogle
         + "l'accesso a Google è scaduto o è stato revocato. Collegati di nuovo per toglierli."
+    private static let notRemovedGoogleNotConnected = notRemovedFromGoogle
+        + "Google non è collegato. Collegati di nuovo e riprova."
 
     /// Cambia il posto dove scrivere gli eventi (la vista può aver già scritto la scelta con `@AppStorage`).
     /// Prima si sincronizza nel posto nuovo. Con `removeFromPrevious` i calendari ClasseViva si tolgono dall'altro
@@ -892,7 +899,7 @@ final class AppState {
             calendarError = await removeAppleCalendars()
         case .apple:
             if googleCalendar == nil {
-                calendarError = Self.notRemovedFromGoogle + GoogleAuthError.notConnected.localizedDescription
+                calendarError = Self.notRemovedGoogleNotConnected
             } else {
                 calendarError = await removeGoogleCalendars()
             }
@@ -911,7 +918,7 @@ final class AppState {
             calendarError = await removeAppleCalendars()
         case .google:
             guard googleCalendar != nil else {
-                calendarError = Self.notRemovedFromGoogle + GoogleAuthError.notConnected.localizedDescription
+                calendarError = Self.notRemovedGoogleNotConnected
                 return
             }
             calendarError = await removeGoogleCalendars()
