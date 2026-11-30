@@ -125,7 +125,7 @@ public actor CalendarSyncService {
         calendar.source = source
         try store.saveCalendar(calendar, commit: true)
         defaults.set(calendar.calendarIdentifier, forKey: Self.calendarKeys[target]!)
-        Log.sync.info("creato il calendario \(calendar.title, privacy: .public)")
+        Log.write(.sync, .info, "creato il calendario \(calendar.title)")
         return calendar
     }
 
@@ -197,7 +197,7 @@ public actor CalendarSyncService {
         }
         if !plan.isEmpty { try store.commit() }
         removeEmpty(extraCalendars, around: window)
-        Log.sync.info("sync: \(desired.count, privacy: .public) eventi attesi, \(existing.count, privacy: .public) presenti → +\(report.created, privacy: .public) ~\(report.updated, privacy: .public) -\(report.deleted, privacy: .public)")
+        Log.write(.sync, .info, "sync: \(desired.count) eventi attesi, \(existing.count) presenti → +\(report.created) ~\(report.updated) -\(report.deleted)")
         return report
     }
 
@@ -210,9 +210,9 @@ public actor CalendarSyncService {
             guard store.events(matching: predicate).isEmpty else { continue }
             do {
                 try store.removeCalendar(calendar, commit: true)
-                Log.sync.info("rimosso un calendario doppio vuoto: \(calendar.title, privacy: .public)")
+                Log.write(.sync, .info, "rimosso un calendario doppio vuoto: \(calendar.title)")
             } catch {
-                Log.sync.error("calendario doppio non rimosso: \(error.localizedDescription, privacy: .public)")
+                Log.write(.sync, .error, "calendario doppio non rimosso: \(error.localizedDescription)")
             }
         }
     }

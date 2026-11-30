@@ -43,12 +43,11 @@ struct AbsencesView: View {
 
     var body: some View {
         let absences = state.snapshot.absences
-        let stats = state.absenceStats
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 PageHeader(title: "Assenze")
 
-                HoursCard(stats: stats)
+                HoursCard(official: state.officialAbsence)
 
                 TileRow(spacing: 14) {
                     tile(absences.filter { $0.kind == .absence }.count, "Giorni di assenza", kind: .absence)
@@ -83,7 +82,7 @@ struct AbsencesView: View {
                     Card(padding: 6) {
                         VStack(spacing: 0) {
                             ForEach(absences) { absence in
-                                row(absence, hours: stats.hoursByAbsence[absence.evtId] ?? 0)
+                                row(absence)
                                 if absence.id != absences.last?.id { Divider().padding(.leading, 60) }
                             }
                         }
@@ -144,7 +143,7 @@ struct AbsencesView: View {
         }
     }
 
-    private func row(_ absence: Absence, hours: Int) -> some View {
+    private func row(_ absence: Absence) -> some View {
         HStack(spacing: 14) {
             Image(systemName: absence.kind.symbol)
                 .foregroundStyle(absence.kind.tint)
@@ -157,10 +156,6 @@ struct AbsencesView: View {
                 if isCompact { justification(absence).padding(.top, 2) }
             }
             Spacer()
-            Text(hours == 0 ? "0 ore" : hours == 1 ? "1 ora" : "\(hours) ore")
-                .font(.callout.monospacedDigit().weight(.medium))
-                .foregroundStyle(hours == 0 ? .tertiary : .secondary)
-                .frame(width: 60, alignment: .trailing)
             if !isCompact { justification(absence) }
         }
         .padding(12)
@@ -326,18 +321,14 @@ private struct JustificationsCard: View {
     }
 }
 
-/// Ore perse e percentuale sul monte ore annuo (troncata al primo decimale).
+/// Ore di assenza ufficiali del registro e percentuale sul monte ore dell'utente (troncata al primo decimale).
 /// L'anello è pieno al 25%, il limite oltre il quale l'anno non è valido.
-/// Su iOS toccando l'anello si passa alla percentuale sulle ore svolte finora.
+/// Senza un valore letto: "Non disponibile", mai 0 né una stima.
 private struct HoursCard: View {
-    let stats: AbsenceStats
+    let official: OfficialAbsenceSummary?
     @Environment(\.isCompact) private var isCompact
-    @State private var showsHeld = false
 
-    private var ratio: Double? { showsHeld ? stats.ratioOfHeld : stats.ratioOfAnnual }
-    private var base: String? {
-        showsHeld ? "\(stats.heldHours) h svolte" : stats.annualHours.map { "/ \($0) h" }
-    }
+    private var ratio: Double? { official?.ratio }
 
     var body: some View {
         let tint = Palette.absenceTint(ratio)
@@ -350,20 +341,21 @@ private struct HoursCard: View {
                     .frame(maxWidth: isCompact ? .infinity : nil)
 
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(stats.absentHours)")
-                            .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
-                        Text("ore").font(.title3).foregroundStyle(.secondary)
-                    }
+                    if let official {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(Fmt.hours(official.hours))
+                                .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
+                            Text("ore").font(.title3).foregroundStyle(.secondary)
+                        }
 
-                    if let max = stats.maxAbsentHours, let remaining = stats.remainingHours {
                         VStack(alignment: .leading, spacing: 6) {
-                            ProgressView(value: Double(min(stats.absentHours, max)), total: Double(Swift.max(max, 1)))
+                            ProgressView(value: min(official.hours, Double(official.maxAbsentHours)),
+                                         total: Double(Swift.max(official.maxAbsentHours, 1)))
                                 .tint(tint)
                             HStack {
-                                Text("\(stats.absentHours) / \(max)").monospacedDigit()
+                                Text("\(Fmt.hours(official.hours)) / \(official.maxAbsentHours)").monospacedDigit()
                                 Spacer()
-                                if remaining == 0 {
+                                if official.isLimitReached {
                                     Text("Limite raggiunto")
                                         .fontWeight(.semibold)
                                         .foregroundStyle(Palette.test)
@@ -371,7 +363,16 @@ private struct HoursCard: View {
                             }
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            if !official.isFromToday() {
+                                Text("aggiornato il \(Fmt.shortDay(official.readAt))")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
+                    } else {
+                        Text("Non disponibile")
+                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -391,16 +392,11 @@ private struct HoursCard: View {
                     .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
                     .foregroundStyle(tint)
                     .contentTransition(.numericText())
-                if let base {
-                    Text(base).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                if let official {
+                    Text("/ \(official.annualHours) h").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
         }
-        .animation(.smooth, value: showsHeld)
-        #if os(iOS)
-        .contentShape(.circle)
-        .onTapGesture { if stats.ratioOfHeld != nil { showsHeld.toggle() } }
-        #endif
     }
 }
 

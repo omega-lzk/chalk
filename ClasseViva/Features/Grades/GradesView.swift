@@ -26,7 +26,8 @@ struct GradesView: View {
         let byName = Dictionary(grouping: filtered) { SubjectNames.base($0.subject) }
         var names = Set(byName.keys)
         for slot in state.snapshot.timetable?.slots ?? [] { names.insert(SubjectNames.base(slot.subject)) }
-        names.subtract(["Supplenza", "Religione", "Sostegno"])
+        names.subtract(["Supplenza", "Sostegno"])
+        names = names.filter { !SubjectNames.isReligion($0) }
         return names.map { SubjectSummary(name: $0, grades: byName[$0] ?? []) }
             .sorted { a, b in
                 if a.grades.isEmpty != b.grades.isEmpty { return !a.grades.isEmpty }
@@ -136,7 +137,12 @@ private struct SummaryStrip: View {
     var body: some View {
         let overall = grades.generalAverage
         let graded = subjects.filter { $0.average != nil }
+        #if os(iOS)
+        // Solo le materie con almeno 3 voti: un solo 10 non basta per essere la migliore.
+        let best = BestSubject.index(in: graded.map(\.grades)).map { graded[$0] }
+        #else
         let best = graded.max { ($0.average ?? 0) < ($1.average ?? 0) }
+        #endif
         let below = graded.filter { ($0.average ?? 10) < 6 }
         let last = grades.first
         Group {
@@ -414,6 +420,15 @@ private struct SubjectDetail: View {
                         }
                     }
                 }
+
+                #if os(iOS)
+                if let target = subject.grades.targetGrade {
+                    Text(target.text)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                }
+                #endif
             }
             .padding(isCompact ? 16 : 0)
         }

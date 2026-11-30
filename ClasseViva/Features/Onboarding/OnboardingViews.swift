@@ -132,6 +132,11 @@ struct CalendarOnboardingView: View {
     @State private var denied = false
     @AppStorage(Prefs.calendarSourceID) private var sourceID = ""
     @AppStorage(Prefs.includeHomework) private var includeHomework = true
+    /// Domanda sulla religione: solo se non è già stata fatta (`ReligionQuestion`). Non si può saltare:
+    /// finché non c'è una risposta i pulsanti per proseguire restano spenti.
+    @State private var asksLeavesReligion = false
+    @State private var leavesReligion: Bool?
+    private var mustAnswerReligion: Bool { asksLeavesReligion && leavesReligion == nil }
 
     var body: some View {
         ZStack {
@@ -157,6 +162,22 @@ struct CalendarOnboardingView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 16) {
+                            if asksLeavesReligion {
+                                Text("Esci da scuola durante l'ora di religione?").font(.headline)
+                                Picker("Esci da scuola durante l'ora di religione?", selection: $leavesReligion) {
+                                    Text("Sì").tag(Bool?.some(true))
+                                    Text("No").tag(Bool?.some(false))
+                                }
+                                .pickerStyle(.segmented)
+                                .labelsHidden()
+                                .onChange(of: leavesReligion) { _, answer in
+                                    if let answer {
+                                        state.ircChoice = answer ? .leaves : .attends
+                                        ReligionQuestion.markAsked()
+                                    }
+                                }
+                                Divider()
+                            }
                             FeatureRow(symbol: "calendar", tint: Palette.event,
                                        title: "ClasseViva – Agenda", detail: "Verifiche, compiti assegnati e annotazioni, con la materia")
                             FeatureRow(symbol: "book.closed.fill", tint: Palette.homework,
@@ -180,6 +201,7 @@ struct CalendarOnboardingView: View {
                                 .buttonStyle(.glassProminent)
                                 .controlSize(.large)
                                 .keyboardShortcut(.defaultAction)
+                                .disabled(mustAnswerReligion)
                             } else {
                                 if denied {
                                     Text(CalendarSyncError.accessDenied.localizedDescription)
@@ -198,6 +220,7 @@ struct CalendarOnboardingView: View {
                                 .buttonStyle(.glassProminent)
                                 .controlSize(.large)
                                 .keyboardShortcut(.defaultAction)
+                                .disabled(mustAnswerReligion)
                             }
 
                             Button("Non ora") {
@@ -205,6 +228,7 @@ struct CalendarOnboardingView: View {
                             }
                             .buttonStyle(.borderless)
                             .frame(maxWidth: .infinity)
+                            .disabled(mustAnswerReligion)
                         }
                         .padding(24)
                         .frame(maxWidth: 420)
@@ -218,6 +242,7 @@ struct CalendarOnboardingView: View {
             }
         }
         .onAppear {
+            asksLeavesReligion = ReligionQuestion.needsAsking()
             granted = state.calendar.hasAccess
             denied = state.calendar.accessWasDenied
             if granted { Task { sources = await state.calendar.availableSources() } }
