@@ -9,7 +9,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>it</string>
 	<key>CFBundleDisplayName</key>
-	<string>ClasseViva</string>
+	<string>Chalk</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconName</key>
@@ -35,7 +35,7 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>ClasseViva crea due calendari dedicati (Agenda e Compiti) e li mantiene aggiornati con il registro elettronico.</string>
+	<string>Chalk crea due calendari dedicati (Agenda e Compiti) e li mantiene aggiornati con il registro elettronico.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>App non ufficiale, non affiliata a Gruppo Spaggiari Parma.</string>
 	<key>UIApplicationSceneManifest</key>

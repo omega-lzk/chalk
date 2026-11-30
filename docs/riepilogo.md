@@ -1,6 +1,6 @@
-# Riepilogo del progetto: ClasseViva per iPhone, iPad e Mac
+# Riepilogo del progetto: Chalk per iPhone, iPad e Mac
 
-Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
+Repository `omega-lzk/chalk`. Si lavora su `main`.
 
 - **Prima fase:** branch `main-1zi8sm`, unito a `main` con la PR #1 (37 commit, 56 file).
 - **Seconda fase (27 novembre 2026):** Oggi/Domani con il menu a tendina, Giustifica in Agenda e altro, unito con la PR #2.

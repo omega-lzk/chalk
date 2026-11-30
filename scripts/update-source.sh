@@ -15,11 +15,11 @@ REPO_RAW="https://raw.githubusercontent.com/omega-lzk/classeviva-app/main"
 
 if [ ! -s "$FILE" ]; then
   jq -n --arg raw "$REPO_RAW" '{
-    name: "ClasseViva",
+    name: "Chalk",
     identifier: "me.eurus.newreg.source",
     sourceURL: ($raw + "/source.json"),
     apps: [{
-      name: "ClasseViva",
+      name: "Chalk",
       bundleIdentifier: "me.eurus.newreg",
       developerName: "Massimo Jan Conte",
       iconURL: ($raw + "/icon.png"),

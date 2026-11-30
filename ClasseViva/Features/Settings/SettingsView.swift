@@ -86,7 +86,7 @@ private struct CalendarSettings: View {
     @AppStorage(Prefs.calendarDestination) private var destination: CalendarDestination = .apple
     /// Google scelto ma non ancora collegato: si mostra la scheda di accesso, il cambio vero si fa dopo.
     @State private var wantsGoogle = false
-    /// Il posto scelto, in attesa della risposta a "Togliere i calendari ClasseViva dal posto precedente?".
+    /// Il posto scelto, in attesa della risposta a "Togliere i calendari Chalk dal posto precedente?".
     @State private var pendingDestination: CalendarDestination?
     #endif
 
@@ -160,7 +160,7 @@ private struct CalendarSettings: View {
             #endif
 
             Section("Contenuto") {
-                Toggle("Compiti di Classroom nel calendario “ClasseViva – Compiti”", isOn: $includeHomework)
+                Toggle("Compiti di Classroom nel calendario “Chalk – Compiti”", isOn: $includeHomework)
                 Picker("Avviso compiti", selection: $homeworkHour) {
                     Text("Nessuno").tag(-1)
                     ForEach([14, 16, 17, 18, 19, 20, 21], id: \.self) { Text("Il giorno prima alle \($0):00").tag($0) }
@@ -188,7 +188,7 @@ private struct CalendarSettings: View {
                 ButtonRow {
                     Button("Sincronizza ora") { Task { await state.syncCalendar() } }
                 } trailing: {
-                    Button("Rimuovi calendari ClasseViva…", role: .destructive) { confirmRemove = true }
+                    Button("Rimuovi calendari Chalk…", role: .destructive) { confirmRemove = true }
                 }
             }
             .disabled(!enabled || !canSync)
@@ -199,7 +199,7 @@ private struct CalendarSettings: View {
         .onChange(of: includeHomework) { Task { await state.syncCalendar() } }
         .onChange(of: homeworkHour) { Task { await state.syncCalendar() } }
         .onChange(of: eventMinutes) { Task { await state.syncCalendar() } }
-        .confirmationDialog("Rimuovere i calendari ClasseViva?", isPresented: $confirmRemove) {
+        .confirmationDialog("Rimuovere i calendari Chalk?", isPresented: $confirmRemove) {
             Button("Rimuovi", role: .destructive) {
                 #if os(iOS)
                 // Dal posto in uso: Calendario di sistema o Google.
@@ -214,7 +214,7 @@ private struct CalendarSettings: View {
             Text("I due calendari e i loro eventi verranno eliminati da tutti i dispositivi. I dati su ClasseViva non vengono toccati.")
         }
         #if os(iOS)
-        .confirmationDialog("Togliere i calendari ClasseViva dal posto precedente?",
+        .confirmationDialog("Togliere i calendari Chalk dal posto precedente?",
                             isPresented: Binding(get: { pendingDestination != nil },
                                                  set: { if !$0 { pendingDestination = nil } }),
                             titleVisibility: .visible,
@@ -466,7 +466,7 @@ private struct AccountSettings: View {
         #if os(macOS)
         .onAppear { opensAtLogin = state.opensAtLogin }
         #endif
-        .confirmationDialog("Uscire da ClasseViva?", isPresented: $confirmLogout) {
+        .confirmationDialog("Uscire da Chalk?", isPresented: $confirmLogout) {
             Button("Esci e rimuovi i calendari", role: .destructive) { Task { await state.logout(removeCalendars: true) } }
             Button("Esci e mantieni i calendari") { Task { await state.logout(removeCalendars: false) } }
         } message: {
