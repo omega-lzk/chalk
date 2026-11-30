@@ -188,8 +188,10 @@ struct MainView: View {
         switch section {
         case .homework:
             return state.tasks(dueOn: state.nextSchoolDay).filter { !state.isDone($0) }.count + state.missingTasks.count
+        #if os(macOS)
         case .tomorrow:
             return state.items(on: state.shownDay).filter { $0.category == .test }.count
+        #endif
         case .notes:
             return state.unreadNotes
         case .noticeboard:
