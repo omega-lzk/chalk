@@ -243,6 +243,20 @@ struct GoogleCalendarTests {
         #expect(GoogleOAuth.tokensToStore(renewed: renewed, usedRefreshToken: "finto-refresh", stored: other) == nil)
     }
 
+    @Test func revokedSessionIsForgottenOnlyIfStillStored() {
+        // `forgetIfSameSession` cancella solo se nel Portachiavi c'è ancora il refresh token usato dal client.
+        let stored = tokens(scope: nil)
+        #expect(GoogleOAuth.isSameSession(stored: stored, usedRefreshToken: "finto-refresh"))
+        // Già cancellato (scollegato, uscito o revocato da un altro client): niente da fare.
+        #expect(!GoogleOAuth.isSameSession(stored: nil, usedRefreshToken: "finto-refresh"))
+        // Un accesso più recente, o un token rinnovato (ruotato) da un altro client: non si cancella.
+        var newer = stored
+        newer.refreshToken = "finto-piu-recente"
+        #expect(!GoogleOAuth.isSameSession(stored: newer, usedRefreshToken: "finto-refresh"))
+        // Stessa regola del salvataggio dopo un rinnovo.
+        #expect(GoogleOAuth.tokensToStore(renewed: stored, usedRefreshToken: "finto-refresh", stored: newer) == nil)
+    }
+
     @Test func rotatedRefreshTokenIsSaved() throws {
         let stored = tokens(scope: nil)
         var renewed = stored

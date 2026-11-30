@@ -45,6 +45,14 @@ public struct GoogleTokens: Codable, Sendable, Equatable {
     }
 }
 
+/// Un client che usa il token Google (Classroom o Calendario).
+public protocol GoogleTokenClient: Actor {
+    /// Dopo un rinnovo rifiutato (`GoogleAuthError.revoked`): cancella il token dal Portachiavi solo se è ancora
+    /// quello di questo client (vedi `GoogleOAuth.forgetIfSameSession`). Restituisce `true` se l'ha cancellato.
+    /// Così il refresh token non esce dal client (né finisce in un errore o in un log).
+    func forgetRevokedSession() -> Bool
+}
+
 public enum GoogleAuthError: LocalizedError, Equatable {
     case missingClientID
     case invalidClientID
@@ -204,7 +212,7 @@ public enum GoogleOAuth {
     /// deve far "risorgere" il token né sovrascrivere quello nuovo. Email e permessi restano quelli salvati, che possono
     /// essere più recenti di quelli che conosce il client (per esempio dopo aver collegato anche il Calendario).
     static func tokensToStore(renewed: GoogleTokens, usedRefreshToken: String, stored: GoogleTokens?) -> GoogleTokens? {
-        guard let stored, stored.refreshToken == usedRefreshToken else { return nil }
+        guard let stored, isSameSession(stored: stored, usedRefreshToken: usedRefreshToken) else { return nil }
         var next = stored
         next.accessToken = renewed.accessToken
         next.expiresAt = renewed.expiresAt
@@ -222,6 +230,25 @@ public enum GoogleOAuth {
                 return false
             }
             _ = try? KeychainStore.save(next, service: keychainService)
+            return true
+        }
+    }
+
+    /// Vero se nel Portachiavi c'è ancora la sessione di un client: lo stesso refresh token che il client ha usato.
+    static func isSameSession(stored: GoogleTokens?, usedRefreshToken: String) -> Bool {
+        guard let stored else { return false }
+        return stored.refreshToken == usedRefreshToken
+    }
+
+    /// Dopo un rinnovo rifiutato (`GoogleAuthError.revoked`) con `usedRefreshToken`: cancella il token solo se nel
+    /// Portachiavi c'è ancora quella sessione. Un accesso più recente, o un token già rinnovato da un altro client,
+    /// non si cancella. Restituisce `true` se l'ha cancellato.
+    @discardableResult
+    public static func forgetIfSameSession(usedRefreshToken: String) -> Bool {
+        keychainLock.withLock { _ -> Bool in
+            let stored = KeychainStore.load(GoogleTokens.self, service: keychainService)
+            guard isSameSession(stored: stored, usedRefreshToken: usedRefreshToken) else { return false }
+            KeychainStore.delete(service: keychainService)
             return true
         }
     }
