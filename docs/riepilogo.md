@@ -4,7 +4,7 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 
 - **Prima fase:** branch `main-1zi8sm`, unito a `main` con la PR #1 (37 commit, 56 file).
 - **Seconda fase (27 novembre 2026):** Oggi/Domani con il menu a tendina, Giustifica in Agenda e altro, unito con la PR #2.
-- **Pulizia:** la storia di `main` è stata riscritta con tutti i commit a nome di Massimo Jan Conte, senza righe Co-Authored-By. I vecchi branch `main-1zi8sm` e `claude/peaceful-goldberg-2dwjh7` sono stati cancellati.
+- **Pulizia:** la storia di `main` è stata riscritta con tutti i commit a nome di Massimo Jan Conte, senza righe Co-Authored-By. I vecchi branch di lavoro sono stati cancellati.
 
 ---
 
@@ -117,9 +117,9 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 ## 5. Altro
 
 - Lo **showcase PDF** per i compagni è stato aggiornato: 8 pagine, screenshot in scuro, nuove funzioni e istruzioni di installazione.
-- I **plugin superpowers e ponytail** sono dichiarati in `.claude/settings.json` e si attivano in ogni sessione di Claude Code sul progetto.
+- I **plugin superpowers e ponytail** sono dichiarati in `.claude/settings.json` e si attivano in ogni sessione sul progetto.
 - La skill **napkin** (`.claude/skills/napkin/`) tiene in `.claude/napkin.md` un promemoria degli errori da non ripetere.
-- **`CLAUDE.md`** raccoglie le regole e le decisioni prese, perché Claude non ricorda le sessioni precedenti.
+- **`CLAUDE.md`** raccoglie le regole e le decisioni prese, perché l'assistente non ricorda le sessioni precedenti.
 - **Accesso con la CIE a tutta l'app: scartato.** Dalla CIE non si ottiene il token dell'API delle app, e la sessione del sito dura circa 90 minuti. Resta aperta l'idea di usare la CIE per collegare l'account la prima volta (dettagli in `CLAUDE.md`).
 - Spec e piano di Oggi/Domani sono in `docs/superpowers/`.
 
@@ -140,7 +140,7 @@ Queste funzioni sono state costruite sulla documentazione non ufficiale delle AP
 ## 7. Regole fissate per il progetto
 
 - Risposte sempre **in italiano**.
-- Niente attribuzione a Claude nei commit e nelle PR. Autore dei commit: **Massimo Jan Conte <contemassimojan@gmail.com>**, senza righe Co-Authored-By o Claude-Session.
+- Autore dei commit: **Massimo Jan Conte <contemassimojan@gmail.com>**, senza righe di attribuzione nei commit e nelle PR.
 - **Nessun dato personale nel repository**: snapshot, PDF dell'orario, risposte grezze del server.
 - Niente sottotitoli o testi superflui nell'interfaccia.
 - Le giustificazioni si gestiscono nel menu Assenze; in Agenda c'è solo il pulsante Giustifica sulle singole assenze.
