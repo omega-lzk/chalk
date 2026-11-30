@@ -1,11 +1,39 @@
 import CryptoKit
 import Foundation
 
+/// Le funzioni dell'app che usano Google, ognuna con i suoi permessi. Un solo accesso le copre tutte.
+public enum GoogleFeature: String, Codable, Sendable, CaseIterable {
+    case classroom, calendar
+
+    public var scopes: [String] {
+        switch self {
+        case .classroom: [
+            "https://www.googleapis.com/auth/classroom.courses.readonly",
+            "https://www.googleapis.com/auth/classroom.coursework.me.readonly"
+        ]
+        case .calendar: [
+            "https://www.googleapis.com/auth/calendar.app.created",
+            "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+        ]
+        }
+    }
+}
+
 public struct GoogleTokens: Codable, Sendable, Equatable {
     public var accessToken: String
     public var refreshToken: String
     public var expiresAt: Date
     public var email: String?
+    /// Permessi concessi da Google (separati da spazi). `nil` nei token salvati dalle versioni precedenti,
+    /// che chiedevano solo Classroom: il campo è opzionale, così quelli nel Portachiavi si leggono ancora.
+    public var scope: String?
+
+    /// Vero se Google ha concesso tutti i permessi della funzione.
+    public func has(_ feature: GoogleFeature) -> Bool {
+        guard let scope else { return feature == .classroom }
+        let granted = Set(scope.split(whereSeparator: \.isWhitespace).map(String.init))
+        return feature.scopes.allSatisfy { granted.contains($0) }
+    }
 }
 
 public enum GoogleAuthError: LocalizedError, Equatable {
@@ -37,11 +65,10 @@ public enum GoogleAuthError: LocalizedError, Equatable {
 /// ("client_secret is missing", es. client "App desktop") lo si passa: per le app installate non è riservato.
 /// Il redirect usa lo schema invertito del Client ID, che ASWebAuthenticationSession intercetta.
 public enum GoogleOAuth {
-    public static let scopes = [
-        "openid", "email",
-        "https://www.googleapis.com/auth/classroom.courses.readonly",
-        "https://www.googleapis.com/auth/classroom.coursework.me.readonly"
-    ]
+    /// `openid`, `email` e i permessi delle funzioni, sempre nello stesso ordine (quello di `GoogleFeature.allCases`).
+    public static func scopes(for features: Set<GoogleFeature>) -> [String] {
+        ["openid", "email"] + GoogleFeature.allCases.filter { features.contains($0) }.flatMap(\.scopes)
+    }
     static let keychainService = "ClasseViva.google"
 
     /// "123-abc.apps.googleusercontent.com" → "com.googleusercontent.apps.123-abc"
@@ -63,7 +90,9 @@ public enum GoogleOAuth {
         public let callbackScheme: String
     }
 
-    public static func makeRequest(clientID: String) throws -> Request {
+    /// `include_granted_scopes=true`: il nuovo token tiene anche i permessi già concessi prima (un solo accesso
+    /// per Classroom e Calendario).
+    public static func makeRequest(clientID: String, features: Set<GoogleFeature> = [.classroom]) throws -> Request {
         let verifier = randomString(64)
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URLEncoded
         let state = randomString(24)
@@ -72,7 +101,8 @@ public enum GoogleOAuth {
             .init(name: "client_id", value: clientID),
             .init(name: "redirect_uri", value: try redirectURI(clientID: clientID)),
             .init(name: "response_type", value: "code"),
-            .init(name: "scope", value: scopes.joined(separator: " ")),
+            .init(name: "scope", value: scopes(for: features).joined(separator: " ")),
+            .init(name: "include_granted_scopes", value: "true"),
             .init(name: "code_challenge", value: challenge),
             .init(name: "code_challenge_method", value: "S256"),
             .init(name: "state", value: state),
@@ -98,7 +128,7 @@ public enum GoogleOAuth {
         guard let refresh = response.refresh_token else { throw GoogleAuthError.denied("nessun refresh token") }
         var tokens = GoogleTokens(accessToken: response.access_token, refreshToken: refresh,
                                   expiresAt: .now.addingTimeInterval(TimeInterval(response.expires_in)),
-                                  email: nil)
+                                  email: nil, scope: response.scope)
         tokens.email = try? await fetchEmail(accessToken: tokens.accessToken)
         return tokens
     }
@@ -108,7 +138,7 @@ public enum GoogleOAuth {
         let response = try await tokenRequest([
             "client_id": clientID, "refresh_token": tokens.refreshToken, "grant_type": "refresh_token"
         ], clientSecret: clientSecret)
-        var next = tokens
+        var next = tokens // email e permessi concessi restano quelli dell'accesso
         next.accessToken = response.access_token
         next.expiresAt = .now.addingTimeInterval(TimeInterval(response.expires_in))
         if let refresh = response.refresh_token { next.refreshToken = refresh }
@@ -127,6 +157,7 @@ public enum GoogleOAuth {
         let access_token: String
         let expires_in: Int
         let refresh_token: String?
+        let scope: String?
     }
 
     private static func tokenRequest(_ body: [String: String], clientSecret: String?) async throws -> TokenResponse {
