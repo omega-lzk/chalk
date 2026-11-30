@@ -32,7 +32,7 @@ public struct SubjectResolver: Sendable {
         lessonSubjects = map
     }
 
-    /// "DOCD A." / "DOCM ALFA" / "DOCF'" contro "DOCD ALFA".
+    /// Cognome con iniziale puntata, con apostrofo o composto, contro il nome completo dell'autore.
     static func matches(teacher: String, author: String) -> Bool {
         let key = teacher.uppercased()
             .split(separator: " ")
