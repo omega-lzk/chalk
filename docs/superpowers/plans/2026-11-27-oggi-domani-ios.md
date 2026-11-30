@@ -160,6 +160,6 @@
 
 ### Task 5: Verifica sulla CI e IPA
 
-- [ ] **Step 1:** la CI parte da sola solo su `main`. Avvia a mano il workflow **CI** sul branch `claude/sharp-cannon-pjt6av` (GitHub › Actions › CI › Run workflow, o `actions_run_trigger` con `ref` il branch). Devono essere verdi: Test ClasseVivaKit, Build macOS, Build iOS, autotest iPhone.
+- [ ] **Step 1:** la CI parte da sola solo su `main`. Avvia a mano il workflow **CI** sul branch di lavoro (GitHub › Actions › CI › Run workflow, o `actions_run_trigger` con `ref` il branch). Devono essere verdi: Test ClasseVivaKit, Build macOS, Build iOS, autotest iPhone.
 - [ ] **Step 2:** avvia **IPA** sullo stesso branch e passa all'utente il link agli artifact per la prova sul telefono (Task 3, passo 3).
 - [ ] **Step 3:** aggiorna il README (riga "**Domani**" e paragrafo iPhone): su iPhone e iPad la prima sezione è "Oggi", tirando giù si passa a Domani o si ricarica. Commit `"README: Oggi e menu a tendina su iPhone e iPad"`.
