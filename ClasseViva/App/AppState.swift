@@ -136,6 +136,8 @@ final class AppState {
     /// Dove è riuscita l'ultima sincronizzazione: cambiando posto, da quello vecchio si tolgono i calendari
     /// solo dopo una sincronizzazione riuscita nel nuovo (vedi `setCalendarDestination`).
     @ObservationIgnored private var lastSyncedDestination: CalendarDestination?
+    /// Durante l'uscita nessuna sincronizzazione (vedi `logout`).
+    @ObservationIgnored private var isLoggingOut = false
     #endif
     /// Compiti Classroom segnati come fatti solo nell'app (es. quelli senza consegna).
     var doneTasks: Set<String> = []
@@ -305,6 +307,11 @@ final class AppState {
             loadDemo()
             return
         }
+        #if os(iOS)
+        // Da qui nessuna sincronizzazione: mentre si tolgono i calendari li ricreerebbe con i dati di chi esce.
+        isLoggingOut = true
+        defer { isLoggingOut = false }
+        #endif
         stopScheduler()
         await client.logout()
         await libretto.setCredentials(nil)
@@ -316,19 +323,30 @@ final class AppState {
         justifications = []
         KeychainStore.delete()
         SnapshotStore.clear()
+        #if os(iOS)
+        // I dati di chi esce si azzerano prima di togliere i calendari: non resta niente da riscrivere.
+        snapshot = Snapshot()
+        lastSyncReport = nil
+        var notRemoved: [String] = []
         if removeCalendars {
-            // Prima finisce la sincronizzazione in corso, che potrebbe ricreare i calendari appena tolti.
-            await waitForCalendarSync()
-            if calendar.hasAccess { try? await calendar.removeCalendars() }
-            #if os(iOS)
+            // Una sincronizzazione con Google già partita può ancora scrivere: la si aspetta, ma non all'infinito.
+            if googleCalendar != nil { await waitForCalendarSync() }
+            if calendar.hasAccess, let message = await removeAppleCalendars() { notRemoved.append(message) }
             // Anche da Google; i token restano (come il Client ID), per Classroom e per un nuovo accesso.
-            _ = await removeGoogleCalendars()
-            #endif
+            if let message = await removeGoogleCalendars() { notRemoved.append(message) }
         }
+        #else
+        if removeCalendars, calendar.hasAccess { try? await calendar.removeCalendars() }
+        #endif
         defaults.removeObject(forKey: Prefs.onboardingDone)
         snapshot = Snapshot()
         lastSyncReport = nil
         lastError = nil
+        #if os(iOS)
+        calendarError = nil
+        // Calendari rimasti dove non si è riusciti a toglierli: lo dice la schermata di accesso.
+        if !notRemoved.isEmpty { lastError = notRemoved.joined(separator: "\n") }
+        #endif
         section = .tomorrow
         resetFocusDay()
         phase = .loggedOut
@@ -467,12 +485,27 @@ final class AppState {
         await task.value
     }
 
-    /// Aspetta la fine della sincronizzazione in corso, se c'è (prima di togliere i calendari).
-    private func waitForCalendarSync() async {
-        if let running = calendarSyncTask { await running.value }
+    #if os(iOS)
+    /// Aspetta che finiscano la sincronizzazione in corso e quelle accodate, al massimo `limit` (prima di togliere
+    /// i calendari): con Google può durare minuti (centinaia di eventi, nuovi tentativi) e chi esce non deve restare
+    /// bloccato. Allo scadere si va avanti: le scritture rimaste falliscono sui calendari già tolti.
+    private func waitForCalendarSync(limit: Duration = .seconds(20)) async {
+        let deadline = ContinuousClock.now + limit
+        while calendarSyncTask != nil {
+            guard ContinuousClock.now < deadline else {
+                Log.sync.info("sincronizzazione ancora in corso allo scadere dell'attesa: si va avanti")
+                return
+            }
+            // Se chi aspetta viene annullato, `sleep` non aspetta più: si esce invece di girare a vuoto.
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
     }
+    #endif
 
     private func performCalendarSync() async {
+        #if os(iOS)
+        if isLoggingOut { return }
+        #endif
         guard !isDemo || isAutotest, defaults.bool(forKey: Prefs.calendarSyncEnabled), !snapshot.agenda.isEmpty else { return }
         #if os(iOS)
         if calendarDestination == .google {
