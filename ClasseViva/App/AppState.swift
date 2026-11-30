@@ -173,7 +173,6 @@ final class AppState {
 
     // Dati derivati, ricalcolati quando cambia lo snapshot.
     private(set) var resolver = SubjectResolver(timetable: nil, lessons: [])
-    private(set) var absenceStats = AbsenceStats(absences: [], lessons: [], timetable: nil)
     /// Il codice con cui si è entrati è di un genitore (inizia per G).
     private(set) var isParentLogin = false
     /// Ore di assenza ufficiali del registro con limite e monte ore dell'utente; `nil` se mai lette (mai una stima).
@@ -563,15 +562,6 @@ final class AppState {
 
     private func rebuildDerived() {
         resolver = SubjectResolver(timetable: snapshot.timetable, lessons: snapshot.yearLessons)
-        let classDesc = snapshot.classDesc
-        // L'orario di un'altra classe non dice quali ore ha perso lo studente (la riga scelta a mano invece vale).
-        let classTimetable = snapshot.timetable.flatMap { timetable -> Timetable? in
-            guard let classDesc else { return timetable }
-            return timetable.belongs(to: classDesc, choice: timetableChoice) ? timetable : nil
-        }
-        let leaves = ircChoice == .leaves
-        absenceStats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: classTimetable,
-                                    excludingReligion: leaves)
         subjectCache = [:]
         let cal = CVDate.calendar
         agendaByDay = Dictionary(grouping: snapshot.agenda.filter { $0.begin != nil }) { cal.startOfDay(for: $0.begin!) }
