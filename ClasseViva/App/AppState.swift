@@ -329,8 +329,8 @@ final class AppState {
         lastSyncReport = nil
         var notRemoved: [String] = []
         if removeCalendars {
-            // Una sincronizzazione con Google già partita può ancora scrivere: la si aspetta, ma non all'infinito.
-            if googleCalendar != nil { await waitForCalendarSync() }
+            // Una sincronizzazione già partita (Apple o Google) può ancora scrivere: la si aspetta, ma non all'infinito.
+            await waitForCalendarSync()
             if calendar.hasAccess, let message = await removeAppleCalendars() { notRemoved.append(message) }
             // Anche da Google; i token restano (come il Client ID), per Classroom e per un nuovo accesso.
             if let message = await removeGoogleCalendars() { notRemoved.append(message) }
@@ -500,6 +500,13 @@ final class AppState {
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
         }
     }
+
+    /// Dopo un'attesa (permesso, preparazione degli eventi) la sincronizzazione può non servire più: uscita in corso
+    /// o sincronizzazione spenta (es. "Rimuovi calendari ClasseViva…"). Si ricontrolla subito prima di scrivere,
+    /// altrimenti ricreerebbe i calendari appena tolti.
+    private var calendarSyncStillWanted: Bool {
+        !isLoggingOut && defaults.bool(forKey: Prefs.calendarSyncEnabled)
+    }
     #endif
 
     private func performCalendarSync() async {
@@ -522,6 +529,10 @@ final class AppState {
             return
         }
         let items = await calendarItems()
+        #if os(iOS)
+        // Dopo le attese del permesso e della preparazione degli eventi.
+        guard calendarSyncStillWanted else { return }
+        #endif
         do {
             lastSyncReport = try await calendar.sync(
                 items.specs,
@@ -890,6 +901,8 @@ final class AppState {
     /// in `calendarError`. Chi chiama spegne prima la sincronizzazione.
     func removeCalendarsFromCurrentDestination() async {
         guard !isDemo else { return }
+        // Una sincronizzazione già partita (Apple o Google) può ancora scrivere: la si aspetta (con un limite).
+        await waitForCalendarSync()
         lastSyncReport = nil
         switch calendarDestination {
         case .apple:
@@ -899,8 +912,6 @@ final class AppState {
                 calendarError = Self.notRemovedFromGoogle + GoogleAuthError.notConnected.localizedDescription
                 return
             }
-            // Una sincronizzazione con Google già partita può ancora scrivere: la si aspetta (con un limite).
-            await waitForCalendarSync()
             calendarError = await removeGoogleCalendars()
         }
     }
@@ -939,6 +950,7 @@ final class AppState {
             return
         }
         let items = await calendarItems()
+        guard calendarSyncStillWanted else { return } // dopo l'attesa della preparazione degli eventi
         do {
             lastSyncReport = try await GoogleCalendarSync(api: api).sync(items.specs, window: items.window,
                                                                          options: items.options)
