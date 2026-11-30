@@ -469,7 +469,7 @@ final class AppState {
         let yearStart = CVDate.schoolYearStart(containing: now)
 
         do {
-            async let agenda = client.agenda(from: range.start, to: range.end)
+            async let agenda = fetchAgenda(from: range.start, to: range.end)
             async let grades = client.grades()
             async let absences = client.absences()
             async let lessons = try? client.lessons(from: yearStart, to: now)
@@ -525,6 +525,19 @@ final class AppState {
 
         await refreshClassroom()
         if phase == .ready { await syncCalendar() }
+    }
+
+    /// L'agenda del registro. Su iPhone e iPad si aggiungono i compiti assegnati chiesti a parte (se la richiesta
+    /// fallisce resta l'agenda com'era): così compaiono in Oggi/Domani e in Agenda.
+    private func fetchAgenda(from start: Date, to end: Date) async throws -> [AgendaEvent] {
+        let events = try await client.agenda(from: start, to: end)
+        #if os(iOS)
+        guard let extra = try? await client.homework(from: start, to: end) else { return events }
+        let known = Set(events.map(\.evtId))
+        return events + extra.filter { !known.contains($0.evtId) }
+        #else
+        return events
+        #endif
     }
 
     /// Totale ufficiale di ore di assenza dal registro web (scheda Sintetica). Non fa mai fallire `refresh()`:
