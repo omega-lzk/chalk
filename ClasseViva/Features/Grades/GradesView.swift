@@ -255,12 +255,14 @@ private struct GeneralGradesChart: View {
                             .foregroundStyle(trendColor)
                             .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
 
+                            #if os(macOS)
                             PointMark(
                                 x: .value("Data", point.date),
                                 y: .value("Media generale", point.average)
                             )
                             .foregroundStyle(trendColor)
                             .symbolSize(48)
+                            #endif
                         }
                     }
                     .chartYScale(domain: 0...10)
