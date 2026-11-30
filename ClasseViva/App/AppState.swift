@@ -886,6 +886,25 @@ final class AppState {
         }
     }
 
+    /// "Rimuovi calendari ClasseViva…" nelle Impostazioni: li toglie dal posto in uso. Se non ci riesce lo dice
+    /// in `calendarError`. Chi chiama spegne prima la sincronizzazione.
+    func removeCalendarsFromCurrentDestination() async {
+        guard !isDemo else { return }
+        lastSyncReport = nil
+        switch calendarDestination {
+        case .apple:
+            calendarError = await removeAppleCalendars()
+        case .google:
+            guard googleCalendar != nil else {
+                calendarError = Self.notRemovedFromGoogle + GoogleAuthError.notConnected.localizedDescription
+                return
+            }
+            // Una sincronizzazione con Google già partita può ancora scrivere: la si aspetta (con un limite).
+            await waitForCalendarSync()
+            calendarError = await removeGoogleCalendars()
+        }
+    }
+
     /// Toglie i calendari ClasseViva dal Calendario di sistema. Restituisce il messaggio d'errore, `nil` se è andata.
     private func removeAppleCalendars() async -> String? {
         guard calendar.hasAccess else {
