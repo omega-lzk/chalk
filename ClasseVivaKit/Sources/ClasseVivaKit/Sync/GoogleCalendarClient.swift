@@ -3,13 +3,27 @@ import Foundation
 /// Quello che serve della API di Google Calendar. Dietro un protocollo, così la sincronizzazione
 /// si prova con un finto client in memoria.
 public protocol GoogleCalendarAPI: Sendable {
-    /// Il calendario `knownID` se esiste ancora, altrimenti uno nostro con lo stesso titolo, altrimenti ne crea uno.
+    /// Il calendario `knownID` se esiste ancora ed è nostro, altrimenti uno nostro con lo stesso titolo. Non crea mai nulla.
+    func findCalendar(title: String, knownID: String?) async throws -> String?
+    /// Come `findCalendar`; se non trova niente crea il calendario.
     func ensureCalendar(title: String, knownID: String?) async throws -> String
     func events(calendarID: String, window: DateInterval) async throws -> [GoogleEvent]
     func insert(_ body: GoogleEventBody, calendarID: String) async throws
     func patch(eventID: String, body: GoogleEventBody, calendarID: String) async throws
     func delete(eventID: String, calendarID: String) async throws
     func deleteCalendar(id: String) async throws
+}
+
+/// Errori del client di Google Calendar che non sono "accesso non valido".
+public enum GoogleCalendarError: LocalizedError, Equatable {
+    /// L'API di Calendar non è attivata nel progetto Google Cloud dell'utente.
+    case apiNotEnabled
+
+    public var errorDescription: String? {
+        switch self {
+        case .apiNotEnabled: "Attiva Google Calendar API nel progetto Google Cloud (Libreria › Google Calendar API)."
+        }
+    }
 }
 
 /// Client dell'API di Google Calendar v3. Rinnova da solo l'access token (come `ClassroomClient`).
@@ -44,6 +58,12 @@ public actor GoogleCalendarClient: GoogleCalendarAPI {
     /// 401 = accesso scaduto o revocato: l'app dice di collegarsi di nuovo.
     static func error(status: Int, message: String?) -> GoogleAuthError {
         status == 401 ? .notConnected : .http(status, message)
+    }
+
+    /// L'errore da mostrare per una risposta non riuscita: 403 `accessNotConfigured` = API non attivata nel progetto.
+    static func failure(status: Int, reason: String?, message: String?) -> any Error {
+        if status == 403, reason == "accessNotConfigured" { return GoogleCalendarError.apiNotEnabled }
+        return error(status: status, message: message)
     }
 
     // MARK: Token
@@ -97,18 +117,24 @@ public actor GoogleCalendarClient: GoogleCalendarAPI {
             }
             let (data, response) = try await URLSession.shared.data(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if (200..<300).contains(status) || allowing.contains(status) { return (data, status) }
+            if (200..<300).contains(status) { return (data, status) }
 
             let failure = try? JSONDecoder().decode(Failure.self, from: data)
             let reason = failure?.error?.errors?.first?.reason
+            // API non attivata: mai trattarla come "non trovato", anche se il 403 è tra gli stati ammessi.
+            if status == 403, reason == "accessNotConfigured" {
+                Log.api.error("google calendar \(method, privacy: .public) → 403: API non attivata nel progetto")
+                throw Self.failure(status: status, reason: reason, message: failure?.error?.message)
+            }
             if let delay = Self.retryDelay(status: status, reason: reason, attempt: attempt) {
                 attempt += 1
                 Log.api.info("google calendar \(method, privacy: .public) → \(status, privacy: .public), nuovo tentativo tra \(delay, privacy: .public) s")
                 try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
                 continue
             }
+            if allowing.contains(status) { return (data, status) }
             Log.api.error("google calendar \(method, privacy: .public) → \(status, privacy: .public): \(failure?.error?.message ?? "-", privacy: .public)")
-            throw Self.error(status: status, message: failure?.error?.message)
+            throw Self.failure(status: status, reason: reason, message: failure?.error?.message)
         }
     }
 
@@ -136,23 +162,34 @@ public actor GoogleCalendarClient: GoogleCalendarAPI {
 
     // MARK: GoogleCalendarAPI
 
-    public func ensureCalendar(title: String, knownID: String?) async throws -> String {
-        if let knownID {
-            let (data, status) = try await send("GET", "calendars/\(Self.segment(knownID))", allowing: [404, 410])
-            if status < 300, let info = try? JSONDecoder().decode(CalendarInfo.self, from: data) { return info.id }
-        }
-        // Solo calendari di cui l'utente è proprietario (con questi permessi sono comunque solo quelli creati dall'app).
+    /// Un calendario è nostro solo se `GET calendars/{id}` risponde 2xx. 403, 404 e 410 = non esiste o non è nostro:
+    /// con `calendar.app.created` Google risponde 2xx solo per i calendari creati da questa app (con questo Client ID).
+    private func isOurs(_ id: String) async throws -> Bool {
+        let (data, status) = try await send("GET", "calendars/\(Self.segment(id))", allowing: [403, 404, 410])
+        return (200..<300).contains(status) && (try? JSONDecoder().decode(CalendarInfo.self, from: data)) != nil
+    }
+
+    public func findCalendar(title: String, knownID: String?) async throws -> String? {
+        if let knownID, try await isOurs(knownID) { return knownID }
+        // L'elenco può contenere anche calendari non nostri (stesso nome, o creati con un altro Client ID):
+        // ogni candidato si accetta solo dopo la conferma di `isOurs`.
         var pageToken: String?
         for _ in 0..<10 {
             var query = ["minAccessRole": "owner", "maxResults": "250"]
             if let pageToken { query["pageToken"] = pageToken }
             let page = try JSONDecoder().decode(CalendarList.self, from: try await send("GET", "users/me/calendarList", query: query).data)
-            if let found = page.items?.first(where: { $0.summary == title && $0.deleted != true && ($0.accessRole ?? "owner") == "owner" }) {
-                return found.id
+            for entry in page.items ?? []
+            where entry.summary == title && entry.deleted != true && (entry.accessRole ?? "owner") == "owner" && entry.id != knownID {
+                if try await isOurs(entry.id) { return entry.id }
             }
             guard let next = page.nextPageToken, !next.isEmpty else { break }
             pageToken = next
         }
+        return nil
+    }
+
+    public func ensureCalendar(title: String, knownID: String?) async throws -> String {
+        if let found = try await findCalendar(title: title, knownID: knownID) { return found }
         let body = try JSONEncoder().encode(["summary": title, "timeZone": CVDate.timeZone.identifier])
         let created = try await send("POST", "calendars", body: body).data
         let info = try JSONDecoder().decode(CalendarInfo.self, from: created)
