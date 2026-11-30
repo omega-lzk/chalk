@@ -4,7 +4,8 @@ import Foundation
 /// non tocca mai eventi senza le nostre proprietà private (`cvKey`).
 public struct GoogleCalendarSync: Sendable {
     private let api: any GoogleCalendarAPI
-    private let defaults: UserDefaults
+    /// UserDefaults è sicuro tra thread, ma nell'SDK non è dichiarato `Sendable`.
+    private nonisolated(unsafe) let defaults: UserDefaults
 
     private static let calendarKeys: [CalendarTarget: String] = [
         .agenda: "google.calendar.agenda.id", .homework: "google.calendar.homework.id"
