@@ -193,6 +193,11 @@ public actor ClasseVivaClient {
         try await decode(AgendaEnvelope.self, "agenda/all/\(CVDate.compact(start))/\(CVDate.compact(end))").agenda
     }
 
+    /// Compiti assegnati (AGHW) chiesti a parte: `agenda/all` può non includerli.
+    public func homework(from start: Date, to end: Date) async throws -> [AgendaEvent] {
+        try await decode(AgendaEnvelope.self, "agenda/AGHW/\(CVDate.compact(start))/\(CVDate.compact(end))").agenda
+    }
+
     public func grades() async throws -> [Grade] {
         try await decode(GradesEnvelope.self, "grades").grades
     }
