@@ -159,17 +159,35 @@ struct GoogleCalendarTests {
     }
 
     @Test func unknownEmailCannotBeComparedSoLoginIsAllowed() {
-        let other = login(email: "altro@example.com", [.classroom, .calendar])
+        // L'account in uso non si conosce (token salvati senza email): non si può confrontare, l'accesso è ammesso.
         for current in [nil, ""] as [String?] {
-            let outcome = GoogleLoginOutcome.evaluate(requested: [.calendar], inUse: [.classroom],
-                                                      currentEmail: current, tokens: other)
-            #expect(outcome.connect == [.classroom, .calendar])
+            for chosen in ["altro@example.com", nil] as [String?] {
+                let outcome = GoogleLoginOutcome.evaluate(requested: [.calendar], inUse: [.classroom], currentEmail: current,
+                                                          tokens: login(email: chosen, [.classroom, .calendar]))
+                #expect(outcome.connect == [.classroom, .calendar])
+                #expect(outcome.problem == nil)
+            }
         }
-        let noEmail = GoogleLoginOutcome.evaluate(requested: [.calendar], inUse: [.classroom],
-                                                  currentEmail: "studente@example.com",
-                                                  tokens: login(email: nil, [.classroom, .calendar]))
-        #expect(noEmail.connect == [.classroom, .calendar])
-        #expect(noEmail.problem == nil)
+    }
+
+    @Test func missingNewEmailIsRejectedWhenTheAccountInUseIsKnown() throws {
+        // Lettura dell'email fallita: con l'account in uso noto non si può controllare che sia lo stesso.
+        for chosen in [nil, ""] as [String?] {
+            let outcome = GoogleLoginOutcome.evaluate(requested: [.calendar], inUse: [.classroom],
+                                                      currentEmail: "studente@example.com",
+                                                      tokens: login(email: chosen, [.classroom, .calendar]))
+            #expect(outcome.connect.isEmpty)
+            #expect(!outcome.storesTokens)
+            #expect(outcome.problem == .accountNotVerified(current: "studente@example.com"))
+            let message = try #require(outcome.message)
+            #expect(message.contains("riprova"))
+            #expect(message.contains("studente@example.com"))
+        }
+        // Senza funzioni in uso non serve il controllo.
+        let first = GoogleLoginOutcome.evaluate(requested: [.calendar], inUse: [], currentEmail: "studente@example.com",
+                                                tokens: login(email: nil, [.calendar]))
+        #expect(first.connect == [.calendar])
+        #expect(first.problem == nil)
     }
 
     @Test func accountRuleOnlyWithFeaturesInUse() {
