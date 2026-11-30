@@ -308,6 +308,8 @@ final class AppState {
             return
         }
         #if os(iOS)
+        // Una seconda uscita mentre la prima è in corso non fa niente: il suo `defer` azzererebbe il flag della prima.
+        guard !isLoggingOut else { return }
         // Da qui nessuna sincronizzazione: mentre si tolgono i calendari li ricreerebbe con i dati di chi esce.
         isLoggingOut = true
         defer { isLoggingOut = false }
