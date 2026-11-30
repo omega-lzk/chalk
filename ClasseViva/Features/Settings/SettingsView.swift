@@ -316,8 +316,20 @@ private struct ClassroomSettings: View {
                 }
             } else {
                 Section {
+                    #if os(iOS)
+                    if state.isGoogleCalendarConnected {
+                        // Il Calendario usa già Google: Classroom si collega con lo stesso accesso e lo stesso
+                        // Client ID, che qui non si può cambiare (in `ClassroomSetupCard` sì).
+                        GoogleCalendarLoginCard(features: [.classroom])
+                            .listRowInsets(EdgeInsets())
+                    } else {
+                        ClassroomSetupCard()
+                            .listRowInsets(EdgeInsets())
+                    }
+                    #else
                     ClassroomSetupCard()
                         .listRowInsets(EdgeInsets())
+                    #endif
                 }
             }
             Section("Client ID") {

@@ -5,7 +5,8 @@ import SwiftUI
 
 /// Accesso a Google per il Calendario (e per Classroom, se è tra le `features`): Client ID, guida e "Accedi con Google".
 /// Come `ClassroomSetupCard` (condivisa con il Mac, che non si tocca), con in più il passo di Google Calendar API.
-/// A login fatto mostra l'account collegato.
+/// A login fatto mostra l'account collegato. Con `features == [.classroom]` collega Classroom quando il Calendario usa
+/// già Google: il Client ID resta bloccato, perché il token è uno solo.
 struct GoogleCalendarLoginCard: View {
     let features: Set<GoogleFeature>
     var onConnected: () -> Void = {}
@@ -18,20 +19,28 @@ struct GoogleCalendarLoginCard: View {
     @State private var error: String?
     @State private var showGuide = false
 
+    /// La funzione principale della scheda: il Calendario, oppure solo Classroom.
+    private var isCalendar: Bool { features.contains(.calendar) }
+    private var tint: Color { isCalendar ? Palette.event : Palette.homework }
+    private var name: String { isCalendar ? "Google Calendar" : "Google Classroom" }
+
+    /// La funzione principale è già collegata.
+    private var isConnected: Bool { isCalendar ? state.isGoogleCalendarConnected : state.isClassroomConnected }
+
     var body: some View {
-        Card(tint: Palette.event) {
+        Card(tint: tint) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
-                    Image(systemName: "calendar")
+                    Image.symbol(isCalendar ? "calendar" : "classroom")
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 48, height: 48)
-                        .background(Palette.event.gradient, in: .rect(cornerRadius: 14, style: .continuous))
-                    Text(state.isGoogleCalendarConnected ? "Google Calendar" : "Collega Google Calendar")
+                        .background(tint.gradient, in: .rect(cornerRadius: 14, style: .continuous))
+                    Text(isConnected ? name : "Collega \(name)")
                         .font(.title3.weight(.semibold))
                 }
 
-                if state.isGoogleCalendarConnected {
+                if isConnected {
                     Label(connectedTitle, systemImage: "checkmark.circle.fill")
                         .font(.callout)
                         .foregroundStyle(Palette.positive)
@@ -40,14 +49,14 @@ struct GoogleCalendarLoginCard: View {
                     clientFields
                 }
 
-                if let message = error ?? state.googleError {
+                if let message = error ?? state.googleError ?? (isCalendar ? nil : state.classroomError) {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
                         .foregroundStyle(Palette.warning)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if !state.isGoogleCalendarConnected {
+                if !isConnected {
                     Button {
                         Task { await connect() }
                     } label: {
@@ -62,11 +71,13 @@ struct GoogleCalendarLoginCard: View {
     }
 
     private var connectedTitle: String {
-        guard let email = state.googleEmail else { return "Collegato" }
+        guard let email = isCalendar ? state.googleEmail : state.classroomEmail else { return "Collegato" }
         return "Collegato come \(email)"
     }
 
-    /// Il token è uno solo: con Classroom già collegato il Client ID non si cambia.
+    /// Il token è uno solo: con un accesso Google già in uso (Classroom o Calendario) il Client ID non si cambia.
+    private var clientLocked: Bool { state.isClassroomConnected || state.isGoogleCalendarConnected }
+
     private var clientFields: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Client ID di Google").font(.subheadline.weight(.medium))
@@ -74,11 +85,11 @@ struct GoogleCalendarLoginCard: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.body.monospaced())
                 .plainTextEntry()
-                .disabled(state.isClassroomConnected)
+                .disabled(clientLocked)
             SecureField("Client secret (solo se Google lo chiede)", text: $clientSecret)
                 .textFieldStyle(.roundedBorder)
                 .font(.body.monospaced())
-                .disabled(state.isClassroomConnected)
+                .disabled(clientLocked)
             DisclosureGroup("Come ottenerlo (5 minuti, una volta sola)", isExpanded: $showGuide) {
                 VStack(alignment: .leading, spacing: 6) {
                     step(1, "Apri console.cloud.google.com con un tuo account Google e crea un progetto.")
@@ -100,7 +111,7 @@ struct GoogleCalendarLoginCard: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text("\(n)").font(.caption.weight(.bold)).foregroundStyle(.white)
                 .frame(width: 18, height: 18)
-                .background(Palette.event, in: .circle)
+                .background(tint, in: .circle)
             Text(text).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -116,7 +127,7 @@ struct GoogleCalendarLoginCard: View {
                 callbackURLScheme: request.callbackScheme,
                 preferredBrowserSession: .shared)
             await state.finishGoogleLogin(callback: callback, request: request)
-            if state.isGoogleCalendarConnected { onConnected() }
+            if isConnected { onConnected() }
         } catch let authError as ASWebAuthenticationSessionError where authError.code == .canceledLogin {
             // L'utente ha chiuso la finestra: niente da segnalare.
         } catch {
