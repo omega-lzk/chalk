@@ -27,7 +27,7 @@ public enum GoogleCalendarError: LocalizedError, Equatable {
 }
 
 /// Client dell'API di Google Calendar v3. Rinnova da solo l'access token (come `ClassroomClient`).
-public actor GoogleCalendarClient: GoogleCalendarAPI {
+public actor GoogleCalendarClient: GoogleCalendarAPI, GoogleTokenClient {
     private let clientID: String
     private let clientSecret: String?
     private var tokens: GoogleTokens
@@ -92,6 +92,11 @@ public actor GoogleCalendarClient: GoogleCalendarAPI {
     }
 
     // MARK: Token
+
+    /// Un rinnovo fallito non cambia `tokens`: il refresh token è quello usato.
+    public func forgetRevokedSession() -> Bool {
+        GoogleOAuth.forgetIfSameSession(usedRefreshToken: tokens.refreshToken)
+    }
 
     private func accessToken() async throws -> String {
         // Un token salvato senza i permessi del Calendario (es. solo Classroom) conta come non collegato.
