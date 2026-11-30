@@ -18,6 +18,14 @@ public enum GoogleFeature: String, Codable, Sendable, CaseIterable {
         ]
         }
     }
+
+    /// Il nome nei messaggi.
+    public var title: String {
+        switch self {
+        case .classroom: "Google Classroom"
+        case .calendar: "Google Calendar"
+        }
+    }
 }
 
 public struct GoogleTokens: Codable, Sendable, Equatable {
