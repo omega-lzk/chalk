@@ -95,4 +95,83 @@ struct GoogleCalendarTests {
         let all = tokens(scope: (classroomScopes + calendarScopes).joined(separator: " "))
         #expect(all.has(.classroom) && all.has(.calendar))
     }
+
+    // MARK: Traduzione degli eventi
+
+    func rome(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date {
+        CVDate.calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
+    }
+
+    func spec(key: String = "1", target: CalendarTarget = .agenda, title: String = "Titolo",
+              start: Date, end: Date, allDay: Bool, alarm: TimeInterval? = nil) -> CalendarItemSpec {
+        CalendarItemSpec(key: key, target: target, title: title, notes: "Note inventate",
+                         start: start, end: end, isAllDay: allDay, alarmOffset: alarm)
+    }
+
+    @Test func allDayEndIsExclusive() {
+        let item = spec(start: rome(2026, 12, 3), end: rome(2026, 12, 4), allDay: true)
+        let body = GoogleCalendarMapping.body(for: item)
+        #expect(body.start.date == "2026-12-03")
+        #expect(body.end.date == "2026-12-04")
+        #expect(body.start.dateTime == nil && body.end.dateTime == nil)
+        #expect(body.start.timeZone == nil)
+
+        // Anche con fine uguale all'inizio la fine resta il giorno dopo.
+        let same = GoogleCalendarMapping.body(for: spec(start: rome(2026, 12, 3), end: rome(2026, 12, 3), allDay: true))
+        #expect(same.end.date == "2026-12-04")
+    }
+
+    @Test func timedEventKeepsRomeZoneAcrossDST() {
+        let spring = GoogleCalendarMapping.body(for: spec(start: rome(2026, 3, 30, 10), end: rome(2026, 3, 30, 11), allDay: false))
+        #expect(spring.start.dateTime == "2026-03-30T10:00:00+02:00")
+        #expect(spring.end.dateTime == "2026-03-30T11:00:00+02:00")
+        #expect(spring.start.timeZone == "Europe/Rome")
+        #expect(spring.start.date == nil)
+
+        let autumn = GoogleCalendarMapping.body(for: spec(start: rome(2026, 10, 26, 10), end: rome(2026, 10, 26, 11), allDay: false))
+        #expect(autumn.start.dateTime == "2026-10-26T10:00:00+01:00")
+        #expect(autumn.end.timeZone == "Europe/Rome")
+    }
+
+    @Test func reminderMinutesFromOffset() {
+        let body = GoogleCalendarMapping.body(for: spec(start: rome(2026, 12, 3, 10), end: rome(2026, 12, 3, 11),
+                                                        allDay: false, alarm: -3600))
+        #expect(body.reminders.useDefault == false)
+        #expect(body.reminders.overrides == [.init(method: "popup", minutes: 60)])
+    }
+
+    @Test func noReminderWhenNoOffset() {
+        let body = GoogleCalendarMapping.body(for: spec(start: rome(2026, 12, 3), end: rome(2026, 12, 4), allDay: true))
+        #expect(body.reminders.useDefault == false)
+        #expect(body.reminders.overrides == nil)
+    }
+
+    @Test func reminderIsClampedToGoogleLimit() {
+        let body = GoogleCalendarMapping.body(for: spec(start: rome(2026, 12, 3), end: rome(2026, 12, 4),
+                                                        allDay: true, alarm: -60 * 24 * 60 * 60))
+        #expect(body.reminders.overrides?.first?.minutes == 40_320)
+    }
+
+    @Test func markerRoundTrip() throws {
+        let item = spec(key: "gc-77", target: .homework, start: rome(2026, 12, 3), end: rome(2026, 12, 4), allDay: true)
+        let body = GoogleCalendarMapping.body(for: item)
+        // Passa dal JSON come farebbe con Google.
+        let json = try JSONEncoder().encode(body)
+        var raw = try #require(JSONSerialization.jsonObject(with: json) as? [String: Any])
+        raw["id"] = "abc123"
+        let event = try JSONDecoder().decode(GoogleEvent.self, from: JSONSerialization.data(withJSONObject: raw))
+        let existing = try #require(GoogleCalendarMapping.existingItem(from: event, target: .homework))
+        #expect(existing.key == "gc-77")
+        #expect(existing.hash == item.contentHash)
+        #expect(existing.target == .homework)
+        #expect(existing.identifier == "abc123")
+        #expect(body.extendedProperties.private["cvTarget"] == "homework")
+    }
+
+    @Test func eventsWithoutKeyAreNotOurs() throws {
+        #expect(GoogleCalendarMapping.existingItem(from: GoogleEvent(id: "x", privateProperties: nil), target: .agenda) == nil)
+        #expect(GoogleCalendarMapping.existingItem(from: GoogleEvent(id: "x", privateProperties: ["cvHash": "h"]), target: .agenda) == nil)
+        let plain = try JSONDecoder().decode(GoogleEvent.self, from: Data(#"{"id":"x","summary":"Dentista"}"#.utf8))
+        #expect(GoogleCalendarMapping.existingItem(from: plain, target: .agenda) == nil)
+    }
 }
