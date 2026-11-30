@@ -65,7 +65,7 @@ public struct GoogleCalendarSync: Sendable {
         }
 
         let desired = specs.filter {
-            window.contains($0.start) && calendars[$0.target] != nil && ($0.target == .agenda || options.includeHomework)
+            window.start <= $0.start && $0.start < window.end && calendars[$0.target] != nil && ($0.target == .agenda || options.includeHomework)
         }
 
         // Gli id degli eventi sono unici solo dentro un calendario: l'identificatore porta anche il calendario.
