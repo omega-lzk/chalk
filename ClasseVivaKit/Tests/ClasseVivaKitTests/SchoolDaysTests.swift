@@ -66,6 +66,7 @@ struct SchoolDaysTests {
         let days = [2, 3, 5, 6]
         #expect(SchoolDays.sourceDays(for: date(2026, 12, 3), shownWeekdays: days, calendar: cal)
                 == [date(2026, 12, 2), date(2026, 12, 3)])
+        #expect(SchoolDays.sourceDays(for: date(2026, 12, 2), shownWeekdays: days, calendar: cal).isEmpty)
     }
 
     @Test func everyDayAppearsOnExactlyOnePage() {
@@ -90,5 +91,14 @@ struct SchoolDaysTests {
 
     @Test func lateSaturdayEventKeepsSaturdayLabel() {
         #expect(SchoolDays.fromLabel(eventDay: date(2026, 11, 28, 23, 30), shownOn: date(2026, 11, 30), calendar: cal) == "da sabato")
+        #expect(SchoolDays.fromLabel(eventDay: date(2026, 11, 29, 0, 30), shownOn: date(2026, 11, 30), calendar: cal) == "da domenica")
+    }
+
+    @Test func daylightSavingDoesNotBreakWeekend() {
+        // Ora legale: 29 marzo e 25 ottobre 2026 sono domeniche.
+        #expect(SchoolDays.sourceDays(for: date(2026, 3, 30), shownWeekdays: week, calendar: cal)
+                == [date(2026, 3, 28), date(2026, 3, 29), date(2026, 3, 30)])
+        #expect(SchoolDays.sourceDays(for: date(2026, 10, 26), shownWeekdays: week, calendar: cal)
+                == [date(2026, 10, 24), date(2026, 10, 25), date(2026, 10, 26)])
     }
 }
