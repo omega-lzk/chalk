@@ -527,7 +527,7 @@ final class AppState {
         if phase == .ready { await syncCalendar() }
     }
 
-    /// L'agenda del registro. Su iPhone e iPad si aggiungono i compiti assegnati chiesti a parte (se la richiesta
+    /// L'agenda del registro. Su iPhone e iPad si aggiungono i compiti assegnati (`homeworks`, se la richiesta
     /// fallisce resta l'agenda com'era): così compaiono in Oggi/Domani e in Agenda.
     private func fetchAgenda(from start: Date, to end: Date) async throws -> [AgendaEvent] {
         let events = try await client.agenda(from: start, to: end)
