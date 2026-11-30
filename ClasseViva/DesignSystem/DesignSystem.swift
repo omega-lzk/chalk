@@ -17,28 +17,19 @@ extension Color {
         })
         #endif
     }
+
+    init(palette: PaletteColor) {
+        self.init(light: palette.light, dark: palette.dark)
+    }
 }
 
 enum Palette {
-    /// Tavolozza curata per le materie: tinte distinguibili, sature ma non accese.
-    private static let subjects: [Color] = [
-        Color(light: (0.36, 0.42, 0.96), dark: (0.53, 0.60, 1.00)), // indaco
-        Color(light: (0.93, 0.48, 0.16), dark: (1.00, 0.64, 0.36)), // arancio
-        Color(light: (0.13, 0.62, 0.50), dark: (0.30, 0.82, 0.68)), // verde acqua
-        Color(light: (0.86, 0.27, 0.46), dark: (1.00, 0.47, 0.62)), // lampone
-        Color(light: (0.53, 0.36, 0.90), dark: (0.70, 0.56, 1.00)), // viola
-        Color(light: (0.11, 0.56, 0.82), dark: (0.36, 0.74, 1.00)), // azzurro
-        Color(light: (0.76, 0.57, 0.04), dark: (0.96, 0.78, 0.30)), // senape
-        Color(light: (0.36, 0.60, 0.20), dark: (0.58, 0.80, 0.40)), // verde oliva
-        Color(light: (0.78, 0.33, 0.22), dark: (0.98, 0.54, 0.42)), // terracotta
-        Color(light: (0.30, 0.49, 0.60), dark: (0.54, 0.72, 0.84))  // ardesia
-    ]
+    /// Tavolozza delle materie, la stessa del widget (`SubjectPalette` in ClasseVivaKit).
+    private static let subjects: [Color] = SubjectPalette.colors.map { Color(palette: $0) }
 
-    /// Stesso nome → stesso colore, a ogni avvio (hashValue di Swift è casuale, quindi djb2).
+    /// Stesso nome → stesso colore, a ogni avvio.
     static func subject(_ name: String) -> Color {
-        let key = SubjectNames.base(name).lowercased().trimmingCharacters(in: .whitespaces)
-        let hash = key.unicodeScalars.reduce(UInt64(5381)) { ($0 &<< 5) &+ $0 &+ UInt64($1.value) }
-        return subjects[Int(hash % UInt64(subjects.count))]
+        subjects[SubjectPalette.index(for: name)]
     }
 
     // Colori di stato, usati in tutta l'app al posto di quelli di sistema.
@@ -69,7 +60,7 @@ enum Palette {
     }
 
     static let homework = warning
-    static let test = Color(light: (0.86, 0.24, 0.36), dark: (1.00, 0.47, 0.56))
+    static let test = Color(palette: SubjectPalette.test)
     static let event = Color(light: (0.36, 0.42, 0.96), dark: (0.53, 0.60, 1.00))
 }
 
@@ -126,6 +117,16 @@ enum Fmt {
     static func percent(_ ratio: Double) -> String {
         let truncated = (ratio * 1000 + 1e-9).rounded(.down) / 1000
         return truncated.formatted(.percent.precision(.fractionLength(1)).locale(locale))
+    }
+
+    /// Ore di assenza ufficiali: "142" oppure "12,5" se il registro dà un decimale.
+    static func hours(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+    }
+
+    /// "27/11"
+    static func shortDay(_ date: Date) -> String {
+        date.formatted(Self.date.day(.twoDigits).month(.twoDigits))
     }
 
     static func weekdayShort(_ date: Date) -> String {

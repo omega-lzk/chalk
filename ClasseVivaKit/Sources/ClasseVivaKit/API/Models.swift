@@ -130,13 +130,18 @@ public extension Array where Element == Grade {
     /// Media ponderata sui voti che fanno media; nil se non ce ne sono.
     /// Il peso arriva in percentuale (100 = peso pieno): un peso mancante vale come pieno.
     var average: Double? {
+        let w = weightedGrades
+        let total = w.weights.reduce(0, +)
+        guard total > 0 else { return nil }
+        return zip(w.values, w.weights).reduce(0) { $0 + $1.0 * $1.1 } / total
+    }
+
+    /// Voti che fanno media con i loro pesi, e il peso "pieno" nella stessa scala (100 o 1).
+    internal var weightedGrades: (values: [Double], weights: [Double], full: Double) {
         let valid = filter(\.countsTowardAverage)
         let full = valid.contains { ($0.weightFactor ?? 0) > 1 } ? 100.0 : 1.0
         let weights = valid.map { ($0.weightFactor ?? 0) > 0 ? $0.weightFactor! : full }
-        let total = weights.reduce(0, +)
-        guard total > 0 else { return nil }
-        let sum = zip(valid, weights).reduce(0) { $0 + ($1.0.decimalValue ?? 0) * $1.1 }
-        return sum / total
+        return (valid.map { $0.decimalValue ?? 0 }, weights, full)
     }
 
     /// Media generale come la calcola ClasseViva: la media delle medie delle materie

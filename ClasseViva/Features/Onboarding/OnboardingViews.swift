@@ -132,6 +132,21 @@ struct CalendarOnboardingView: View {
     @State private var denied = false
     @AppStorage(Prefs.calendarSourceID) private var sourceID = ""
     @AppStorage(Prefs.includeHomework) private var includeHomework = true
+    /// Domanda sulla religione: solo se non è già stata fatta (`ReligionQuestion`). Non si può saltare:
+    /// finché non c'è una risposta i pulsanti per proseguire restano spenti.
+    @State private var asksLeavesReligion = false
+    @State private var leavesReligion: Bool?
+    private var mustAnswerReligion: Bool { asksLeavesReligion && leavesReligion == nil }
+    #if os(iOS)
+    @AppStorage(Prefs.calendarDestination) private var destination: CalendarDestination = .apple
+    #endif
+
+    private var headline: String {
+        #if os(iOS)
+        if destination == .google { return "Porta agenda e compiti in Google Calendar." }
+        #endif
+        return "Porta agenda e compiti nell'app Calendario:\nli vedrai su iPhone, Mac e Apple Watch."
+    }
 
     var body: some View {
         ZStack {
@@ -150,13 +165,37 @@ struct CalendarOnboardingView: View {
                             Text(state.studentFirstName.isEmpty ? "Benvenuto!" : "Ciao \(state.studentFirstName)!")
                                 .font(.system(size: 30, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
-                            Text("Porta agenda e compiti nell'app Calendario:\nli vedrai su iPhone, Mac e Apple Watch.")
+                            Text(headline)
                                 .multilineTextAlignment(.center)
                                 .font(.title3)
                                 .foregroundStyle(.white.opacity(0.85))
                         }
 
                         VStack(alignment: .leading, spacing: 16) {
+                            if asksLeavesReligion {
+                                Text("Esci da scuola durante l'ora di religione?").font(.headline)
+                                Picker("Esci da scuola durante l'ora di religione?", selection: $leavesReligion) {
+                                    Text("Sì").tag(Bool?.some(true))
+                                    Text("No").tag(Bool?.some(false))
+                                }
+                                .pickerStyle(.segmented)
+                                .labelsHidden()
+                                .onChange(of: leavesReligion) { _, answer in
+                                    if let answer {
+                                        state.ircChoice = answer ? .leaves : .attends
+                                        ReligionQuestion.markAsked()
+                                    }
+                                }
+                                Divider()
+                            }
+                            #if os(iOS)
+                            Picker("Dove salvare gli eventi", selection: $destination) {
+                                Text("Calendario di sistema").tag(CalendarDestination.apple)
+                                Text("Google Calendar").tag(CalendarDestination.google)
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            #endif
                             FeatureRow(symbol: "calendar", tint: Palette.event,
                                        title: "ClasseViva – Agenda", detail: "Verifiche, compiti assegnati e annotazioni, con la materia")
                             FeatureRow(symbol: "book.closed.fill", tint: Palette.homework,
@@ -164,47 +203,22 @@ struct CalendarOnboardingView: View {
 
                             Divider()
 
-                            if granted {
-                                Toggle("Includi i compiti di Classroom", isOn: $includeHomework)
-                                if sources.count > 1 {
-                                    Picker("Account", selection: $sourceID) {
-                                        Text("Automatico").tag("")
-                                        ForEach(sources) { Text($0.title).tag($0.id) }
-                                    }
-                                }
-                                Button {
-                                    Task { await state.finishCalendarOnboarding(enableSync: true) }
-                                } label: {
-                                    Text("Sincronizza e inizia").frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.glassProminent)
-                                .controlSize(.large)
-                                .keyboardShortcut(.defaultAction)
+                            #if os(iOS)
+                            if destination == .google {
+                                googleSetup
                             } else {
-                                if denied {
-                                    Text(CalendarSyncError.accessDenied.localizedDescription)
-                                        .font(.callout)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Button {
-                                    Task {
-                                        granted = await state.calendar.requestAccess()
-                                        denied = !granted
-                                        if granted { sources = await state.calendar.availableSources() }
-                                    }
-                                } label: {
-                                    Text("Consenti accesso al Calendario").frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.glassProminent)
-                                .controlSize(.large)
-                                .keyboardShortcut(.defaultAction)
+                                systemCalendarSetup
                             }
+                            #else
+                            systemCalendarSetup
+                            #endif
 
                             Button("Non ora") {
                                 Task { await state.finishCalendarOnboarding(enableSync: false) }
                             }
                             .buttonStyle(.borderless)
                             .frame(maxWidth: .infinity)
+                            .disabled(mustAnswerReligion)
                         }
                         .padding(24)
                         .frame(maxWidth: 420)
@@ -218,11 +232,71 @@ struct CalendarOnboardingView: View {
             }
         }
         .onAppear {
+            asksLeavesReligion = ReligionQuestion.needsAsking()
             granted = state.calendar.hasAccess
             denied = state.calendar.accessWasDenied
             if granted { Task { sources = await state.calendar.availableSources() } }
         }
     }
+
+    /// Calendario di sistema: permesso, account e "Sincronizza e inizia" (com'era prima di Google Calendar).
+    @ViewBuilder private var systemCalendarSetup: some View {
+        if granted {
+            Toggle("Includi i compiti di Classroom", isOn: $includeHomework)
+            if sources.count > 1 {
+                Picker("Account", selection: $sourceID) {
+                    Text("Automatico").tag("")
+                    ForEach(sources) { Text($0.title).tag($0.id) }
+                }
+            }
+            startButton
+        } else {
+            if denied {
+                Text(CalendarSyncError.accessDenied.localizedDescription)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            Button {
+                Task {
+                    granted = await state.calendar.requestAccess()
+                    denied = !granted
+                    if granted { sources = await state.calendar.availableSources() }
+                }
+            } label: {
+                Text("Consenti accesso al Calendario").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
+            .keyboardShortcut(.defaultAction)
+            .disabled(mustAnswerReligion)
+        }
+    }
+
+    private var startButton: some View {
+        Button {
+            Task { await state.finishCalendarOnboarding(enableSync: true) }
+        } label: {
+            Text("Sincronizza e inizia").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassProminent)
+        .controlSize(.large)
+        .keyboardShortcut(.defaultAction)
+        .disabled(mustAnswerReligion)
+    }
+
+    #if os(iOS)
+    /// Google Calendar: niente permesso del Calendario di sistema. Prima si sceglie se includere i compiti
+    /// (l'accesso chiede anche Classroom), poi l'accesso a Google, poi "Sincronizza e inizia".
+    /// Come "Consenti accesso al Calendario", l'accesso a Google resta spento finché manca la risposta sulla religione.
+    @ViewBuilder private var googleSetup: some View {
+        Toggle("Includi i compiti di Classroom", isOn: $includeHomework)
+        GoogleCalendarLoginCard(features: includeHomework ? [.calendar, .classroom] : [.calendar])
+            .disabled(mustAnswerReligion)
+        if state.isGoogleCalendarConnected {
+            startButton
+        }
+    }
+    #endif
 }
 
 private struct FeatureRow: View {
