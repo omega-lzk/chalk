@@ -247,7 +247,8 @@ struct InsightsTests {
         // Entrata alla 2ª senza evtValue, martedì con 1ª e 2ª nell'orario: le ore dell'orario prima della 2ª, 1 (prima 2:
         // si contava anche la 2ª). Stimata perché manca evtValue.
         #expect(stats.hoursByAbsence[12] == 1)
-        #expect(stats.estimatedAbsences == [12])
+        // Il venerdì 3/10 non è nell'orario del test: l'assenza intera è una stima prudente (giorno fuori orario).
+        #expect(stats.estimatedAbsences == [11, 12])
         #expect(stats.absentHours == 4) // prima 5
         // Monte ore fisso del regolamento, qualunque sia l'orario.
         #expect(stats.annualHours == 1056)
