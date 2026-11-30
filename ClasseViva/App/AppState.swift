@@ -951,6 +951,31 @@ final class AppState {
         agendaByDay[CVDate.calendar.startOfDay(for: day)] ?? []
     }
 
+    #if os(iOS)
+    /// Gli eventi di un giorno mostrato più quelli dei giorni non mostrati che lo precedono (es. il weekend sul lunedì).
+    func items(on day: Date, shownWeekdays: [Int]) -> [AgendaEvent] {
+        SchoolDays.sourceDays(for: day, shownWeekdays: shownWeekdays, calendar: CVDate.calendar).flatMap { items(on: $0) }
+    }
+    #endif
+
+    /// Gli eventi di Oggi/Domani: su iOS anche quelli dei giorni senza scuola appena prima; su Mac solo quelli del giorno.
+    func focusItems(on day: Date) -> [AgendaEvent] {
+        #if os(iOS)
+        return items(on: day, shownWeekdays: schoolWeekdays)
+        #else
+        return items(on: day)
+        #endif
+    }
+
+    /// "da sabato" se l'evento è di un altro giorno rispetto a quello in cui si mostra (solo iOS).
+    func fromLabel(for event: AgendaEvent, on day: Date) -> String? {
+        #if os(iOS)
+        return event.begin.flatMap { SchoolDays.fromLabel(eventDay: $0, shownOn: day, calendar: CVDate.calendar) }
+        #else
+        return nil
+        #endif
+    }
+
     var studentFirstName: String {
         snapshot.card?.firstName?.localizedCapitalized
             ?? snapshot.studentName?.split(separator: " ").first.map(String.init) ?? ""
