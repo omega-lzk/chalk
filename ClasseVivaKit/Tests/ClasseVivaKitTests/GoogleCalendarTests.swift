@@ -170,6 +170,14 @@ struct GoogleCalendarTests {
         #expect(body.reminders.overrides?.first?.minutes == 40_320)
     }
 
+    @Test func longDescriptionIsTruncated() {
+        let long = String(repeating: "a", count: 9_000)
+        let item = CalendarItemSpec(key: "1", target: .agenda, title: "T", notes: long, start: rome(2026, 12, 3),
+                                    end: rome(2026, 12, 4), isAllDay: true, alarmOffset: nil)
+        #expect(GoogleCalendarMapping.body(for: item).description.count == 8_000)
+        #expect(GoogleCalendarMapping.body(for: spec(start: rome(2026, 12, 3), end: rome(2026, 12, 4), allDay: true)).description == "Note inventate")
+    }
+
     @Test func markerRoundTrip() throws {
         let item = spec(key: "gc-77", target: .homework, start: rome(2026, 12, 3), end: rome(2026, 12, 4), allDay: true)
         let body = GoogleCalendarMapping.body(for: item)
@@ -357,6 +365,63 @@ struct GoogleCalendarTests {
         #expect(await fake.calendarTitles() == ["ClasseViva – Agenda"])
     }
 
+    @Test func onlyPermanentRejectionsAreSkipped() {
+        #expect(GoogleCalendarSync.isPermanent(GoogleAuthError.http(400, nil)))
+        #expect(GoogleCalendarSync.isPermanent(GoogleAuthError.http(404, nil)))
+        #expect(GoogleCalendarSync.isPermanent(GoogleAuthError.http(422, nil)))
+        for status in [401, 403, 429, 500, 503] {
+            #expect(!GoogleCalendarSync.isPermanent(GoogleAuthError.http(status, nil)))
+        }
+        #expect(!GoogleCalendarSync.isPermanent(GoogleAuthError.notConnected))
+        #expect(!GoogleCalendarSync.isPermanent(GoogleCalendarError.apiNotEnabled))
+        #expect(!GoogleCalendarSync.isPermanent(CancellationError()))
+    }
+
+    @Test func oneRejectedEventDoesNotBlockTheOthers() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        await fake.reject(summary: "Rifiutato", status: 400)
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        let specs = (1...6).map { day($0, key: "\($0)") } + [day(7, key: "7", title: "Rifiutato")]
+        let report = try await sync.sync(specs, window: window, options: SyncOptions())
+        #expect(report.created == 6)
+        let agenda = try #require(defaults.string(forKey: "google.calendar.agenda.id"))
+        #expect(await fake.eventCount(agenda) == 6)
+
+        // Alla sincronizzazione successiva si riprova (qui Google ora lo accetta).
+        await fake.reject(summary: "Rifiutato", status: nil)
+        let again = try await sync.sync(specs, window: window, options: SyncOptions())
+        #expect(again.created == 1 && again.updated == 0 && again.deleted == 0)
+        #expect(await fake.eventCount(agenda) == 7)
+    }
+
+    @Test func rejectedUpdateIsNotCounted() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        _ = try await sync.sync([day(1, key: "1"), day(2, key: "2")], window: window, options: SyncOptions())
+        await fake.reject(summary: "Nuovo", status: 422)
+        let report = try await sync.sync([day(1, key: "1", title: "Nuovo"), day(2, key: "2", title: "Altro")],
+                                         window: window, options: SyncOptions())
+        #expect(report.updated == 1)
+        #expect(await fake.summaries().sorted() == ["Altro", "Verifica"])
+    }
+
+    @Test func authAndRateLimitErrorsStopTheSync() async throws {
+        for status in [401, 403, 429, 500] {
+            let (defaults, cleanup) = freshDefaults()
+            defer { cleanup() }
+            let fake = FakeGoogleCalendar()
+            await fake.reject(summary: "Rifiutato", status: status)
+            let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+            await #expect(throws: GoogleAuthError.self) {
+                _ = try await sync.sync([day(1, key: "1", title: "Rifiutato")], window: window, options: SyncOptions())
+            }
+        }
+    }
+
     @Test func homeworkCalendarDeletedByHandIsNotRecreatedWhenDisabled() async throws {
         let (defaults, cleanup) = freshDefaults()
         defer { cleanup() }
@@ -436,6 +501,8 @@ actor FakeGoogleCalendar: GoogleCalendarAPI {
     private var patchCalls = 0
     private var deletes = 0
     private var touchedForeign = 0
+    /// Titoli degli eventi che il finto Google rifiuta, con lo stato HTTP da restituire.
+    private var rejected: [String: Int] = [:]
 
     private func nextID(_ prefix: String) -> String {
         counter += 1
@@ -459,12 +526,14 @@ actor FakeGoogleCalendar: GoogleCalendarAPI {
     }
 
     func insert(_ body: GoogleEventBody, calendarID: String) async throws {
+        if let status = rejected[body.summary] { throw GoogleAuthError.http(status, "finto") }
         inserts += 1
         let id = nextID("evt")
         calendars[calendarID]?.events[id] = Stored(summary: body.summary, properties: body.extendedProperties.private)
     }
 
     func patch(eventID: String, body: GoogleEventBody, calendarID: String) async throws {
+        if let status = rejected[body.summary] { throw GoogleAuthError.http(status, "finto") }
         patchCalls += 1
         if calendars[calendarID]?.events[eventID]?.properties?["cvKey"] == nil { touchedForeign += 1 }
         calendars[calendarID]?.events[eventID] = Stored(summary: body.summary, properties: body.extendedProperties.private)
@@ -492,6 +561,7 @@ actor FakeGoogleCalendar: GoogleCalendarAPI {
         return id
     }
 
+    func reject(summary: String, status: Int?) { rejected[summary] = status }
     func removeCalendarByHand(_ id: String) { calendars[id] = nil }
     func foreignCalendarCount() -> Int { calendars.values.filter(\.foreign).count }
 

@@ -55,6 +55,9 @@ public enum GoogleCalendarMapping {
     /// Limite di Google per i promemoria: 4 settimane.
     static let maxReminderMinutes = 40_320
 
+    /// Google accetta descrizioni fino a circa 8192 caratteri: per prudenza se ne scrivono 8000.
+    static let maxDescriptionLength = 8000
+
     public static func body(for spec: CalendarItemSpec) -> GoogleEventBody {
         let zone = CVDate.timeZone.identifier
         let start: GoogleEventBody.When
@@ -79,7 +82,7 @@ public enum GoogleCalendarMapping {
         }
 
         return GoogleEventBody(
-            summary: spec.title, description: spec.notes, start: start, end: end, reminders: reminders,
+            summary: spec.title, description: String(spec.notes.prefix(maxDescriptionLength)), start: start, end: end, reminders: reminders,
             extendedProperties: .init(private: [
                 keyProperty: spec.key, hashProperty: spec.contentHash, targetProperty: spec.target.rawValue
             ]))
