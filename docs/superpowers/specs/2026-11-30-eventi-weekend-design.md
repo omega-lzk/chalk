@@ -16,7 +16,7 @@ nessuna parte.
   - **Agenda (pager iOS)**: lun–ven (`pageWeekdays`). Un evento del sabato va al lunedì.
   - **Oggi/Domani**: i giorni di scuola (`schoolWeekdays`). In una classe con lezione il sabato, gli eventi del
     sabato restano sul sabato; quelli della domenica vanno al lunedì.
-- Anche il conteggio delle verifiche in `RootView` (che usa `items(on: shownDay)`) segue la regola di Oggi/Domani.
+- Il numero delle verifiche sulla scheda Oggi/Domani in basso è stato tolto su iOS (su Mac resta nella barra laterale).
 
 ```
 Lunedì 1
