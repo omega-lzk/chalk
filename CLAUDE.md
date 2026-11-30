@@ -50,6 +50,13 @@ Si parla in italiano.
   `misc/whoami`/`card`, far impostare la password sul sito) e poi fare il login normale. Da verificare con un accesso vero
   prima di scrivere codice.
 
+## Skill del progetto
+
+- **ponytail** (plugin attivato in `.claude/settings.json`): la soluzione più semplice che funziona. Livelli:
+  `/ponytail:ponytail lite|full|ultra`.
+- **napkin** (`.claude/skills/napkin/`): a inizio sessione leggi e riordina `.claude/napkin.md`. Nelle sessioni cloud
+  committalo insieme al resto, altrimenti si perde con il container.
+
 ## Model routing (chi cucina cosa)
 
 - Ricerche, rinomine, boilerplate → subagent `code-searcher` (Haiku 5.5, low)
