@@ -32,7 +32,7 @@ public struct SubjectResolver: Sendable {
         lessonSubjects = map
     }
 
-    /// "FERRARI F." / "DEL MASTRO" / "PETTENO'" contro "FERRARI FABIO".
+    /// "FERRARI F." / "DEL MASTRO" / "BIANCHI'" contro "FERRARI FABIO".
     static func matches(teacher: String, author: String) -> Bool {
         let key = teacher.uppercased()
             .split(separator: " ")
