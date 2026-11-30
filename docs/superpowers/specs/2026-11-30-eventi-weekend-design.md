@@ -30,7 +30,7 @@ Lunedì 1
 - **Mac**: niente, comportamento e aspetto identici (tutto dentro `#if os(iOS)`).
 - **Calendario (EventKit)**: le date restano quelle vere, perché il Calendario mostra già i weekend.
 - **Compiti di Classroom**: restano nel giorno di consegna. Spostare una scadenza di domenica al lunedì farebbe
-  credere di avere un giorno in più. *(Scelta di Claude.)*
+  credere di avere un giorno in più. *(Scelta da confermare.)*
 - La data dell'evento salvata (`AgendaEvent.begin`) non si tocca: lo spostamento è solo nella visualizzazione.
 
 ## Approcci considerati
