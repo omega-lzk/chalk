@@ -676,29 +676,27 @@ final class AppState {
         #endif
     }
 
-    /// Dopo un accesso a Google, da Classroom o dal Calendario. Restituisce il messaggio d'errore,
-    /// `nil` se Google ha concesso tutto quello che si è chiesto.
+    /// L'account Google delle funzioni in uso (lo stesso per tutte: il token è uno), se lo si conosce.
+    /// Dalla memoria e non dal Portachiavi: conta l'account con cui le funzioni stanno lavorando adesso.
+    private var googleAccountInUse: String? {
+        (classroom != nil ? classroomEmail : nil) ?? (googleCalendar != nil ? googleEmail : nil)
+    }
+
+    /// Dopo un accesso a Google, da Classroom o dal Calendario. Restituisce il messaggio per l'utente,
+    /// `nil` se Google ha concesso tutto quello che si è chiesto. Le regole (stesso account, funzioni già in uso
+    /// da non scollegare, permessi tolti) sono in `GoogleLoginOutcome`, con i test.
     private func completeGoogleLogin(callback: URL, request: GoogleOAuth.Request, clientID: String) async throws -> String? {
         let tokens = try await GoogleOAuth.finish(callback: callback, request: request,
                                                   clientID: clientID, clientSecret: googleClientSecret)
-        let inUse = googleFeaturesInUse
-        // Il token è uno solo: con un altro account l'altra funzione perderebbe il suo.
-        if !inUse.isEmpty, let current = GoogleOAuth.storedTokens()?.email, let chosen = tokens.email,
-           current.caseInsensitiveCompare(chosen) != .orderedSame {
-            return "Usa lo stesso account Google già collegato (\(current)): Classroom e Calendario usano un solo accesso."
-        }
-        // Le funzioni chieste e quelle già in uso, se il token nuovo le permette.
-        let connected = request.features.union(inUse).filter { tokens.has($0) }
-        if !connected.isEmpty {
+        // Lo stato di adesso, dopo l'attesa della finestra di Google.
+        let outcome = GoogleLoginOutcome.evaluate(requested: request.features, inUse: googleFeaturesInUse,
+                                                  currentEmail: googleAccountInUse, tokens: tokens)
+        if outcome.storesTokens {
             GoogleOAuth.store(tokens)
-            savedGoogleFeatures = connected
-            useGoogleTokens(tokens, clientID: clientID, features: connected)
+            savedGoogleFeatures = outcome.connect
+            useGoogleTokens(tokens, clientID: clientID, features: outcome.connect)
         }
-        // Con il consenso granulare si può togliere un permesso: quella funzione non si collega.
-        let missing = GoogleFeature.allCases.filter { request.features.contains($0) && !tokens.has($0) }
-        guard !missing.isEmpty else { return nil }
-        let names = missing.map { $0 == .classroom ? "Google Classroom" : "Google Calendar" }
-        return "Non hai concesso il permesso per \(names.joined(separator: " e ")): accedi di nuovo e lascia selezionate tutte le caselle."
+        return outcome.message
     }
 
     /// Smette di usare una funzione. Il token si cancella solo se non lo usa più nessuna delle due.
