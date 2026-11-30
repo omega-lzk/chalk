@@ -174,4 +174,35 @@ struct GoogleCalendarTests {
         let plain = try JSONDecoder().decode(GoogleEvent.self, from: Data(#"{"id":"x","summary":"Dentista"}"#.utf8))
         #expect(GoogleCalendarMapping.existingItem(from: plain, target: .agenda) == nil)
     }
+
+    // MARK: Client
+
+    @Test func retryDelayGrowsAndStops() throws {
+        let cases: [(Int, String?)] = [(429, nil), (503, nil), (403, "rateLimitExceeded"), (403, "userRateLimitExceeded")]
+        for (status, reason) in cases {
+            let delays = (0..<5).map { GoogleCalendarClient.retryDelay(status: status, reason: reason, attempt: $0) }
+            let values = try delays.map { try #require($0) }
+            #expect(values == values.sorted() && Set(values).count == 5)
+            #expect(GoogleCalendarClient.retryDelay(status: status, reason: reason, attempt: 5) == nil)
+            #expect(GoogleCalendarClient.retryDelay(status: status, reason: reason, attempt: 9) == nil)
+        }
+        #expect(GoogleCalendarClient.retryDelay(status: 403, reason: "forbidden", attempt: 0) == nil)
+        #expect(GoogleCalendarClient.retryDelay(status: 403, reason: nil, attempt: 0) == nil)
+        #expect(GoogleCalendarClient.retryDelay(status: 404, reason: nil, attempt: 0) == nil)
+        #expect(GoogleCalendarClient.retryDelay(status: 401, reason: nil, attempt: 0) == nil)
+    }
+
+    @Test func statusMapsToNotConnected() {
+        #expect(GoogleCalendarClient.error(status: 401, message: "x") == .notConnected)
+        #expect(GoogleCalendarClient.error(status: 500, message: "guasto") == .http(500, "guasto"))
+        #expect(GoogleCalendarClient.error(status: 403, message: nil) == .http(403, nil))
+    }
+
+    @Test func tokenWithoutCalendarScopeIsNotConnected() async {
+        // Un token di sola Classroom non deve mai arrivare alla rete.
+        let client = GoogleCalendarClient(clientID: clientID, clientSecret: nil, tokens: tokens(scope: nil))
+        await #expect(throws: GoogleAuthError.notConnected) {
+            _ = try await client.ensureCalendar(title: "ClasseViva – Agenda", knownID: nil)
+        }
+    }
 }
