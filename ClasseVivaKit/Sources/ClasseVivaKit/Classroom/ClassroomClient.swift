@@ -69,8 +69,10 @@ public actor ClassroomClient {
 
     private func accessToken() async throws -> String {
         if tokens.expiresAt.timeIntervalSinceNow < 120 {
+            let used = tokens.refreshToken
             tokens = try await GoogleOAuth.refreshed(tokens, clientID: clientID, clientSecret: clientSecret)
-            GoogleOAuth.store(tokens)
+            // Solo se nel Portachiavi c'è ancora questa sessione (non dopo uno scollegamento o un nuovo accesso).
+            GoogleOAuth.storeIfSameSession(tokens, usedRefreshToken: used)
         }
         return tokens.accessToken
     }

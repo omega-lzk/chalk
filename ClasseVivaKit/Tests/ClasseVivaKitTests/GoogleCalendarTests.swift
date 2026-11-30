@@ -114,6 +114,44 @@ struct GoogleCalendarTests {
         #expect(all.has(.classroom) && all.has(.calendar))
     }
 
+    // MARK: Rinnovo e Portachiavi
+
+    @Test func renewedTokensAreStoredOnlyForTheSameSession() throws {
+        // Nel Portachiavi: l'accesso più recente, con anche il Calendario.
+        let stored = GoogleTokens(accessToken: "finto-vecchio", refreshToken: "finto-refresh",
+                                  expiresAt: Date(timeIntervalSinceReferenceDate: 0), email: "studente@example.com",
+                                  scope: (classroomScopes + calendarScopes).joined(separator: " "))
+        // Il client che rinnova conosce ancora i permessi di prima (solo Classroom) e niente email.
+        let renewed = GoogleTokens(accessToken: "finto-nuovo", refreshToken: "finto-refresh",
+                                   expiresAt: Date(timeIntervalSinceReferenceDate: 3600), email: nil, scope: nil)
+        let next = try #require(GoogleOAuth.tokensToStore(renewed: renewed, usedRefreshToken: "finto-refresh", stored: stored))
+        #expect(next.accessToken == "finto-nuovo")
+        #expect(next.expiresAt == renewed.expiresAt)
+        #expect(next.refreshToken == "finto-refresh")
+        // Permessi ed email restano quelli salvati.
+        #expect(next.scope == stored.scope)
+        #expect(next.email == "studente@example.com")
+        #expect(next.has(.calendar) && next.has(.classroom))
+
+        // Dopo uno scollegamento o un'uscita il Portachiavi è vuoto: il token non risorge.
+        #expect(GoogleOAuth.tokensToStore(renewed: renewed, usedRefreshToken: "finto-refresh", stored: nil) == nil)
+        // Dopo un nuovo accesso c'è un altro refresh token: quello nuovo non si sovrascrive.
+        var other = stored
+        other.refreshToken = "finto-altro-refresh"
+        #expect(GoogleOAuth.tokensToStore(renewed: renewed, usedRefreshToken: "finto-refresh", stored: other) == nil)
+    }
+
+    @Test func rotatedRefreshTokenIsSaved() throws {
+        let stored = tokens(scope: nil)
+        var renewed = stored
+        renewed.accessToken = "finto-nuovo"
+        renewed.refreshToken = "finto-ruotato"
+        // Il confronto è con il refresh token usato per il rinnovo, non con quello nuovo.
+        let next = try #require(GoogleOAuth.tokensToStore(renewed: renewed, usedRefreshToken: stored.refreshToken, stored: stored))
+        #expect(next.refreshToken == "finto-ruotato")
+        #expect(next.accessToken == "finto-nuovo")
+    }
+
     // MARK: Traduzione degli eventi
 
     func rome(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date {
