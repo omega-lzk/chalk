@@ -80,6 +80,11 @@ enum Phase: Equatable {
     case launching, loggedOut, calendarOnboarding, ready
 }
 
+/// Dove si scrivono gli eventi. Google Calendar solo su iPhone e iPad.
+enum CalendarDestination: String {
+    case apple, google
+}
+
 /// Impostazioni persistenti, lette sia dalle viste (`@AppStorage`) sia dalla sync.
 enum Prefs {
     static let calendarSyncEnabled = "calendarSyncEnabled"
@@ -91,6 +96,11 @@ enum Prefs {
     static let doneHomework = "doneClassroomTasks"
     static let googleClientID = "googleClientID"
     static let googleClientSecret = "googleClientSecret"
+    /// Funzioni Google in uso (vedi `AppState.savedGoogleFeatures`).
+    static let googleFeatures = "googleFeatures"
+    #if os(iOS)
+    static let calendarDestination = "calendarDestination" // "apple" (predefinito) o "google"
+    #endif
     static let ircChoice = "ircChoice"
     static let showSupportLessons = "showSupportLessons"
 
@@ -118,6 +128,10 @@ final class AppState {
     var lastError: String?
     var lastSyncReport: SyncReport?
     var calendarError: String?
+    /// La sincronizzazione del calendario in corso: una alla volta (vedi `syncCalendar()`).
+    @ObservationIgnored private var calendarSyncTask: Task<Void, Never>?
+    /// Richiesta arrivata durante una sincronizzazione: finita quella, se ne fa un'altra sola.
+    @ObservationIgnored private var calendarSyncAgain = false
     /// Compiti Classroom segnati come fatti solo nell'app (es. quelli senza consegna).
     var doneTasks: Set<String> = []
 
@@ -141,6 +155,14 @@ final class AppState {
     var classroomError: String?
     var isConnectingClassroom = false
     private var classroom: ClassroomClient?
+
+    // Google Calendar: lo stesso accesso Google di Classroom. Usati solo su iPhone e iPad (su Mac restano nil);
+    // dichiarati fuori da `#if` perché l'osservazione delle viste li segua di sicuro.
+    /// Account Google con cui il Calendario è collegato.
+    private(set) var googleEmail: String?
+    /// Errore dell'ultimo accesso a Google fatto dalla scheda del Calendario.
+    var googleError: String?
+    private var googleCalendar: GoogleCalendarClient?
 
     // Libretto web (giustificazioni online)
     let libretto = LibrettoWebClient()
@@ -198,9 +220,9 @@ final class AppState {
         showSupportLessons = defaults.bool(forKey: Prefs.showSupportLessons)
         if demo { return }
         doneTasks = Set(defaults.stringArray(forKey: Prefs.doneHomework) ?? [])
+        // Solo le funzioni in uso e permesse dal token (un token di solo Calendario non collega Classroom).
         if let tokens = GoogleOAuth.storedTokens(), let clientID = googleClientID {
-            classroom = ClassroomClient(clientID: clientID, clientSecret: googleClientSecret, tokens: tokens)
-            classroomEmail = tokens.email
+            useGoogleTokens(tokens, clientID: clientID, features: savedGoogleFeatures)
         }
     }
 
@@ -236,6 +258,9 @@ final class AppState {
     func loadDemo(_ data: Snapshot? = nil) {
         snapshot = data ?? DemoData.snapshot(full: isAutotest)
         classroomEmail = "giulia.esempio@scuola.example"
+        #if os(iOS)
+        googleEmail = classroomEmail
+        #endif
         section = Self.launchSection ?? .tomorrow
         resetFocusDay()
         // L'autotest parte dalla schermata del Calendario, come un primo accesso vero.
@@ -286,7 +311,15 @@ final class AppState {
         justifications = []
         KeychainStore.delete()
         SnapshotStore.clear()
-        if removeCalendars, calendar.hasAccess { try? await calendar.removeCalendars() }
+        if removeCalendars {
+            // Prima finisce la sincronizzazione in corso, che potrebbe ricreare i calendari appena tolti.
+            await waitForCalendarSync()
+            if calendar.hasAccess { try? await calendar.removeCalendars() }
+            #if os(iOS)
+            // Anche da Google; i token restano (come il Client ID), per Classroom e per un nuovo accesso.
+            await removeGoogleCalendars()
+            #endif
+        }
         defaults.removeObject(forKey: Prefs.onboardingDone)
         snapshot = Snapshot()
         lastSyncReport = nil
@@ -408,8 +441,40 @@ final class AppState {
         return subject
     }
 
+    /// Una sincronizzazione alla volta: chi la chiede mentre ce n'è una in corso aspetta la fine di quella,
+    /// dopo la quale se ne fa un'altra sola (con i dati di quel momento). Su Google due insieme, al primo avvio,
+    /// creerebbero due calendari uguali; con Apple fa già da fila l'actor `CalendarSyncService`.
     func syncCalendar() async {
+        if let running = calendarSyncTask {
+            calendarSyncAgain = true
+            await running.value
+            return
+        }
+        // Eredita il MainActor. `performCalendarSync` non lancia errori: la fila non resta mai bloccata.
+        let task = Task {
+            repeat {
+                self.calendarSyncAgain = false
+                await self.performCalendarSync()
+            } while self.calendarSyncAgain
+            self.calendarSyncTask = nil
+        }
+        calendarSyncTask = task
+        await task.value
+    }
+
+    /// Aspetta la fine della sincronizzazione in corso, se c'è (prima di togliere i calendari).
+    private func waitForCalendarSync() async {
+        if let running = calendarSyncTask { await running.value }
+    }
+
+    private func performCalendarSync() async {
         guard !isDemo || isAutotest, defaults.bool(forKey: Prefs.calendarSyncEnabled), !snapshot.agenda.isEmpty else { return }
+        #if os(iOS)
+        if calendarDestination == .google {
+            await syncGoogleCalendar()
+            return
+        }
+        #endif
         // Permesso mai chiesto (o azzerato da macOS dopo un aggiornamento dell'app): si chiede ora.
         if !calendar.hasAccess, !calendar.accessWasDenied {
             _ = await calendar.requestAccess()
@@ -418,6 +483,22 @@ final class AppState {
             calendarError = calendar.accessWasDenied ? CalendarSyncError.accessDenied.localizedDescription : nil
             return
         }
+        let items = await calendarItems()
+        do {
+            lastSyncReport = try await calendar.sync(
+                items.specs,
+                window: items.window,
+                options: items.options,
+                sourceID: defaults.string(forKey: Prefs.calendarSourceID))
+            calendarError = nil
+        } catch {
+            Log.sync.error("sync calendario fallita: \(error.localizedDescription, privacy: .public)")
+            calendarError = error.localizedDescription
+        }
+    }
+
+    /// Gli eventi da scrivere, uguali per Apple e Google.
+    private func calendarItems() async -> (specs: [CalendarItemSpec], window: DateInterval, options: SyncOptions) {
         let range = CVDate.agendaRange()
         let end = CVDate.calendar.date(byAdding: .day, value: 1, to: range.end)!
         let options = syncOptions
@@ -429,17 +510,7 @@ final class AppState {
             SyncPlanner.specs(from: agenda, options: options) { resolver.subject(for: $0) }
                 + SyncPlanner.specs(from: tasks, options: options)
         }.value
-        do {
-            lastSyncReport = try await calendar.sync(
-                specs,
-                window: DateInterval(start: range.start, end: end),
-                options: options,
-                sourceID: defaults.string(forKey: Prefs.calendarSourceID))
-            calendarError = nil
-        } catch {
-            Log.sync.error("sync calendario fallita: \(error.localizedDescription, privacy: .public)")
-            calendarError = error.localizedDescription
-        }
+        return (specs, DateInterval(start: range.start, end: end), options)
     }
 
     /// I compiti segnati come fatti nell'app compaiono come fatti anche nel Calendario.
@@ -545,12 +616,7 @@ final class AppState {
     func finishClassroomLogin(callback: URL, request: GoogleOAuth.Request) async {
         guard let clientID = googleClientID else { return }
         do {
-            let tokens = try await GoogleOAuth.finish(callback: callback, request: request,
-                                                      clientID: clientID, clientSecret: googleClientSecret)
-            GoogleOAuth.store(tokens)
-            classroom = ClassroomClient(clientID: clientID, clientSecret: googleClientSecret, tokens: tokens)
-            classroomEmail = tokens.email
-            classroomError = nil
+            classroomError = try await completeGoogleLogin(callback: callback, request: request, clientID: clientID)
             await refreshClassroom()
             await syncCalendar()
         } catch {
@@ -558,14 +624,101 @@ final class AppState {
         }
     }
 
+    /// Toglie Classroom e i suoi compiti. Il token Google resta se lo usa il Calendario.
     func disconnectClassroom() async {
-        GoogleOAuth.forget()
-        classroom = nil
-        classroomEmail = nil
+        stopUsingGoogle(.classroom)
         snapshot.classroom = []
         snapshot.classroomUpdatedAt = nil
         persist(snapshot)
         await syncCalendar()
+    }
+
+    private static let classroomExpired = "L'accesso a Classroom è scaduto o è stato revocato. Collegalo di nuovo."
+
+    // MARK: Google: un solo accesso per Classroom e Calendario
+
+    /// Le funzioni Google in uso adesso.
+    private var googleFeaturesInUse: Set<GoogleFeature> {
+        var features: Set<GoogleFeature> = []
+        if classroom != nil { features.insert(.classroom) }
+        if googleCalendar != nil { features.insert(.calendar) }
+        return features
+    }
+
+    /// Le funzioni in uso, per il prossimo avvio: scollegandone una il token può restare (lo usa l'altra)
+    /// con ancora i suoi permessi. Senza valore (versioni precedenti) valgono tutte quelle permesse dal token.
+    private var savedGoogleFeatures: Set<GoogleFeature> {
+        get {
+            guard let raw = defaults.stringArray(forKey: Prefs.googleFeatures) else { return Set(GoogleFeature.allCases) }
+            return Set(raw.compactMap(GoogleFeature.init(rawValue:)))
+        }
+        set { defaults.set(newValue.map(\.rawValue).sorted(), forKey: Prefs.googleFeatures) }
+    }
+
+    /// Crea i client delle funzioni in `features` permesse dal token e toglie gli altri. Sempre client nuovi:
+    /// uno con una copia vecchia dei token, al rinnovo, riscriverebbe nel Portachiavi i permessi vecchi.
+    private func useGoogleTokens(_ tokens: GoogleTokens, clientID: String, features: Set<GoogleFeature>) {
+        if features.contains(.classroom), tokens.has(.classroom) {
+            classroom = ClassroomClient(clientID: clientID, clientSecret: googleClientSecret, tokens: tokens)
+            classroomEmail = tokens.email
+        } else {
+            classroom = nil
+            classroomEmail = nil
+        }
+        #if os(iOS)
+        if features.contains(.calendar), tokens.has(.calendar) {
+            googleCalendar = GoogleCalendarClient(clientID: clientID, clientSecret: googleClientSecret, tokens: tokens)
+            googleEmail = tokens.email
+        } else {
+            googleCalendar = nil
+            googleEmail = nil
+        }
+        #endif
+    }
+
+    /// Dopo un accesso a Google, da Classroom o dal Calendario. Restituisce il messaggio d'errore,
+    /// `nil` se Google ha concesso tutto quello che si è chiesto.
+    private func completeGoogleLogin(callback: URL, request: GoogleOAuth.Request, clientID: String) async throws -> String? {
+        let tokens = try await GoogleOAuth.finish(callback: callback, request: request,
+                                                  clientID: clientID, clientSecret: googleClientSecret)
+        let inUse = googleFeaturesInUse
+        // Il token è uno solo: con un altro account l'altra funzione perderebbe il suo.
+        if !inUse.isEmpty, let current = GoogleOAuth.storedTokens()?.email, let chosen = tokens.email,
+           current.caseInsensitiveCompare(chosen) != .orderedSame {
+            return "Usa lo stesso account Google già collegato (\(current)): Classroom e Calendario usano un solo accesso."
+        }
+        // Le funzioni chieste e quelle già in uso, se il token nuovo le permette.
+        let connected = request.features.union(inUse).filter { tokens.has($0) }
+        if !connected.isEmpty {
+            GoogleOAuth.store(tokens)
+            savedGoogleFeatures = connected
+            useGoogleTokens(tokens, clientID: clientID, features: connected)
+        }
+        // Con il consenso granulare si può togliere un permesso: quella funzione non si collega.
+        let missing = GoogleFeature.allCases.filter { request.features.contains($0) && !tokens.has($0) }
+        guard !missing.isEmpty else { return nil }
+        let names = missing.map { $0 == .classroom ? "Google Classroom" : "Google Calendar" }
+        return "Non hai concesso il permesso per \(names.joined(separator: " e ")): accedi di nuovo e lascia selezionate tutte le caselle."
+    }
+
+    /// Smette di usare una funzione. Il token si cancella solo se non lo usa più nessuna delle due.
+    private func stopUsingGoogle(_ feature: GoogleFeature) {
+        switch feature {
+        case .classroom:
+            classroom = nil
+            classroomEmail = nil
+        case .calendar:
+            googleCalendar = nil
+            googleEmail = nil
+        }
+        guard !isDemo else { return } // la demo non tocca il Portachiavi
+        let remaining = googleFeaturesInUse
+        if remaining.isEmpty {
+            GoogleOAuth.forget()
+            defaults.removeObject(forKey: Prefs.googleFeatures)
+        } else {
+            savedGoogleFeatures = remaining
+        }
     }
 
     func refreshClassroom() async {
@@ -579,14 +732,113 @@ final class AppState {
             classroomError = nil
             Log.app.info("classroom: \(tasks.count, privacy: .public) compiti")
         } catch GoogleAuthError.notConnected {
-            // Accesso revocato: si ricollega da capo.
-            GoogleOAuth.forget()
-            self.classroom = nil
-            classroomError = "L'accesso a Classroom è scaduto o è stato revocato. Collegalo di nuovo."
+            // Accesso revocato: si ricollega da capo (il Calendario, se usa Google, resta finché funziona).
+            // Se nel frattempo un nuovo accesso ha già sostituito il client, l'errore è di quello vecchio.
+            guard self.classroom === classroom else { return }
+            stopUsingGoogle(.classroom)
+            classroomError = Self.classroomExpired
         } catch {
             classroomError = error.localizedDescription
         }
     }
+
+    // MARK: Google Calendar (iPhone e iPad)
+
+    /// Dove si scrivono gli eventi: su Mac sempre il Calendario di sistema.
+    var calendarDestination: CalendarDestination {
+        #if os(iOS)
+        return defaults.string(forKey: Prefs.calendarDestination).flatMap(CalendarDestination.init(rawValue:)) ?? .apple
+        #else
+        return .apple
+        #endif
+    }
+
+    #if os(iOS)
+    private static let googleExpired = "Accesso a Google scaduto: collegati di nuovo."
+
+    var isGoogleCalendarConnected: Bool { googleCalendar != nil || isDemo }
+
+    /// Primo passo dell'accesso a Google dalla scheda del Calendario (con Classroom, se lo si chiede).
+    func googleLoginRequest(features: Set<GoogleFeature>) throws -> GoogleOAuth.Request {
+        guard let clientID = googleClientID else { throw GoogleAuthError.missingClientID }
+        return try GoogleOAuth.makeRequest(clientID: clientID, features: features)
+    }
+
+    /// Secondo passo. Nella configurazione iniziale non sincronizza: lo fa "Sincronizza e inizia".
+    func finishGoogleLogin(callback: URL, request: GoogleOAuth.Request) async {
+        guard !isDemo, let clientID = googleClientID else { return }
+        do {
+            googleError = try await completeGoogleLogin(callback: callback, request: request, clientID: clientID)
+        } catch {
+            googleError = error.localizedDescription
+            return
+        }
+        await refreshClassroom()
+        if phase == .ready { await syncCalendar() }
+    }
+
+    /// Cambia il posto dove scrivere gli eventi. Con `removeFromPrevious` toglie i calendari ClasseViva
+    /// dall'altro posto: i posti sono due e la vista può aver già scritto la scelta con `@AppStorage`.
+    func setCalendarDestination(_ destination: CalendarDestination, removeFromPrevious: Bool) async {
+        defaults.set(destination.rawValue, forKey: Prefs.calendarDestination)
+        lastSyncReport = nil
+        calendarError = nil
+        if removeFromPrevious, !isDemo {
+            // Prima finisce la sincronizzazione in corso, che potrebbe scrivere ancora nel posto vecchio.
+            await waitForCalendarSync()
+            switch destination {
+            case .google: if calendar.hasAccess { try? await calendar.removeCalendars() }
+            case .apple: await removeGoogleCalendars()
+            }
+        }
+        await syncCalendar()
+    }
+
+    /// Scollega Google dal Calendario. Il token resta se lo usa Classroom.
+    func disconnectGoogle() async {
+        stopUsingGoogle(.calendar)
+        googleError = nil
+        if calendarDestination == .google {
+            lastSyncReport = nil
+            calendarError = nil
+        }
+    }
+
+    /// Scrive gli eventi nei calendari ClasseViva di Google. Non chiede il permesso del Calendario di sistema.
+    private func syncGoogleCalendar() async {
+        guard let api = googleCalendar else {
+            // Mai collegato o appena scollegato; un accesso scaduto ha già il suo messaggio.
+            lastSyncReport = nil
+            if calendarError == nil { calendarError = GoogleAuthError.notConnected.localizedDescription }
+            return
+        }
+        let items = await calendarItems()
+        do {
+            lastSyncReport = try await GoogleCalendarSync(api: api).sync(items.specs, window: items.window,
+                                                                         options: items.options)
+            calendarError = nil
+        } catch GoogleAuthError.notConnected {
+            // Scaduto o revocato: niente nuovi tentativi finché non ci si ricollega.
+            Log.sync.error("sync Google: accesso scaduto o revocato")
+            if googleCalendar === api { stopUsingGoogle(.calendar) }
+            lastSyncReport = nil
+            calendarError = Self.googleExpired
+        } catch {
+            Log.sync.error("sync Google fallita: \(error.localizedDescription, privacy: .public)")
+            calendarError = error.localizedDescription
+        }
+    }
+
+    /// Toglie da Google i due calendari ClasseViva (solo quelli creati dall'app).
+    private func removeGoogleCalendars() async {
+        guard !isDemo, let api = googleCalendar else { return }
+        do {
+            try await GoogleCalendarSync(api: api).removeCalendars()
+        } catch {
+            Log.sync.error("calendari Google non rimossi: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+    #endif
 
     // MARK: Presa visione e adesione
 
