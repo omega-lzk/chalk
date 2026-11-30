@@ -28,6 +28,8 @@ public struct GoogleEventBody: Codable, Sendable, Equatable {
     public var end: When
     public var reminders: Reminders
     public var extendedProperties: Extended
+    /// "transparent" (libero) per gli eventi di tutto il giorno, "opaque" (occupato) con l'orario: come `availability` su Apple.
+    public var transparency: String?
 }
 
 /// Un evento letto da Google: ci servono solo l'id e le proprietà private.
@@ -51,6 +53,10 @@ public enum GoogleCalendarMapping {
     static let keyProperty = "cvKey"
     static let hashProperty = "cvHash"
     static let targetProperty = "cvTarget"
+
+    /// Versione della traduzione: se in futuro cambia il modo di scrivere gli eventi, si cambia il prefisso
+    /// e gli eventi già creati si aggiornano alla prima sincronizzazione.
+    static let hashVersion = "g1-"
 
     /// Limite di Google per i promemoria: 4 settimane.
     static let maxReminderMinutes = 40_320
@@ -84,15 +90,19 @@ public enum GoogleCalendarMapping {
         return GoogleEventBody(
             summary: spec.title, description: String(spec.notes.prefix(maxDescriptionLength)), start: start, end: end, reminders: reminders,
             extendedProperties: .init(private: [
-                keyProperty: spec.key, hashProperty: spec.contentHash, targetProperty: spec.target.rawValue
-            ]))
+                keyProperty: spec.key, hashProperty: hashVersion + spec.contentHash, targetProperty: spec.target.rawValue
+            ]),
+            transparency: spec.isAllDay ? "transparent" : "opaque")
     }
 
     /// `nil` se manca `cvKey`: l'evento non è nostro e non si tocca mai.
     public static func existingItem(from event: GoogleEvent, target: CalendarTarget) -> ExistingItem? {
         guard let properties = event.extendedProperties?.private,
               let key = properties[keyProperty], !key.isEmpty else { return nil }
-        return ExistingItem(identifier: event.id, key: key, hash: properties[hashProperty] ?? "", target: target)
+        // Un'impronta di un'altra versione (o senza prefisso) diventa vuota: non coincide mai e l'evento si aggiorna.
+        var hash = properties[hashProperty] ?? ""
+        hash = hash.hasPrefix(hashVersion) ? String(hash.dropFirst(hashVersion.count)) : ""
+        return ExistingItem(identifier: event.id, key: key, hash: hash, target: target)
     }
 
     // MARK: Date
