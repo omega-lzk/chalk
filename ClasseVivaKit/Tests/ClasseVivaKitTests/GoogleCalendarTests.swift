@@ -178,6 +178,28 @@ struct GoogleCalendarTests {
         #expect(GoogleCalendarMapping.body(for: spec(start: rome(2026, 12, 3), end: rome(2026, 12, 4), allDay: true)).description == "Note inventate")
     }
 
+    @Test func transparencyFollowsAllDay() throws {
+        let allDay = GoogleCalendarMapping.body(for: spec(start: rome(2026, 12, 3), end: rome(2026, 12, 4), allDay: true))
+        let timed = GoogleCalendarMapping.body(for: spec(start: rome(2026, 12, 3, 10), end: rome(2026, 12, 3, 11), allDay: false))
+        #expect(allDay.transparency == "transparent")
+        #expect(timed.transparency == "opaque")
+        let raw = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(allDay)) as? [String: Any])
+        #expect(raw["transparency"] as? String == "transparent")
+    }
+
+    @Test func hashCarriesTheTranslationVersion() throws {
+        let item = spec(key: "7", start: rome(2026, 12, 3), end: rome(2026, 12, 4), allDay: true)
+        let body = GoogleCalendarMapping.body(for: item)
+        #expect(body.extendedProperties.private["cvHash"] == "g1-" + item.contentHash)
+
+        // Un evento creato con un'altra versione (o senza prefisso) risulta diverso e si aggiorna.
+        for stale in ["g0-" + item.contentHash, item.contentHash, ""] {
+            let event = GoogleEvent(id: "a", privateProperties: ["cvKey": "7", "cvHash": stale])
+            let existing = try #require(GoogleCalendarMapping.existingItem(from: event, target: .agenda))
+            #expect(existing.hash != item.contentHash)
+        }
+    }
+
     @Test func markerRoundTrip() throws {
         let item = spec(key: "gc-77", target: .homework, start: rome(2026, 12, 3), end: rome(2026, 12, 4), allDay: true)
         let body = GoogleCalendarMapping.body(for: item)
@@ -216,6 +238,36 @@ struct GoogleCalendarTests {
         #expect(GoogleCalendarClient.retryDelay(status: 403, reason: nil, attempt: 0) == nil)
         #expect(GoogleCalendarClient.retryDelay(status: 404, reason: nil, attempt: 0) == nil)
         #expect(GoogleCalendarClient.retryDelay(status: 401, reason: nil, attempt: 0) == nil)
+    }
+
+    @Test func retryDelayAddsJitterAndHonorsRetryAfter() throws {
+        #expect(GoogleCalendarClient.retryDelay(status: 429, reason: nil, attempt: 2) == 4)
+        #expect(GoogleCalendarClient.retryDelay(status: 429, reason: nil, attempt: 2, random: 1) == 5)
+        #expect(GoogleCalendarClient.retryDelay(status: 429, reason: nil, attempt: 2, random: 7) == 5)
+        let jittered = try #require(GoogleCalendarClient.retryDelay(status: 503, reason: nil, attempt: 3, random: 0.5))
+        #expect(jittered > 8 && jittered < 10)
+        // Retry-After vince se è più lungo, ma non oltre 60 secondi.
+        #expect(GoogleCalendarClient.retryDelay(status: 429, reason: nil, attempt: 0, retryAfter: 30) == 30)
+        #expect(GoogleCalendarClient.retryDelay(status: 429, reason: nil, attempt: 4, retryAfter: 3) == 16)
+        #expect(GoogleCalendarClient.retryDelay(status: 429, reason: nil, attempt: 0, retryAfter: 3600) == 60)
+        for status in [500, 502, 504] {
+            #expect(GoogleCalendarClient.retryDelay(status: status, reason: nil, attempt: 0) == 1)
+        }
+        #expect(GoogleCalendarClient.retryDelay(status: 501, reason: nil, attempt: 0) == nil)
+        #expect(GoogleCalendarClient.parseRetryAfter("30") == 30)
+        #expect(GoogleCalendarClient.parseRetryAfter(" 2 ") == 2)
+        #expect(GoogleCalendarClient.parseRetryAfter("Wed, 21 Oct 2026 07:28:00 GMT") == nil)
+        #expect(GoogleCalendarClient.parseRetryAfter("-5") == nil)
+        #expect(GoogleCalendarClient.parseRetryAfter(nil) == nil)
+    }
+
+    @Test func plusInQueryIsEncoded() {
+        let url = GoogleCalendarClient.makeURL("calendars/x/events", query: ["pageToken": "ab+c/d=", "maxResults": "2500"])
+        let text = url.absoluteString
+        #expect(text.contains("pageToken=ab%2Bc"))
+        #expect(!text.contains("+"))
+        #expect(text.hasPrefix("https://www.googleapis.com/calendar/v3/calendars/x/events?maxResults=2500&"))
+        #expect(GoogleCalendarClient.makeURL("calendars/x", query: [:]).absoluteString == "https://www.googleapis.com/calendar/v3/calendars/x")
     }
 
     @Test func statusMapsToNotConnected() {
@@ -363,6 +415,20 @@ struct GoogleCalendarTests {
         let sync = GoogleCalendarSync(api: fake, defaults: defaults)
         _ = try await sync.sync([day(1, key: "1")], window: window, options: SyncOptions(includeHomework: false))
         #expect(await fake.calendarTitles() == ["ClasseViva – Agenda"])
+    }
+
+    @Test func windowEndIsExclusive() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        let atStart = spec(key: "inizio", title: "Inizio", start: window.start,
+                           end: window.start.addingTimeInterval(3600), allDay: false)
+        let atEnd = spec(key: "fine", title: "Fine", start: window.end,
+                         end: window.end.addingTimeInterval(3600), allDay: false)
+        let report = try await sync.sync([atStart, atEnd], window: window, options: SyncOptions())
+        #expect(report.created == 1)
+        #expect(await fake.summaries() == ["Inizio"])
     }
 
     @Test func onlyPermanentRejectionsAreSkipped() {
