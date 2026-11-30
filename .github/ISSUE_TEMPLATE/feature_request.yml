@@ -1,0 +1,20 @@
+name: Feature request
+description: Una funzione nuova o un miglioramento
+labels: [enhancement]
+body:
+  - type: textarea
+    id: cosa
+    attributes:
+      label: Cosa vorresti?
+    validations:
+      required: true
+  - type: textarea
+    id: perche
+    attributes:
+      label: A cosa ti servirebbe?
+  - type: dropdown
+    id: dispositivo
+    attributes:
+      label: Dispositivo
+      multiple: true
+      options: [iPhone, iPad, Mac]
