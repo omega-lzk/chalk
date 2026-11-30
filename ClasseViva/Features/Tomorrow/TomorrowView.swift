@@ -337,6 +337,9 @@ private struct DayLine: View {
                     }
                 }
                 .padding(.top, 4)
+                #if os(iOS)
+                .layoutPriority(1)
+                #endif
             }
             Spacer(minLength: 0)
         }

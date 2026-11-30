@@ -407,7 +407,7 @@ struct AnnotationRow: View {
                     if event.category == .test { Pill(text: "Verifica", tint: Palette.test) }
                     Spacer(minLength: 8)
                     if let from {
-                        Text(from).font(.caption).foregroundStyle(.secondary)
+                        Text(from).font(.caption).foregroundStyle(.secondary).fixedSize()
                     }
                     if showDate, let begin = event.begin {
                         Text(Fmt.relativeDay(begin)).font(.caption).foregroundStyle(.secondary)
