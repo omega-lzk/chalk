@@ -193,6 +193,14 @@ public actor ClasseVivaClient {
         try await decode(AgendaEnvelope.self, "agenda/all/\(CVDate.compact(start))/\(CVDate.compact(end))").agenda
     }
 
+    /// Compiti assegnati: `agenda/all` non li include, stanno in `homeworks`. Si restituiscono come eventi
+    /// dell'agenda (giorno di scadenza) con scadenza dentro l'intervallo.
+    public func homework(from start: Date, to end: Date) async throws -> [AgendaEvent] {
+        try await decode(HomeworksEnvelope.self, "homeworks").items
+            .compactMap(\.agendaEvent)
+            .filter { event in event.begin.map { $0 >= start && $0 <= end } ?? false }
+    }
+
     public func grades() async throws -> [Grade] {
         try await decode(GradesEnvelope.self, "grades").grades
     }

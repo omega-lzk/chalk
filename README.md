@@ -7,7 +7,9 @@ App nativa (SwiftUI, macOS 26 e iOS/iPadOS 26) per il registro elettronico Class
 - **Agenda** settimanale con materia e docente per ogni annotazione, filtrabile per verifiche, compiti assegnati e annotazioni
 - **Compiti** da Google Classroom, con scadenze e stato della consegna
 - **Voti** per materia con grafici, **Assenze** con ore perse e percentuale sul monte ore, **Bacheca** con allegati
-- **Calendario**: *ClasseViva – Agenda* (annotazioni ClasseViva) e *ClasseViva – Compiti* (consegne Classroom), aggiornati ogni 30 minuti su Mac; su iPhone all'apertura e in background al massimo ogni 6 ore, quando iOS lo consente
+- **Calendario**: *ClasseViva – Agenda* (annotazioni ClasseViva) e *ClasseViva – Compiti* (consegne Classroom), aggiornati ogni 30 minuti su Mac; su iPhone e iPad all'apertura, al ritorno nell'app dopo più di 10 minuti e in background non prima di 2 ore, quando iOS lo consente. Su iPhone e iPad gli eventi si possono salvare anche in **Google Calendar**
+- **Notifiche** (iPhone e iPad): nuovi voti, note e circolari, e il promemoria delle verifiche alle 18 del giorno prima; ognuna si spegne dalle Impostazioni
+- **Segnala un problema** (iPhone e iPad): un testo di diagnostica senza dati personali, da inviare a chi segue l'app; l'app avvisa anche quando c'è una versione nuova
 
 App non ufficiale, non affiliata a Gruppo Spaggiari Parma né a Google. Credenziali e token restano nel Portachiavi.
 
@@ -18,7 +20,7 @@ App non ufficiale, non affiliata a Gruppo Spaggiari Parma né a Google. Credenzi
 | Agenda, voti, assenze, lezioni, bacheca | API REST di ClasseViva (non ufficiale) |
 | Orario | PDF della circolare "Orario dal …" più recente in bacheca (export Index Education), letto con PDFKit |
 | Materia delle annotazioni | Ricavata da docente + orario (l'agenda ClasseViva riporta solo il docente) |
-| Ore di assenza | Ricostruite dalle lezioni firmate: assenza = ore di quel giorno, ritardi/uscite = `evtValue` |
+| Ore di assenza | Totale ufficiale letto dalla scheda Sintetica del registro web (mai una stima); limite 264 ore (256 per chi esce durante religione) |
 | Compiti | API di Google Classroom (OAuth con PKCE, sola lettura) |
 
 ## Struttura
@@ -27,7 +29,7 @@ App non ufficiale, non affiliata a Gruppo Spaggiari Parma né a Google. Credenzi
 |---|---|
 | `ClasseViva/` | App SwiftUI multipiattaforma (viste, stato, design system); le differenze Mac/iOS sono in `#if os(...)` |
 | `ClasseVivaWidget/` | Estensione del widget Oggi/Domani (solo iOS e iPadOS); i dati li prepara l'app nell'App Group |
-| `ClasseVivaKit/` | Pacchetto Swift: client ClasseViva e Classroom, parser dell'orario, statistiche, sync con EventKit (+ test) |
+| `ClasseVivaKit/` | Pacchetto Swift: client ClasseViva, Classroom e Google Calendar, parser dell'orario, statistiche, notifiche, sync con EventKit (+ test) |
 | `ClasseViva.xcodeproj` | Progetto Xcode (usa `ClasseVivaKit` come pacchetto locale) |
 | `Config/` | Info.plist ed entitlement (sandbox, rete, calendari; App Group per app e widget su iOS) |
 | `scripts/` | Build senza Xcode, test, generazione icona |
@@ -89,7 +91,8 @@ Il libretto web non è nell'API dell'app (`/rest/v1`, token) ma in quella del si
 ## Google Classroom
 
 Serve un Client ID OAuth di tipo **iOS** con Bundle ID `me.eurus.newreg` e la Google Classroom API attiva
-(lo stesso Client ID vale per Mac, iPhone e iPad).
+(lo stesso Client ID vale per Mac, iPhone e iPad). Per salvare gli eventi su Google Calendar (solo iPhone e iPad)
+attiva anche la **Google Calendar API**: Classroom e Calendario usano un solo accesso, quindi lo stesso account Google.
 L'app spiega i passaggi nella sezione Compiti. Pubblica la schermata di consenso: in modalità "Test" Google revoca l'accesso ogni 7 giorni.
 
 ## Debug
