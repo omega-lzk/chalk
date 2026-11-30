@@ -129,7 +129,7 @@ struct AgendaView: View {
             TabView(selection: $selectedDay) {
                 ForEach(days, id: \.self) { day in
                     ScrollView {
-                        DayPage(absences: state.absences(on: day), lessons: state.lessons(on: day), events: events(on: day), tasks: tasks(on: day))
+                        DayPage(day: day, absences: state.absences(on: day), lessons: state.lessons(on: day), events: events(on: day), tasks: tasks(on: day))
                             .padding(16)
                     }
                     .tag(day)
@@ -172,7 +172,13 @@ struct AgendaView: View {
     }
 
     private func events(on day: Date) -> [AgendaEvent] {
-        state.items(on: day)
+        // Su iOS le pagine sono lun–ven: il lunedì raccoglie anche gli eventi del weekend.
+        #if os(iOS)
+        let items = state.items(on: day, shownWeekdays: Array(Self.pageWeekdays))
+        #else
+        let items = state.items(on: day)
+        #endif
+        return items
             .filter {
                 switch filter {
                 case .all: true
@@ -285,6 +291,7 @@ private struct WeekStrip: View {
 /// Il contenuto di un giorno, a tutta larghezza: prima le ore di lezione, poi i compiti.
 private struct DayPage: View {
     @Environment(AppState.self) private var state
+    let day: Date
     let absences: [Absence]
     let lessons: [DayLesson]
     let events: [AgendaEvent]
@@ -313,7 +320,7 @@ private struct DayPage: View {
                 SectionLabel(title: "Compiti").padding(.top, 10)
             }
             ForEach(events) { event in
-                EventTile(event: event, subject: state.subject(for: event))
+                EventTile(event: event, subject: state.subject(for: event), from: state.fromLabel(for: event, on: day))
                     .contextMenu {
                         Button("Copia testo", systemImage: "doc.on.doc") { Clipboard.copy(event.text) }
                     }
@@ -468,6 +475,8 @@ private struct LessonRow: View {
 private struct EventTile: View {
     let event: AgendaEvent
     let subject: String?
+    /// "da sabato" quando l'evento è mostrato in un giorno diverso dal suo.
+    var from: String? = nil
     @State private var expanded = false
 
     /// Oltre questa lunghezza il testo parte chiuso e si espande con un clic.
@@ -480,6 +489,9 @@ private struct EventTile: View {
                 Image(systemName: event.category.symbol).font(.caption2)
                 Text(subject ?? event.category.title).lineLimit(1)
                 Spacer(minLength: 4)
+                if let from {
+                    Text(from).font(.caption).foregroundStyle(.secondary).fixedSize()
+                }
                 if event.hasTime, let begin = event.begin {
                     Text(Fmt.time(begin)).monospacedDigit()
                 }
