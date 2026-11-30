@@ -132,6 +132,11 @@ final class AppState {
     @ObservationIgnored private var calendarSyncTask: Task<Void, Never>?
     /// Richiesta arrivata durante una sincronizzazione: finita quella, se ne fa un'altra sola.
     @ObservationIgnored private var calendarSyncAgain = false
+    #if os(iOS)
+    /// Dove è riuscita l'ultima sincronizzazione: cambiando posto, da quello vecchio si tolgono i calendari
+    /// solo dopo una sincronizzazione riuscita nel nuovo (vedi `setCalendarDestination`).
+    @ObservationIgnored private var lastSyncedDestination: CalendarDestination?
+    #endif
     /// Compiti Classroom segnati come fatti solo nell'app (es. quelli senza consegna).
     var doneTasks: Set<String> = []
 
@@ -317,7 +322,7 @@ final class AppState {
             if calendar.hasAccess { try? await calendar.removeCalendars() }
             #if os(iOS)
             // Anche da Google; i token restano (come il Client ID), per Classroom e per un nuovo accesso.
-            await removeGoogleCalendars()
+            _ = await removeGoogleCalendars()
             #endif
         }
         defaults.removeObject(forKey: Prefs.onboardingDone)
@@ -491,6 +496,9 @@ final class AppState {
                 options: items.options,
                 sourceID: defaults.string(forKey: Prefs.calendarSourceID))
             calendarError = nil
+            #if os(iOS)
+            lastSyncedDestination = .apple
+            #endif
         } catch {
             Log.sync.error("sync calendario fallita: \(error.localizedDescription, privacy: .public)")
             calendarError = error.localizedDescription
@@ -800,21 +808,64 @@ final class AppState {
         if phase == .ready { await syncCalendar() }
     }
 
-    /// Cambia il posto dove scrivere gli eventi. Con `removeFromPrevious` toglie i calendari ClasseViva
-    /// dall'altro posto: i posti sono due e la vista può aver già scritto la scelta con `@AppStorage`.
+    private static let googleNeeded = "Per salvare su Google Calendar collega prima il tuo account Google."
+    private static let previousKept = "I calendari ClasseViva nel posto precedente restano: non è ancora riuscita una sincronizzazione nel nuovo."
+    private static let notRemovedFromApple = "Calendari ClasseViva non tolti dal Calendario di sistema: "
+    private static let notRemovedFromGoogle = "Calendari ClasseViva non tolti da Google: "
+    private static let notRemovedFromGoogleExpired = notRemovedFromGoogle
+        + "l'accesso a Google è scaduto o è stato revocato. Collegati di nuovo per toglierli."
+
+    /// Cambia il posto dove scrivere gli eventi (la vista può aver già scritto la scelta con `@AppStorage`).
+    /// Prima si sincronizza nel posto nuovo. Con `removeFromPrevious` i calendari ClasseViva si tolgono dall'altro
+    /// posto solo dopo che nel nuovo è andato tutto bene: se il posto nuovo non funziona, il vecchio resta com'è.
     func setCalendarDestination(_ destination: CalendarDestination, removeFromPrevious: Bool) async {
+        // Verso Google solo con Google collegato, altrimenti gli eventi non andrebbero da nessuna parte.
+        guard destination == .apple || isGoogleCalendarConnected else {
+            defaults.set(CalendarDestination.apple.rawValue, forKey: Prefs.calendarDestination)
+            calendarError = Self.googleNeeded
+            return
+        }
         defaults.set(destination.rawValue, forKey: Prefs.calendarDestination)
         lastSyncReport = nil
         calendarError = nil
-        if removeFromPrevious, !isDemo {
-            // Prima finisce la sincronizzazione in corso, che potrebbe scrivere ancora nel posto vecchio.
-            await waitForCalendarSync()
-            switch destination {
-            case .google: if calendar.hasAccess { try? await calendar.removeCalendars() }
-            case .apple: await removeGoogleCalendars()
+        lastSyncedDestination = nil
+        // Aspetta anche la sincronizzazione già in corso (forse ancora nel posto vecchio): l'ultima è nel nuovo.
+        await syncCalendar()
+        guard removeFromPrevious, !isDemo else { return }
+        // Nel frattempo l'utente ha cambiato idea: non si toglie niente.
+        guard calendarDestination == destination else { return }
+        // Sincronizzazione non riuscita: il suo messaggio dice già cosa non va.
+        guard calendarError == nil else { return }
+        // Nessuna sincronizzazione (es. agenda ancora vuota): senza la prova che il posto nuovo funzioni non si toglie niente.
+        guard lastSyncedDestination == destination else {
+            calendarError = Self.previousKept
+            return
+        }
+        switch destination {
+        case .google:
+            calendarError = await removeAppleCalendars()
+        case .apple:
+            if googleCalendar == nil {
+                calendarError = Self.notRemovedFromGoogle + GoogleAuthError.notConnected.localizedDescription
+            } else {
+                calendarError = await removeGoogleCalendars()
             }
         }
-        await syncCalendar()
+    }
+
+    /// Toglie i calendari ClasseViva dal Calendario di sistema. Restituisce il messaggio d'errore, `nil` se è andata.
+    private func removeAppleCalendars() async -> String? {
+        guard calendar.hasAccess else {
+            // Permesso mai chiesto: lì l'app non ha mai creato calendari. Negato: non li si può toccare.
+            return calendar.accessWasDenied ? Self.notRemovedFromApple + "manca il permesso di accesso al Calendario." : nil
+        }
+        do {
+            try await calendar.removeCalendars()
+            return nil
+        } catch {
+            Log.sync.error("calendari di sistema non rimossi: \(error.localizedDescription, privacy: .public)")
+            return Self.notRemovedFromApple + error.localizedDescription
+        }
     }
 
     /// Scollega Google dal Calendario. Il token resta se lo usa Classroom.
@@ -840,6 +891,7 @@ final class AppState {
             lastSyncReport = try await GoogleCalendarSync(api: api).sync(items.specs, window: items.window,
                                                                          options: items.options)
             calendarError = nil
+            lastSyncedDestination = .google
         } catch GoogleAuthError.revoked {
             // Rinnovo del token rifiutato: vale per tutte le funzioni (anche Classroom).
             googleTokenRevoked(by: api)
@@ -855,13 +907,24 @@ final class AppState {
         }
     }
 
-    /// Toglie da Google i due calendari ClasseViva (solo quelli creati dall'app).
-    private func removeGoogleCalendars() async {
-        guard !isDemo, let api = googleCalendar else { return }
+    /// Toglie da Google i due calendari ClasseViva (solo quelli creati dall'app). Restituisce il messaggio d'errore,
+    /// `nil` se è andata o se Google non è collegato (allora l'app non può togliere niente: lo dice chi la chiama).
+    private func removeGoogleCalendars() async -> String? {
+        guard !isDemo, let api = googleCalendar else { return nil }
         do {
             try await GoogleCalendarSync(api: api).removeCalendars()
+            return nil
+        } catch GoogleAuthError.revoked {
+            // Rinnovo del token rifiutato: vale per tutte le funzioni.
+            googleTokenRevoked(by: api)
+            return Self.notRemovedFromGoogleExpired
+        } catch GoogleAuthError.notConnected {
+            // 401 dall'API, come nella sincronizzazione.
+            if googleCalendar === api { stopUsingGoogle(.calendar) }
+            return Self.notRemovedFromGoogleExpired
         } catch {
             Log.sync.error("calendari Google non rimossi: \(error.localizedDescription, privacy: .public)")
+            return Self.notRemovedFromGoogle + error.localizedDescription
         }
     }
     #endif
