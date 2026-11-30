@@ -52,10 +52,10 @@ public enum GoogleAuthError: LocalizedError, Equatable {
         case .missingClientSecret: "Google chiede il client secret: il Client ID non è di tipo iOS. Incollalo nel campo “Client secret” oppure crea un ID client di tipo iOS."
         case .cancelled: "Accesso annullato."
         case .denied(let reason): "Google ha rifiutato l'accesso: \(reason)"
-        case .notConnected: "Google Classroom non è collegato."
+        case .notConnected: "Google non è collegato."
         case .http(let status, let message):
             status == 403
-                ? "Classroom ha negato l'accesso (403). La scuola potrebbe non consentire app esterne\(message.map { ": \($0)" } ?? ".")"
+                ? "Google ha negato l'accesso (403). La scuola potrebbe non consentire app esterne\(message.map { ": \($0)" } ?? ".")"
                 : "Errore di Google (\(status))\(message.map { ": \($0)" } ?? "")."
         }
     }
