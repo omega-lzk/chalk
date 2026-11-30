@@ -49,3 +49,19 @@ Si parla in italiano.
 - **Idea aperta**: "Accedi con CIE" come secondo metodo che serve a collegare l'account (ricavare il codice utente con
   `misc/whoami`/`card`, far impostare la password sul sito) e poi fare il login normale. Da verificare con un accesso vero
   prima di scrivere codice.
+
+## Skill del progetto
+
+- **ponytail** (plugin attivato in `.claude/settings.json`): la soluzione più semplice che funziona. Livelli:
+  `/ponytail:ponytail lite|full|ultra`.
+- **napkin** (`.claude/skills/napkin/`): a inizio sessione leggi e riordina `.claude/napkin.md`. Nelle sessioni cloud
+  committalo insieme al resto, altrimenti si perde con il container.
+
+## Model routing (chi cucina cosa)
+
+- Ricerche, rinomine, boilerplate → subagent `code-searcher` (Haiku 5.5, low)
+- Costruire una funzione già pianificata → subagent `implementer` (Sonnet 5.5, medium)
+- Test → subagent `test-runner` (Sonnet 5.5, low)
+- UI, accesso e pagamenti, bug difficili → questa sessione su Opus 5.5 (xhigh per accesso e pagamenti; max solo se bloccati)
+- Piani e audit di sicurezza → questa sessione su Opus 5.5 (xhigh per i piani, max per gli audit)
+- Revisione del codice → subagent `reviewer` (Opus 5.5, high). Mai rivedere con il modello che ha scritto il codice.
