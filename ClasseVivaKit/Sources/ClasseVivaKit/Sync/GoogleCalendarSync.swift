@@ -11,7 +11,7 @@ public struct GoogleCalendarSync: Sendable {
         .agenda: "google.calendar.agenda.id", .homework: "google.calendar.homework.id"
     ]
     private static let titles: [CalendarTarget: String] = [
-        .agenda: "ClasseViva – Agenda", .homework: "ClasseViva – Compiti"
+        .agenda: "Chalk – Agenda", .homework: "Chalk – Compiti"
     ]
     /// Richieste di scrittura insieme: oltre, Google risponde "troppe richieste".
     private static let batchSize = 4

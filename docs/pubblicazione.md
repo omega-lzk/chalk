@@ -1,6 +1,6 @@
 # Pubblicare l'app per i compagni
 
-Il repository `omega-lzk/classeviva-mac` è privato: i compagni non vedono né gli artifact né le release. Per loro c'è un
+Il repository `omega-lzk/chalk` è privato: i compagni non vedono né gli artifact né le release. Per loro c'è un
 secondo repository, **pubblico**, che contiene solo gli IPA (nelle Releases) e il file `source.json` per SideStore e
 AltStore. L'app legge lo stesso file per dire "Versione nuova disponibile" nelle Impostazioni.
 
@@ -20,7 +20,7 @@ AltStore. L'app legge lo stesso file per dire "Versione nuova disponibile" nelle
 
 ## 3. Salvarlo come secret (una volta)
 
-1. Nel repository **privato** `omega-lzk/classeviva-mac`: **Settings → Secrets and variables → Actions → New repository
+1. Nel repository **privato** `omega-lzk/chalk`: **Settings → Secrets and variables → Actions → New repository
    secret**.
 2. Nome `RELEASE_TOKEN`, valore il token del punto 2.
 

@@ -704,7 +704,7 @@ final class AppState {
     }
 
     /// Dopo un'attesa (permesso, preparazione degli eventi) la sincronizzazione può non servire più: uscita in corso
-    /// o sincronizzazione spenta (es. "Rimuovi calendari ClasseViva…"). Si ricontrolla subito prima di scrivere,
+    /// o sincronizzazione spenta (es. "Rimuovi calendari Chalk…"). Si ricontrolla subito prima di scrivere,
     /// altrimenti ricreerebbe i calendari appena tolti.
     private var calendarSyncStillWanted: Bool {
         !isLoggingOut && defaults.bool(forKey: Prefs.calendarSyncEnabled)
@@ -1121,16 +1121,16 @@ final class AppState {
     }
 
     private static let googleNeeded = "Per salvare su Google Calendar collega prima il tuo account Google."
-    private static let previousKept = "I calendari ClasseViva nel posto precedente restano: non è ancora riuscita una sincronizzazione nel nuovo."
-    private static let notRemovedFromApple = "Calendari ClasseViva non tolti dal Calendario di sistema: "
-    private static let notRemovedFromGoogle = "Calendari ClasseViva non tolti da Google: "
+    private static let previousKept = "I calendari Chalk nel posto precedente restano: non è ancora riuscita una sincronizzazione nel nuovo."
+    private static let notRemovedFromApple = "Calendari Chalk non tolti dal Calendario di sistema: "
+    private static let notRemovedFromGoogle = "Calendari Chalk non tolti da Google: "
     private static let notRemovedFromGoogleExpired = notRemovedFromGoogle
         + "l'accesso a Google è scaduto o è stato revocato. Collegati di nuovo per toglierli."
     private static let notRemovedGoogleNotConnected = notRemovedFromGoogle
         + "Google non è collegato. Collegati di nuovo e riprova."
 
     /// Cambia il posto dove scrivere gli eventi (la vista può aver già scritto la scelta con `@AppStorage`).
-    /// Prima si sincronizza nel posto nuovo. Con `removeFromPrevious` i calendari ClasseViva si tolgono dall'altro
+    /// Prima si sincronizza nel posto nuovo. Con `removeFromPrevious` i calendari Chalk si tolgono dall'altro
     /// posto solo dopo che nel nuovo è andato tutto bene: se il posto nuovo non funziona, il vecchio resta com'è.
     func setCalendarDestination(_ destination: CalendarDestination, removeFromPrevious: Bool) async {
         // Verso Google solo con Google collegato, altrimenti gli eventi non andrebbero da nessuna parte.
@@ -1167,7 +1167,7 @@ final class AppState {
         }
     }
 
-    /// "Rimuovi calendari ClasseViva…" nelle Impostazioni: li toglie dal posto in uso. Se non ci riesce lo dice
+    /// "Rimuovi calendari Chalk…" nelle Impostazioni: li toglie dal posto in uso. Se non ci riesce lo dice
     /// in `calendarError`. Chi chiama spegne prima la sincronizzazione.
     func removeCalendarsFromCurrentDestination() async {
         guard !isDemo else { return }
@@ -1186,7 +1186,7 @@ final class AppState {
         }
     }
 
-    /// Toglie i calendari ClasseViva dal Calendario di sistema. Restituisce il messaggio d'errore, `nil` se è andata.
+    /// Toglie i calendari Chalk dal Calendario di sistema. Restituisce il messaggio d'errore, `nil` se è andata.
     private func removeAppleCalendars() async -> String? {
         guard calendar.hasAccess else {
             // Permesso mai chiesto: lì l'app non ha mai creato calendari. Negato: non li si può toccare.
@@ -1211,7 +1211,7 @@ final class AppState {
         }
     }
 
-    /// Scrive gli eventi nei calendari ClasseViva di Google. Non chiede il permesso del Calendario di sistema.
+    /// Scrive gli eventi nei calendari Chalk di Google. Non chiede il permesso del Calendario di sistema.
     private func syncGoogleCalendar() async {
         guard let api = googleCalendar else {
             // Mai collegato o appena scollegato; un accesso scaduto ha già il suo messaggio.
@@ -1241,7 +1241,7 @@ final class AppState {
         }
     }
 
-    /// Toglie da Google i due calendari ClasseViva (solo quelli creati dall'app). Restituisce il messaggio d'errore,
+    /// Toglie da Google i due calendari Chalk (solo quelli creati dall'app). Restituisce il messaggio d'errore,
     /// `nil` se è andata o se Google non è collegato (allora l'app non può togliere niente: lo dice chi la chiama).
     private func removeGoogleCalendars() async -> String? {
         guard !isDemo, let api = googleCalendar else { return nil }
