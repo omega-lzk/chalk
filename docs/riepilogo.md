@@ -57,6 +57,23 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 - Una verifica spostata dal weekend non segna come "Verifica" l'ora di lezione del lunedì: compare solo nel riquadro delle verifiche.
 - Spec e piano in `docs/superpowers/`.
 
+### Widget Oggi/Domani (iPhone e iPad)
+- Piccolo e medio sulla Home, rettangolare sulla schermata di blocco: le prossime ore (ora, inizio, materia nel suo
+  colore, ✎ se c'è una verifica) e le verifiche del giorno. Sfondo di sistema, colori delle materie come nell'app.
+- Fino alla fine dell'ultima ora mostra **Oggi** dall'ora in corso; dopo, o nei giorni senza scuola, il prossimo giorno
+  di scuola ("Domani", il venerdì "Lunedì") dalla 1ª ora. Senza dati: icona e "Apri ClasseViva"; dati vecchi di oltre
+  2 giorni: icona discreta accanto al titolo.
+- L'app salva i dati nell'App Group a ogni aggiornamento (il nome del gruppo lo trova da sola, anche con SideStore); al
+  logout li cancella. Nell'IPA app e widget sono firmati ad-hoc con l'App Group. Spec in `docs/superpowers/specs/`.
+
+### Google Calendar (iPhone e iPad)
+- Nella **configurazione iniziale** si sceglie dove salvare gli eventi: *Calendario di sistema* (come prima) oppure *Google Calendar*. Si può cambiare in Impostazioni › Calendario.
+- Con Google: Client ID (stessa guida di Classroom, più "attiva Google Calendar API") → "Accedi con Google" → "Sincronizza e inizia". Non chiede il permesso del Calendario di sistema.
+- L'app crea su Google due calendari, **"ClasseViva – Agenda"** e **"ClasseViva – Compiti"**, con gli stessi eventi e avvisi. Non tocca mai gli altri tuoi calendari né gli eventi che non ha creato lei.
+- **Un solo accesso Google** per Classroom e Calendario: serve lo stesso account. Per cambiarlo si scollegano prima le due funzioni in Impostazioni.
+- Cambiando posto, i calendari si tolgono dal vecchio solo dopo che il nuovo ha sincronizzato. "Esci e rimuovi i calendari" li toglie anche da Google (cancella il calendario intero, eventi aggiunti a mano compresi, come su Apple).
+- Il Mac non cambia. Spec e piano in `docs/superpowers/`.
+
 ### Agenda
 - Su iPhone un giorno per pagina, con la riga dei 5 giorni in alto.
 - In cima alla pagina c'è la **fascia di assenza, ritardo o uscita**:
@@ -86,10 +103,9 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 - **TPSIT** è una materia sola: il nome lungo del registro ora viene riconosciuto.
 
 ### Assenze e libretto web
-- Le ore di assenza sono calcolate sul monte ore del Volterra: **1056 ore, massimo 264**.
-- **Religione** si imposta come Aderente o Non aderente; chi non aderisce sceglie "Resto a scuola" o "Esco da scuola". Con "Esco":
-  - la base diventa 1024 ore, con un massimo di 256;
-  - l'ora di religione è esclusa da tutti i conteggi.
+- **Monte ore fisso** (regolamento del Volterra, uguale per tutte le classi): **1056, massimo 264** per chi frequenta religione; **1024, massimo 256** per chi esce durante l'ora. Niente calcolo dall'orario, niente 33 ore per le seconde, niente valore personalizzato (`AnnualHours`).
+- **Ore di assenza sull'orario, con tetto per giorno**: se il giorno è nell'orario il conto non supera le ore dell'orario di quel giorno (senza la religione per chi esce). Assenza intera = tutte le ore del giorno; entrata alla Nª = ore prima della Nª, almeno 1 (l'ingresso dopo le 8:30 fa perdere la 1ª ora); uscita dalla Nª = ore dalla Nª in poi; il numero del registro (`evtValue`) vale se è dentro le ore del giorno. Le firme non aggiungono ore. Giorno fuori orario: stima prudente con "~" su iPhone e iPad. Dettagli storici in `docs/superpowers/specs/2026-11-28-monte-ore-e-assenze-design.md` (superata sul monte ore).
+- **Religione**: la domanda "Esci da scuola durante l'ora di religione?" (Sì/No) si fa una volta sola nell'onboarding su iPhone e iPad (chiave `religionAsked`), non è più nelle Impostazioni; senza risposta vale No. Con "Sì" l'ora di religione è esclusa dai conteggi, ma solo quando è davvero religione.
 - **Libretto web**, nel menu Assenze (e il pulsante Giustifica in Agenda):
   - giustificazioni anche in anticipo, con il tasto +;
   - elenco delle giustificazioni, con la possibilità di ritirarle;
@@ -108,13 +124,33 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 - Filtro "Da confermare". Pallino arancione sulle comunicazioni ancora in sospeso.
 
 ### Orario e aggiornamenti
-- **Orario:** viene dal PDF della circolare "orari" più recente in bacheca. La classe viene dal registro dello studente ("4C INFORMATICA" → "4C"), quindi ogni compagno vede la sua classe.
+- **Orario:** viene dal PDF della circolare "orari" più recente in bacheca (non gli orari di ricevimento o segreteria); si provano tutti gli allegati "…Classi…", poi gli altri PDF. La classe viene dal registro dello studente ("4C INFORMATICA", "1^A", "1 A" → "4C", "1A"), quindi ogni compagno vede la sua classe.
+  - Mai l'orario di un'altra classe in silenzio: "1A" non prende "1AG"; "4C INFORMATICA" prende "4CI" perché la "I" la conferma l'indirizzo.
+  - Se la classe non si trova o è ambigua (es. "5AI" e "5AT"), la scheda Orario lo dice; su iPhone e iPad c'è "Scegli la classe" (anche in Impostazioni › Account). La scelta vale finché non cambia la classe nel registro.
+  - Al cambio d'anno l'orario della classe vecchia si scarta.
 - **Aggiornamenti:**
   - all'apertura;
   - tornando nell'app dopo più di 10 minuti;
   - a mano;
-  - in background su iPhone non prima di 6 ore (decide poi iOS);
+  - in background su iPhone non prima di 2 ore (decide poi iOS);
   - su Mac ogni 30 minuti.
+
+### Notifiche (iPhone e iPad)
+- Nuovo voto ("Nuovo voto in Matematica: 7½"), nuova nota (tipo e docente, senza testo), nuova circolare, verifica domani.
+- Notifiche locali, senza server: si controllano dopo ogni aggiornamento riuscito, anche in background.
+- Al primo aggiornamento tutto risulta già visto; più di 3 novità dello stesso tipo arrivano in un solo riassunto.
+- Le verifiche sono programmate alle 18 del giorno prima, quindi arrivano anche se iOS non risveglia l'app.
+- Un interruttore per tipo in Impostazioni › Notifiche. Toccando la notifica si apre la sezione giusta.
+- Spec in `docs/superpowers/specs/2026-11-28-notifiche-design.md`.
+
+### Segnala un problema e versione nuova (iPhone e iPad)
+- **Segnala un problema** nelle Impostazioni: campo "Cosa è successo?", diagnostica in sola lettura (versione, build,
+  commit, modello, iOS, stato, ultime 100 righe del registro), Invia e Copia. Niente nome, scuola, classe, voti, ID.
+- I log passano dal `Redactor` (ID, email, token → `•`/`#`) e su iOS finiscono anche in un registro circolare
+  (300 righe, 7 giorni).
+- **Versione nuova:** l'app legge `source.json` del repository pubblico `omega-lzk/classeviva-app` al massimo una volta
+  al giorno; riga "Versione … disponibile" nelle Impostazioni e pallino sull'ingranaggio. Build = numero del run.
+  Come pubblicare: `docs/pubblicazione.md`.
 
 ## 4. Tema scuro
 
@@ -141,10 +177,15 @@ Queste funzioni sono state costruite sulla documentazione non ufficiale delle AP
 - accesso al libretto con CIE e con l'account genitore;
 - ora di uscita presa dalla giustificazione;
 - media generale uguale a ClasseViva (6,18);
+- ore di assenza uguali al totale ufficiale (sito o coordinatore) e significato di `evtHPos`/`evtValue` (vedi la spec del monte ore);
 - Google Classroom;
+- Google Calendar: scelta nella configurazione iniziale con login Google, creazione dei due calendari, seconda sincronizzazione senza duplicati, cambio di posto, "Esci e rimuovi i calendari";
+- **permessi in Google Cloud Console**: `calendar.app.created` e `calendar.calendarlist.readonly` (nomi da verificare), e se `calendarList` elenca solo i calendari creati dall'app;
+- aspetto della scheda di accesso a Google nella configurazione iniziale su iPhone piccolo, in tema scuro;
 - pulsante Giustifica in Agenda;
 - gesto e animazioni di Oggi/Domani su iPad (barra laterale e trackpad);
 - eventi del weekend spostati sul lunedì, con l'etichetta "da sabato" / "da domenica".
+- widget Oggi/Domani installato con SideStore (App Group rinominato) e aggiornamento al cambio d'ora.
 
 ## 7. Regole fissate per il progetto
 

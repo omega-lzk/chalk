@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(PDFKit)
 import PDFKit
+#endif
 
 /// Una lezione dell'orario settimanale.
 public struct TimetableSlot: Codable, Sendable, Hashable, Identifiable {
@@ -31,7 +33,8 @@ public struct Timetable: Codable, Sendable, Equatable {
         slots.filter { $0.weekday == weekday }.sorted { $0.hour < $1.hour }
     }
 
-    public var weeklyHours: Int { slots.reduce(0) { $0 + $1.span } }
+    /// Ore di lezione a settimana: coppie (giorno, ora) distinte (vedi `occupiedHours`).
+    public var weeklyHours: Int { occupiedHours().count }
 
     public var weekdays: [Int] { Array(Set(slots.map(\.weekday))).sorted() }
 
@@ -44,42 +47,105 @@ public struct Timetable: Codable, Sendable, Equatable {
 /// Legge i PDF d'orario esportati da Index Education (EDT): una griglia con le classi sulle righe
 /// e giorni × ore sulle colonne; le lezioni di più ore sono celle unite.
 public enum TimetableParser {
-    public enum ParseError: Error { case unreadable, noHeader, classNotFound(String) }
+    public enum ParseError: Error { case unreadable }
 
-    /// "4C INFORMATICA" → "4C"
+    /// "4C INFORMATICA" → "4C" (vedi `ClassCode.parse`).
     public static func classCode(from classDesc: String) -> String {
-        let token = classDesc.split(whereSeparator: { $0 == " " || $0 == "_" }).first.map(String.init) ?? classDesc
-        return token.uppercased()
+        ClassCode.parse(classDesc) ?? classDesc.trimmingCharacters(in: .whitespaces).uppercased()
     }
 
-    public static func parse(url: URL, classDesc: String) throws -> Timetable {
+    #if canImport(PDFKit)
+    /// Legge tutte le pagine del PDF: etichette delle classi e griglie. La classe si sceglie dopo.
+    public static func read(url: URL) throws -> TimetableDocument {
         guard let document = PDFDocument(url: url) else { throw ParseError.unreadable }
-        let code = classCode(from: classDesc)
-        var headerFound = false
+        var pages: [[TextRun]] = []
         for index in 0..<document.pageCount {
             guard let page = document.page(at: index) else { continue }
-            let runs = TextRun.extract(from: page)
-            guard let grid = Grid(runs: runs) else { continue }
-            headerFound = true
-            if let slots = grid.slots(forClass: code, runs: runs) {
-                let title = runs.first { $0.text.localizedCaseInsensitiveContains("orario dal") }?.text ?? ""
-                return Timetable(className: code, title: title, slots: slots)
-            }
+            pages.append(TextRun.extract(from: page))
         }
-        throw headerFound ? ParseError.classNotFound(code) : ParseError.noHeader
+        return TimetableDocument(pages: pages)
+    }
+    #endif
+}
+
+/// Esito della ricerca della classe in un PDF d'orario.
+public enum TimetableLookup: Sendable, Equatable {
+    case found(Timetable)
+    /// `code` è la classe cercata ("4C").
+    case notFound(code: String)
+    /// Più etichette possibili per la stessa classe ("5AI", "5AT" per "5A"): nessuna scelta silenziosa.
+    case ambiguous([String])
+}
+
+/// Un PDF d'orario già letto: le pagine con una griglia riconosciuta e le etichette delle classi.
+public struct TimetableDocument: Sendable {
+    struct Page: Sendable {
+        let grid: Grid
+        let runs: [TextRun]
+        /// Etichette delle classi dall'alto in basso.
+        let labels: [TextRun]
+        let title: String
+    }
+
+    let pages: [Page]
+
+    /// Testo di ogni pagina (pezzi con posizione); le pagine senza griglia vengono ignorate.
+    init(pages: [[TextRun]]) {
+        self.pages = pages.compactMap { runs in
+            guard let grid = Grid(runs: runs) else { return nil }
+            let title = runs.first { $0.text.localizedCaseInsensitiveContains("orario dal") }?.text ?? ""
+            return Page(grid: grid, runs: runs, labels: grid.classLabels(runs: runs), title: title)
+        }
+    }
+
+    /// C'è almeno una griglia d'orario.
+    public var hasGrid: Bool { !pages.isEmpty }
+
+    /// Tutte le etichette delle classi, nell'ordine del PDF e senza doppioni.
+    public var labels: [String] {
+        var seen = Set<String>()
+        return pages.flatMap(\.labels).map(\.text).filter { seen.insert(ClassCode.normalize($0)).inserted }
+    }
+
+    /// Orario della riga con questa etichetta (confronto su lettere e cifre, maiuscole).
+    public func timetable(forLabel label: String) -> Timetable? {
+        let wanted = ClassCode.normalize(label)
+        guard !wanted.isEmpty else { return nil }
+        for page in pages {
+            guard let index = page.labels.firstIndex(where: { ClassCode.normalize($0.text) == wanted }) else { continue }
+            let slots = page.grid.slots(row: index, labels: page.labels, runs: page.runs)
+            return Timetable(className: wanted, title: page.title, slots: slots)
+        }
+        return nil
+    }
+
+    /// La classe dello studente: prima l'etichetta scelta a mano (se c'è in questo PDF), poi l'abbinamento automatico.
+    public func lookup(classDesc: String, choice: String?) -> TimetableLookup {
+        if let choice, let timetable = timetable(forLabel: choice) { return .found(timetable) }
+        let code = TimetableParser.classCode(from: classDesc)
+        switch ClassCode.match(classDesc: classDesc, labels: labels) {
+        case .found(let label):
+            guard let timetable = timetable(forLabel: label) else { return .notFound(code: code) }
+            return .found(timetable)
+        case .notFound:
+            return .notFound(code: code)
+        case .ambiguous(let candidates):
+            return .ambiguous(candidates)
+        }
     }
 }
 
 // MARK: - Testo con posizione
 
 /// Un pezzo di testo su una sola riga con il suo rettangolo (coordinate PDF, y verso l'alto).
-struct TextRun {
+struct TextRun: Sendable {
     var text: String
     var rect: CGRect
 
     var midX: CGFloat { rect.midX }
     var midY: CGFloat { rect.midY }
 
+    #if canImport(PDFKit)
     /// Le righe di testo di PDFKit hanno posizioni affidabili (i singoli caratteri, in questi PDF, no).
     /// Frammenti attaccati sulla stessa riga ("B", "_", "20") vengono riuniti.
     static func extract(from page: PDFPage) -> [TextRun] {
@@ -108,12 +174,13 @@ struct TextRun {
         }
         return runs
     }
+    #endif
 }
 
 // MARK: - Griglia
 
-private struct Grid {
-    struct Column {
+struct Grid: Sendable {
+    struct Column: Sendable {
         let weekday: Int
         let hour: Int
         let minX: CGFloat
@@ -186,12 +253,15 @@ private struct Grid {
 
     private var gridMinX: CGFloat { columns.map(\.minX).min()! }
 
-    func slots(forClass code: String, runs: [TextRun]) -> [TimetableSlot]? {
-        // Etichette delle classi: a sinistra della griglia, sotto l'intestazione.
-        let labels = runs
+    /// Etichette delle classi: a sinistra della griglia, sotto l'intestazione, dall'alto in basso.
+    func classLabels(runs: [TextRun]) -> [TextRun] {
+        runs
             .filter { $0.rect.maxX < gridMinX && $0.midY < headerY && $0.text.first?.isNumber == true }
             .sorted { $0.midY > $1.midY }
-        guard let index = labels.firstIndex(where: { Self.normalize($0.text).hasPrefix(code) }) else { return nil }
+    }
+
+    /// Lezioni della riga dell'etichetta `labels[index]`.
+    func slots(row index: Int, labels: [TextRun], runs: [TextRun]) -> [TimetableSlot] {
         // La riga va a metà strada dalle etichette vicine.
         let label = labels[index]
         let rowHeight = labels.count > 1
@@ -244,10 +314,6 @@ private struct Grid {
             return [column, columns[i + 1]]
         }
         return [column]
-    }
-
-    static func normalize(_ label: String) -> String {
-        label.uppercased().filter { $0.isLetter || $0.isNumber }
     }
 
     /// Aule: "2_33", "A_RIC", "LIG", "LaE", "Pal2", "ZZ_27_Lab_ELT1"…

@@ -3,6 +3,7 @@
 App nativa (SwiftUI, macOS 26 e iOS/iPadOS 26) per il registro elettronico ClasseViva.
 
 - **Domani** (su iPhone e iPad **Oggi**): verifiche, consegne di Google Classroom, annotazioni del registro, orario del giorno e prossimi giorni
+- **Widget** Oggi/Domani su iPhone e iPad (Home piccolo e medio, schermata di blocco): prossime ore e verifiche del giorno
 - **Agenda** settimanale con materia e docente per ogni annotazione, filtrabile per verifiche, compiti assegnati e annotazioni
 - **Compiti** da Google Classroom, con scadenze e stato della consegna
 - **Voti** per materia con grafici, **Assenze** con ore perse e percentuale sul monte ore, **Bacheca** con allegati
@@ -25,9 +26,10 @@ App non ufficiale, non affiliata a Gruppo Spaggiari Parma né a Google. Credenzi
 | Percorso | Contenuto |
 |---|---|
 | `ClasseViva/` | App SwiftUI multipiattaforma (viste, stato, design system); le differenze Mac/iOS sono in `#if os(...)` |
+| `ClasseVivaWidget/` | Estensione del widget Oggi/Domani (solo iOS e iPadOS); i dati li prepara l'app nell'App Group |
 | `ClasseVivaKit/` | Pacchetto Swift: client ClasseViva e Classroom, parser dell'orario, statistiche, sync con EventKit (+ test) |
 | `ClasseViva.xcodeproj` | Progetto Xcode (usa `ClasseVivaKit` come pacchetto locale) |
-| `Config/` | Info.plist ed entitlement (sandbox, rete, calendari) |
+| `Config/` | Info.plist ed entitlement (sandbox, rete, calendari; App Group per app e widget su iOS) |
 | `scripts/` | Build senza Xcode, test, generazione icona |
 
 ## Compilare
@@ -51,6 +53,10 @@ e le impostazioni sono nell'ingranaggio in alto. Su iPad c'è la barra laterale.
 Su iPhone e iPad la prima sezione è **Oggi** nei giorni di scuola (anche dopo l'ultima ora) e il prossimo giorno di
 scuola negli altri giorni. Tirando giù la pagina compare la barra ↻ · Domani · ↻: rilasciando al centro si passa
 a Domani (e da lì di nuovo a Oggi), spostandosi a sinistra o a destra si ricarica.
+
+Il **widget** mostra Oggi fino alla fine dell'ultima ora (dall'ora in corso), poi il prossimo giorno di scuola dalla 1ª ora.
+Legge i dati che l'app salva nell'App Group `group.me.eurus.newreg` (con SideStore/AltStore il nome cambia e l'app
+lo trova da sola); finché l'app non si è aggiornata almeno una volta mostra "Apri ClasseViva".
 
 Senza Xcode (solo Command Line Tools). L'app viene creata in `~/Library/Developer/ClasseViva`, perché dentro una cartella sincronizzata con iCloud `codesign` fallisce:
 
