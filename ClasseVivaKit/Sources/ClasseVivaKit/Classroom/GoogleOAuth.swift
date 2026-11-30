@@ -88,6 +88,11 @@ public enum GoogleOAuth {
         public let verifier: String
         public let state: String
         public let callbackScheme: String
+        /// Le funzioni chieste con questo accesso.
+        public let features: Set<GoogleFeature>
+
+        /// I permessi chiesti, come nell'URL.
+        public var scope: String { GoogleOAuth.scopes(for: features).joined(separator: " ") }
     }
 
     /// `include_granted_scopes=true`: il nuovo token tiene anche i permessi già concessi prima (un solo accesso
@@ -110,7 +115,13 @@ public enum GoogleOAuth {
             .init(name: "prompt", value: "consent")
         ]
         return Request(url: components.url!, verifier: verifier, state: state,
-                       callbackScheme: try callbackScheme(clientID: clientID))
+                       callbackScheme: try callbackScheme(clientID: clientID), features: features)
+    }
+
+    /// I permessi concessi: quelli della risposta di Google; se non li manda, quelli chiesti.
+    static func grantedScope(_ responseScope: String?, request: Request) -> String {
+        guard let responseScope, !responseScope.allSatisfy(\.isWhitespace) else { return request.scope }
+        return responseScope
     }
 
     /// Dal redirect (…:/oauth2redirect?code=…&state=…) ai token.
@@ -128,7 +139,7 @@ public enum GoogleOAuth {
         guard let refresh = response.refresh_token else { throw GoogleAuthError.denied("nessun refresh token") }
         var tokens = GoogleTokens(accessToken: response.access_token, refreshToken: refresh,
                                   expiresAt: .now.addingTimeInterval(TimeInterval(response.expires_in)),
-                                  email: nil, scope: response.scope)
+                                  email: nil, scope: grantedScope(response.scope, request: request))
         tokens.email = try? await fetchEmail(accessToken: tokens.accessToken)
         return tokens
     }
