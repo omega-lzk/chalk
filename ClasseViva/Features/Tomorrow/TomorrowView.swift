@@ -213,6 +213,15 @@ private struct ScheduleCard: View {
     @Environment(AppState.self) private var state
     let day: Date
     let tests: [AgendaEvent]
+    #if os(iOS)
+    @State private var choosingClass = false
+    #endif
+
+    /// Perché la scheda è vuota: giorno senza lezioni, oppure orario che manca e il motivo.
+    private var emptyText: String {
+        if state.snapshot.timetable != nil { return "Nessuna lezione in orario" }
+        return state.snapshot.timetableStatus?.message ?? "Orario non ancora disponibile in bacheca"
+    }
 
     var body: some View {
         let weekday = CVDate.calendar.component(.weekday, from: day)
@@ -223,7 +232,13 @@ private struct ScheduleCard: View {
                 CardHeader(title: "Orario", symbol: "clock.fill", tint: .indigo,
                            trailing: slots.isEmpty ? nil : "\(slots.reduce(0) { $0 + $1.span }) ore")
                 if slots.isEmpty {
-                    EmptyHint(text: "Orario non ancora disponibile in bacheca", symbol: "questionmark.circle")
+                    EmptyHint(text: emptyText, symbol: "questionmark.circle")
+                    #if os(iOS)
+                    if state.snapshot.timetable == nil, state.snapshot.timetableStatus?.needsChoice == true {
+                        Button("Scegli la classe") { choosingClass = true }
+                            .buttonStyle(.bordered)
+                    }
+                    #endif
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(slots) { slot in
@@ -233,6 +248,11 @@ private struct ScheduleCard: View {
                 }
             }
         }
+        #if os(iOS)
+        .sheet(isPresented: $choosingClass) {
+            TimetableClassSheet()
+        }
+        #endif
     }
 }
 
@@ -375,7 +395,7 @@ private struct StatsStrip: View {
 
     var body: some View {
         let average = state.grades.generalAverage
-        let stats = state.absenceStats
+        let official = state.officialAbsence
         let unread = state.snapshot.notices.filter { !$0.isRead }.count
         let lastGrade = state.grades.first
 
@@ -386,8 +406,8 @@ private struct StatsStrip: View {
                     Stat(value: lastGrade.displayValue ?? "–", label: "Ultimo voto · \(lastGrade.subject)",
                          tint: Palette.grade(lastGrade.decimalValue)) { state.section = .grades }
                 }
-                Stat(value: stats.ratioOfAnnual.map(Fmt.percent) ?? "\(stats.absentHours) h", label: "Assenze",
-                     tint: Palette.absenceTint(stats.ratioOfAnnual)) { state.section = .absences }
+                Stat(value: official.map { Fmt.percent($0.ratio) } ?? "–", label: "Assenze",
+                     tint: Palette.absenceTint(official?.ratio)) { state.section = .absences }
                 Stat(value: "\(unread)", label: "Circolari nuove", tint: unread > 0 ? .accentColor : .secondary) { state.section = .noticeboard }
             }
         }

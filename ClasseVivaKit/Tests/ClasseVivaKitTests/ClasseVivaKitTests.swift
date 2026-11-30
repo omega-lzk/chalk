@@ -244,18 +244,19 @@ struct InsightsTests {
         let stats = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable)
         #expect(stats.heldHours == 6)
         #expect(stats.hoursByAbsence[11] == 3) // tutto il giorno
-        #expect(stats.hoursByAbsence[12] == 1) // entrata alla 2ª, evtValue assente
-        #expect(stats.absentHours == 4)
+        // Entrata alla 2ª senza evtValue, martedì con 1ª e 2ª nell'orario: le ore dell'orario prima della 2ª, 1 (prima 2:
+        // si contava anche la 2ª). Stimata perché manca evtValue.
+        #expect(stats.hoursByAbsence[12] == 1)
+        // Il venerdì 3/10 non è nell'orario del test: l'assenza intera è una stima prudente (giorno fuori orario).
+        #expect(stats.estimatedAbsences == [11, 12])
+        #expect(stats.absentHours == 4) // prima 5
+        // Monte ore fisso del regolamento, qualunque sia l'orario.
         #expect(stats.annualHours == 1056)
         #expect(stats.maxAbsentHours == 264)
-        #expect(stats.ratioOfAnnual.map { ($0 * 1000).rounded(.down) } == 3) // 4/1056 = 0,37 %
-        // Senza monte ore d'istituto: dall'orario (5 ore a settimana × 33).
-        let fromTimetable = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable, annualHours: nil)
-        #expect(fromTimetable.annualHours == 5 * 33)
-        #expect(fromTimetable.maxAbsentHours == 41)
+        #expect(stats.ratioOfAnnual.map { ($0 * 1000).rounded(.down) } == 3) // 4/1056 = 0,38 % (prima 5/1056: 4)
         // Esce durante l'IRC: il regolamento fissa il limite a 256 ore.
-        let leavingIRC = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable,
-                                      annualHours: AbsenceStats.instituteAnnualHoursLeavingIRC)
+        let leavingIRC = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable, excludingReligion: true)
+        #expect(leavingIRC.annualHours == 1024)
         #expect(leavingIRC.maxAbsentHours == 256)
     }
 
@@ -271,8 +272,7 @@ struct InsightsTests {
         let absences = try! JSONDecoder().decode([Absence].self, from: Data(json.utf8))
         let attends = AbsenceStats(absences: absences, lessons: lessons, timetable: nil)
         #expect(attends.absentHours == 3)
-        let leaving = AbsenceStats(absences: absences, lessons: lessons, timetable: nil,
-                                   annualHours: AbsenceStats.instituteAnnualHoursLeavingIRC, excludingReligion: true)
+        let leaving = AbsenceStats(absences: absences, lessons: lessons, timetable: nil, excludingReligion: true)
         #expect(leaving.absentHours == 2)
         #expect(leaving.heldHours == 2)
     }
@@ -567,5 +567,114 @@ struct ExitTimeTests {
             let justification = try JSONDecoder().decode(LibrettoJustification.self, from: Data(json.utf8))
             #expect(justification.clockTime == expected)
         }
+    }
+}
+
+@Suite("Voto per il prossimo intero")
+struct TargetGradeTests {
+    private func json(_ id: Int, _ value: Double, weight: Double? = 100, color: String = "green",
+                      noAverage: Bool = false, canceled: Bool = false) -> String {
+        let weightField = weight.map { #","weightFactor":\#($0)"# } ?? ""
+        return #"{"evtId":\#(id),"evtDate":"2025-10-10","subjectDesc":"MATEMATICA","decimalValue":\#(value)\#(weightField),"noAverage":\#(noAverage),"canceled":\#(canceled),"color":"\#(color)"}"#
+    }
+
+    private func decode(_ items: [String]) -> [Grade] {
+        (try? JSONDecoder().decode([Grade].self, from: Data(("[" + items.joined(separator: ",") + "]").utf8))) ?? []
+    }
+
+    /// Voti a peso pieno (100).
+    private func grades(_ values: [Double]) -> [Grade] {
+        decode(values.enumerated().map { json($0.offset + 1, $0.element) })
+    }
+
+    @Test func oneGradeEnough() throws {
+        let t = try #require(grades([5, 6]).targetGrade)               // (6·300 − 1100)/100 = 7
+        #expect(t == TargetGrade(target: 6, grade: 7, count: 1))
+        #expect(t.text == "Per il 6 serve almeno 7")
+        #expect(grades([2]).targetGrade == TargetGrade(target: 6, grade: 10, count: 1))  // 12 − 2 = 10 esatto
+    }
+
+    @Test func roundsUpToHalf() throws {
+        #expect(try #require(grades([5, 6, 5.5]).targetGrade).text == "Per il 6 serve almeno 7½")  // 7,5
+        #expect(grades([5.25, 5.75]).targetGrade?.grade == 7)          // 7 esatto
+        #expect(grades([5.2, 5.75]).targetGrade?.grade == 7.5)         // 7,05 → 7½
+    }
+
+    @Test func onlyWhenInsufficient() {
+        #expect(grades([6.8]).targetGrade == nil)
+        #expect(grades([6, 6]).targetGrade == nil)                     // media esatta 6
+        #expect(grades([5.9, 6.1]).targetGrade == nil)                 // 6,0 in virgola mobile
+        #expect(grades([9.2]).targetGrade == nil)
+        #expect(grades([5.9]).targetGrade == TargetGrade(target: 6, grade: 6.5, count: 1))  // 12 − 5,9 = 6,1 → 6½
+    }
+
+    @Test func twoGrades() throws {
+        #expect(grades([3, 4]).targetGrade == TargetGrade(target: 6, grade: 8.5, count: 2))  // uno: 11; due: 17/2
+        // media 5,1 su cinque voti: un voto 42 − 25,5 = 16,5; due (42 − 25,5)/2 = 8,25 → 8½
+        let t = try #require(grades([5, 5, 5, 5, 5.5]).targetGrade)
+        #expect(t == TargetGrade(target: 6, grade: 8.5, count: 2))
+        #expect(t.text == "Per il 6 servono due voti da 8½")
+    }
+
+    @Test func manyGrades() throws {
+        // dieci 5: uno 16, due 11, tre (78 − 50)/3 = 9,33 → 9½
+        let tens = try #require(grades(Array(repeating: 5, count: 10)).targetGrade)
+        #expect(tens == TargetGrade(target: 6, grade: 9.5, count: 3))
+        #expect(tens.text == "Per il 6 servono tre voti da 9½")
+        // dieci 4,5: tre (78 − 45)/3 = 11; quattro (84 − 45)/4 = 9,75 → 10
+        #expect(try #require(grades(Array(repeating: 4.5, count: 10)).targetGrade).text == "Per il 6 servono quattro voti da 10")
+        // venti 1: n voti da 10 con 6·(20 + n) − 20 ≤ 10·n → n ≥ 25 → (6·45 − 20)/25 = 10
+        let low = try #require(grades(Array(repeating: 1, count: 20)).targetGrade)
+        #expect(low == TargetGrade(target: 6, grade: 10, count: 25))
+        #expect(low.text == "Per il 6 servono 25 voti da 10")
+    }
+
+    @Test func hidden() {
+        #expect(grades([]).targetGrade == nil)
+        #expect(grades([10]).targetGrade == nil)
+        #expect(decode([json(1, 5, color: "blue"), json(2, 5, noAverage: true), json(3, 5, canceled: true)]).targetGrade == nil)
+    }
+
+    @Test func weightsAndExcludedGrades() {
+        // 6 (peso 50) e 5 (peso 100); i 10 blu, noAverage e annullato non contano: (6·250 − 800)/100 = 7
+        let mixed = decode([json(1, 6, weight: 50), json(2, 5), json(3, 10, color: "blue"),
+                            json(4, 10, noAverage: true), json(5, 10, canceled: true)])
+        #expect(mixed.targetGrade == TargetGrade(target: 6, grade: 7, count: 1))
+        // senza weightFactor (scala 1): (18 − 11)/1 = 7
+        let unweighted = decode([json(1, 5, weight: nil), json(2, 6, weight: nil)])
+        #expect(unweighted.targetGrade == TargetGrade(target: 6, grade: 7, count: 1))
+    }
+}
+
+@Suite("Migliore materia")
+struct BestSubjectTests {
+    private func grades(_ values: [Double]) -> [Grade] {
+        let items = values.enumerated().map {
+            #"{"evtId":\#($0.offset + 1),"evtDate":"2025-10-10","subjectDesc":"MATEMATICA","decimalValue":\#($0.element),"weightFactor":100,"color":"green"}"#
+        }
+        return (try? JSONDecoder().decode([Grade].self, from: Data(("[" + items.joined(separator: ",") + "]").utf8))) ?? []
+    }
+
+    @Test func oneHighGradeDoesNotBeatManyGoodOnes() {
+        // Un solo 10 contro quattro 8: vince la materia con più voti.
+        #expect(BestSubject.index(in: [grades([10]), grades([8, 8, 8, 8])]) == 1)
+    }
+
+    @Test func fewerThanThreeGradesIsEnoughWhenNobodyHasThree() {
+        // Inizio periodo: nessuna ha 3 voti, si guardano tutte.
+        #expect(BestSubject.index(in: [grades([7, 7]), grades([9])]) == 1)
+    }
+
+    @Test func threeGradesIsEnough() {
+        #expect(BestSubject.index(in: [grades([9, 9]), grades([7, 7, 7])]) == 1)
+    }
+
+    @Test func tieKeepsTheFirst() {
+        #expect(BestSubject.index(in: [grades([8, 8, 8]), grades([8, 8, 8])]) == 0)
+    }
+
+    @Test func noGradesMeansNoBest() {
+        #expect(BestSubject.index(in: []) == nil)
+        #expect(BestSubject.index(in: [[], []]) == nil)
     }
 }
