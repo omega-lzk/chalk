@@ -216,6 +216,13 @@ struct GoogleCalendarTests {
         #expect(GoogleCalendarClient.error(status: 403, message: nil) == .http(403, nil))
     }
 
+    @Test func errorMessagesFitClassroomAndCalendar() {
+        #expect(GoogleAuthError.notConnected.errorDescription == "Google non è collegato.")
+        let forbidden = GoogleAuthError.http(403, nil).errorDescription ?? ""
+        #expect(forbidden.hasPrefix("Google ha negato l'accesso (403)"))
+        #expect(!forbidden.contains("Classroom"))
+    }
+
     @Test func tokenWithoutCalendarScopeIsNotConnected() async {
         // Un token di sola Classroom non deve mai arrivare alla rete.
         let client = GoogleCalendarClient(clientID: clientID, clientSecret: nil, tokens: tokens(scope: nil))
