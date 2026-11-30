@@ -1,0 +1,34 @@
+name: Bug report
+description: Qualcosa non funziona o funziona male
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Non scrivere password, voti, nomi o la tua classe. Negli screenshot copri i dati personali.
+  - type: textarea
+    id: cosa
+    attributes:
+      label: Cosa è successo?
+      description: E cosa ti aspettavi invece.
+    validations:
+      required: true
+  - type: textarea
+    id: passi
+    attributes:
+      label: Come si rifà
+      placeholder: |
+        1. Apri Agenda
+        2. Tocca…
+  - type: dropdown
+    id: dispositivo
+    attributes:
+      label: Dispositivo
+      options: [iPhone, iPad, Mac]
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostica
+    attributes:
+      label: Diagnostica
+      description: Su iPhone e iPad apri Impostazioni › Segnala un problema, tocca Copia e incolla qui. Su Mac scrivi la versione dell'app.
+      render: text
