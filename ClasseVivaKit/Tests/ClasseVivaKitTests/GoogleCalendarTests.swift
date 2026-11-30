@@ -205,4 +205,201 @@ struct GoogleCalendarTests {
             _ = try await client.ensureCalendar(title: "ClasseViva – Agenda", knownID: nil)
         }
     }
+
+    // MARK: Sincronizzazione (con un finto Google in memoria)
+
+    func freshDefaults() -> (UserDefaults, cleanup: () -> Void) {
+        let name = "test.google.calendar." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: name)!
+        return (defaults, { defaults.removePersistentDomain(forName: name) })
+    }
+
+    let window = DateInterval(start: Date(timeIntervalSinceReferenceDate: 0), duration: 400 * 86_400)
+
+    func day(_ n: Int, key: String, title: String = "Verifica", target: CalendarTarget = .agenda) -> CalendarItemSpec {
+        let start = CVDate.calendar.date(byAdding: .day, value: n, to: window.start)!
+        let next = CVDate.calendar.date(byAdding: .day, value: 1, to: start)!
+        return spec(key: key, target: target, title: title, start: start, end: next, allDay: true)
+    }
+
+    @Test func firstSyncCreatesEverything() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        let specs = (1...9).map { day($0, key: "\($0)") } + [day(3, key: "gc-1", target: .homework)]
+        let report = try await sync.sync(specs, window: window, options: SyncOptions())
+        #expect(report.created == 10)
+        #expect(report.updated == 0 && report.deleted == 0)
+        #expect(await fake.calendarTitles().sorted() == ["ClasseViva – Agenda", "ClasseViva – Compiti"])
+        let agenda = try #require(defaults.string(forKey: "google.calendar.agenda.id"))
+        let homework = try #require(defaults.string(forKey: "google.calendar.homework.id"))
+        #expect(await fake.eventCount(agenda) == 9)
+        #expect(await fake.eventCount(homework) == 1)
+    }
+
+    @Test func secondSyncDoesNothing() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        let specs = (1...6).map { day($0, key: "\($0)") } + [day(3, key: "gc-1", target: .homework)]
+        _ = try await sync.sync(specs, window: window, options: SyncOptions())
+        let writes = await fake.writeCount()
+        let again = try await sync.sync(specs, window: window, options: SyncOptions())
+        #expect(again.created == 0 && again.updated == 0 && again.deleted == 0)
+        #expect(await fake.writeCount() == writes)
+        #expect(await fake.calendarTitles().count == 2)
+    }
+
+    @Test func changedEventIsPatched() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        _ = try await sync.sync([day(1, key: "1"), day(2, key: "2")], window: window, options: SyncOptions())
+        let report = try await sync.sync([day(1, key: "1", title: "Interrogazione"), day(2, key: "2")],
+                                         window: window, options: SyncOptions())
+        #expect(report.updated == 1 && report.created == 0 && report.deleted == 0)
+        #expect(await fake.patches() == 1)
+        #expect(await fake.summaries().sorted() == ["Interrogazione", "Verifica"].sorted())
+    }
+
+    @Test func removedEventIsDeleted() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        _ = try await sync.sync([day(1, key: "1"), day(2, key: "2")], window: window, options: SyncOptions())
+        let report = try await sync.sync([day(1, key: "1")], window: window, options: SyncOptions())
+        #expect(report.deleted == 1 && report.created == 0 && report.updated == 0)
+        let agenda = try #require(defaults.string(forKey: "google.calendar.agenda.id"))
+        #expect(await fake.eventCount(agenda) == 1)
+    }
+
+    @Test func foreignEventsAreNeverTouched() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        _ = try await sync.sync([day(1, key: "1")], window: window, options: SyncOptions())
+        let agenda = try #require(defaults.string(forKey: "google.calendar.agenda.id"))
+        await fake.addForeignEvent(calendarID: agenda, id: "mio", summary: "Dentista")
+        let homework = try #require(defaults.string(forKey: "google.calendar.homework.id"))
+        await fake.addForeignEvent(calendarID: homework, id: "mio2", summary: "Calcetto")
+
+        // Con altri specs, con nessuno spec e con i compiti spenti: gli eventi dell'utente restano.
+        _ = try await sync.sync([day(5, key: "5")], window: window, options: SyncOptions())
+        _ = try await sync.sync([], window: window, options: SyncOptions())
+        _ = try await sync.sync([], window: window, options: SyncOptions(includeHomework: false))
+        #expect(await fake.summaries(calendarID: agenda) == ["Dentista"])
+        #expect(await fake.summaries(calendarID: homework) == ["Calcetto"])
+        #expect(await fake.foreignTouches() == 0)
+    }
+
+    @Test func homeworkCalendarCleanedWhenDisabled() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        _ = try await sync.sync([day(1, key: "1"), day(2, key: "gc-1", target: .homework), day(3, key: "gc-2", target: .homework)],
+                                window: window, options: SyncOptions())
+        let homework = try #require(defaults.string(forKey: "google.calendar.homework.id"))
+        await fake.addForeignEvent(calendarID: homework, id: "mio", summary: "Calcetto")
+
+        let report = try await sync.sync([day(1, key: "1"), day(2, key: "gc-1", target: .homework)],
+                                         window: window, options: SyncOptions(includeHomework: false))
+        #expect(report.deleted == 2 && report.created == 0)
+        #expect(await fake.summaries(calendarID: homework) == ["Calcetto"])
+    }
+
+    @Test func homeworkCalendarNotCreatedWhenDisabled() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        _ = try await sync.sync([day(1, key: "1")], window: window, options: SyncOptions(includeHomework: false))
+        #expect(await fake.calendarTitles() == ["ClasseViva – Agenda"])
+    }
+
+    @Test func removeCalendarsDeletesBoth() async throws {
+        let (defaults, cleanup) = freshDefaults()
+        defer { cleanup() }
+        let fake = FakeGoogleCalendar()
+        let sync = GoogleCalendarSync(api: fake, defaults: defaults)
+        _ = try await sync.sync([day(1, key: "1"), day(2, key: "gc-1", target: .homework)], window: window, options: SyncOptions())
+        #expect(await fake.calendarTitles().count == 2)
+        try await sync.removeCalendars()
+        #expect(await fake.calendarTitles().isEmpty)
+        #expect(defaults.string(forKey: "google.calendar.agenda.id") == nil)
+        #expect(defaults.string(forKey: "google.calendar.homework.id") == nil)
+    }
+}
+
+/// Un Google Calendar finto, in memoria. Gli eventi si riconoscono dalle proprietà private, come sul vero.
+actor FakeGoogleCalendar: GoogleCalendarAPI {
+    struct Stored {
+        var summary: String
+        var properties: [String: String]?
+    }
+
+    private var calendars: [String: (title: String, events: [String: Stored])] = [:]
+    private var counter = 0
+    private var inserts = 0
+    private var patchCalls = 0
+    private var deletes = 0
+    private var touchedForeign = 0
+
+    private func nextID(_ prefix: String) -> String {
+        counter += 1
+        return "\(prefix)\(counter)"
+    }
+
+    func ensureCalendar(title: String, knownID: String?) async throws -> String {
+        if let knownID, calendars[knownID] != nil { return knownID }
+        if let found = calendars.first(where: { $0.value.title == title }) { return found.key }
+        let id = nextID("cal")
+        calendars[id] = (title, [:])
+        return id
+    }
+
+    func events(calendarID: String, window: DateInterval) async throws -> [GoogleEvent] {
+        (calendars[calendarID]?.events ?? [:]).map { GoogleEvent(id: $0.key, privateProperties: $0.value.properties) }
+    }
+
+    func insert(_ body: GoogleEventBody, calendarID: String) async throws {
+        inserts += 1
+        let id = nextID("evt")
+        calendars[calendarID]?.events[id] = Stored(summary: body.summary, properties: body.extendedProperties.private)
+    }
+
+    func patch(eventID: String, body: GoogleEventBody, calendarID: String) async throws {
+        patchCalls += 1
+        if calendars[calendarID]?.events[eventID]?.properties?["cvKey"] == nil { touchedForeign += 1 }
+        calendars[calendarID]?.events[eventID] = Stored(summary: body.summary, properties: body.extendedProperties.private)
+    }
+
+    func delete(eventID: String, calendarID: String) async throws {
+        deletes += 1
+        if calendars[calendarID]?.events[eventID]?.properties?["cvKey"] == nil { touchedForeign += 1 }
+        calendars[calendarID]?.events[eventID] = nil
+    }
+
+    func deleteCalendar(id: String) async throws {
+        calendars[id] = nil
+    }
+
+    // Per i test.
+
+    func addForeignEvent(calendarID: String, id: String, summary: String) {
+        calendars[calendarID]?.events[id] = Stored(summary: summary, properties: nil)
+    }
+
+    func calendarTitles() -> [String] { calendars.values.map(\.title) }
+    func eventCount(_ calendarID: String) -> Int { calendars[calendarID]?.events.count ?? 0 }
+    func summaries(calendarID: String) -> [String] { (calendars[calendarID]?.events.values.map(\.summary) ?? []).sorted() }
+    func summaries() -> [String] { calendars.values.flatMap { $0.events.values.map(\.summary) } }
+    func writeCount() -> Int { inserts + patchCalls + deletes }
+    func patches() -> Int { patchCalls }
+    func foreignTouches() -> Int { touchedForeign }
 }
