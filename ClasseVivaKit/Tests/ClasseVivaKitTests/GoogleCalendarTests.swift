@@ -114,6 +114,108 @@ struct GoogleCalendarTests {
         #expect(all.has(.classroom) && all.has(.calendar))
     }
 
+    // MARK: Esito dell'accesso
+
+    func login(email: String?, _ features: [GoogleFeature]) -> GoogleTokens {
+        GoogleTokens(accessToken: "finto-access", refreshToken: "finto-refresh-nuovo",
+                     expiresAt: Date(timeIntervalSinceReferenceDate: 0), email: email,
+                     scope: (["openid", "email"] + features.flatMap(\.scopes)).joined(separator: " "))
+    }
+
+    @Test func loginConnectsRequestedAndFeaturesInUse() {
+        // Classroom già collegato, si collega anche il Calendario con lo stesso account.
+        let outcome = GoogleLoginOutcome.evaluate(requested: [.calendar], inUse: [.classroom],
+                                                  currentEmail: "studente@example.com",
+                                                  tokens: login(email: "studente@example.com", [.classroom, .calendar]))
+        #expect(outcome == GoogleLoginOutcome(connect: [.classroom, .calendar], problem: nil))
+        #expect(outcome.storesTokens)
+        #expect(outcome.message == nil)
+
+        // Primo accesso, nessuna funzione in uso.
+        let first = GoogleLoginOutcome.evaluate(requested: [.calendar, .classroom], inUse: [], currentEmail: nil,
+                                                tokens: login(email: "studente@example.com", [.classroom, .calendar]))
+        #expect(first.connect == [.calendar, .classroom])
+        #expect(first.problem == nil)
+    }
+
+    @Test func otherAccountIsRejectedWithAWayOut() throws {
+        let outcome = GoogleLoginOutcome.evaluate(requested: [.calendar], inUse: [.classroom],
+                                                  currentEmail: "studente@example.com",
+                                                  tokens: login(email: "altro@example.com", [.classroom, .calendar]))
+        #expect(outcome.connect.isEmpty)
+        #expect(!outcome.storesTokens)
+        #expect(outcome.problem == .otherAccount(current: "studente@example.com"))
+        let message = try #require(outcome.message)
+        #expect(message.contains("studente@example.com"))
+        #expect(message.contains("scollega prima Classroom e Google Calendar nelle Impostazioni"))
+    }
+
+    @Test func sameAccountIgnoresCase() {
+        let outcome = GoogleLoginOutcome.evaluate(requested: [.calendar], inUse: [.classroom],
+                                                  currentEmail: "Studente@Example.com",
+                                                  tokens: login(email: "studente@example.com", [.classroom, .calendar]))
+        #expect(outcome.connect == [.classroom, .calendar])
+        #expect(outcome.problem == nil)
+    }
+
+    @Test func unknownEmailCannotBeComparedSoLoginIsAllowed() {
+        let other = login(email: "altro@example.com", [.classroom, .calendar])
+        for current in [nil, ""] as [String?] {
+            let outcome = GoogleLoginOutcome.evaluate(requested: [.calendar], inUse: [.classroom],
+                                                      currentEmail: current, tokens: other)
+            #expect(outcome.connect == [.classroom, .calendar])
+        }
+        let noEmail = GoogleLoginOutcome.evaluate(requested: [.calendar], inUse: [.classroom],
+                                                  currentEmail: "studente@example.com",
+                                                  tokens: login(email: nil, [.classroom, .calendar]))
+        #expect(noEmail.connect == [.classroom, .calendar])
+        #expect(noEmail.problem == nil)
+    }
+
+    @Test func accountRuleOnlyWithFeaturesInUse() {
+        // Niente in uso: qualunque account va bene.
+        let outcome = GoogleLoginOutcome.evaluate(requested: [.classroom], inUse: [],
+                                                  currentEmail: "studente@example.com",
+                                                  tokens: login(email: "altro@example.com", [.classroom]))
+        #expect(outcome.connect == [.classroom])
+        #expect(outcome.problem == nil)
+    }
+
+    @Test func featureInUseNotCoveredKeepsTheOldToken() throws {
+        // Google non manda "scope": valgono solo i permessi chiesti (Calendario), non quelli di Classroom in uso.
+        let request = try GoogleOAuth.makeRequest(clientID: clientID, features: [.calendar])
+        var granted = login(email: "studente@example.com", [])
+        granted.scope = GoogleOAuth.grantedScope(nil, request: request)
+        let outcome = GoogleLoginOutcome.evaluate(requested: [.calendar], inUse: [.classroom],
+                                                  currentEmail: "studente@example.com", tokens: granted)
+        #expect(outcome.connect.isEmpty)
+        #expect(!outcome.storesTokens)
+        #expect(outcome.problem == .wouldDisconnect([.classroom]))
+        #expect(outcome.message?.contains("Google Classroom") == true)
+    }
+
+    @Test func partialGrantConnectsWhatWasGranted() {
+        let outcome = GoogleLoginOutcome.evaluate(requested: [.calendar, .classroom], inUse: [], currentEmail: nil,
+                                                  tokens: login(email: "studente@example.com", [.calendar]))
+        #expect(outcome.connect == [.calendar])
+        #expect(outcome.problem == .notGranted([.classroom]))
+        #expect(outcome.message == "Non hai concesso il permesso per Google Classroom: accedi di nuovo e lascia selezionate tutte le caselle.")
+    }
+
+    @Test func nothingGrantedSavesNothing() {
+        // Il token ha solo Classroom (concesso in passato), ma Classroom non è né chiesto né in uso.
+        let outcome = GoogleLoginOutcome.evaluate(requested: [.calendar], inUse: [], currentEmail: nil,
+                                                  tokens: login(email: "studente@example.com", [.classroom]))
+        #expect(outcome.connect.isEmpty)
+        #expect(!outcome.storesTokens)
+        #expect(outcome.problem == .notGranted([.calendar]))
+
+        let both = GoogleLoginOutcome.evaluate(requested: [.classroom, .calendar], inUse: [], currentEmail: nil,
+                                               tokens: login(email: nil, []))
+        #expect(both.problem == .notGranted([.classroom, .calendar]))
+        #expect(both.message?.contains("Google Classroom e Google Calendar") == true)
+    }
+
     // MARK: Rinnovo e Portachiavi
 
     @Test func renewedTokensAreStoredOnlyForTheSameSession() throws {
