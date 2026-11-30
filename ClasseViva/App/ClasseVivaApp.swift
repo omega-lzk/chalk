@@ -1,11 +1,16 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 @main
 struct ClasseVivaApp: App {
     #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     #else
+    @UIApplicationDelegateAdaptor(PhoneAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
+    @State private var updates = UpdateModel()
     #endif
     @State private var state = AppState()
 
@@ -45,10 +50,15 @@ struct ClasseVivaApp: App {
         WindowGroup {
             RootView()
                 .environment(state)
+                .environment(updates)
                 .tint(Palette.event)
                 .task {
                     await state.bootstrap()
                     if state.isAutotest { await Autotest.run(state) }
+                    if !state.isDemo { await updates.checkIfDue() }
+                }
+                .onChange(of: state.phase, initial: true) { _, phase in
+                    if phase == .ready { Task { await state.requestNotificationPermission() } }
                 }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -56,6 +66,8 @@ struct ClasseVivaApp: App {
             case .active:
                 state.resetFocusDayIfStale()
                 Task { await state.refreshIfStale() }
+                // All'apertura e al ritorno nell'app, al massimo una volta al giorno.
+                if !state.isDemo { Task { await updates.checkIfDue() } }
             case .background:
                 state.backgroundedAt = .now
                 state.scheduleBackgroundRefresh()
@@ -77,5 +89,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Chiudendo la finestra l'app resta attiva e continua a sincronizzare il calendario.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+#else
+final class PhoneAppDelegate: NSObject, UIApplicationDelegate {
+    /// Il delegate delle notifiche va impostato subito, anche quando l'app si apre toccando una notifica.
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        if !AppState.launchedInDemo { NotificationRouter.shared.activate() }
+        return true
+    }
 }
 #endif

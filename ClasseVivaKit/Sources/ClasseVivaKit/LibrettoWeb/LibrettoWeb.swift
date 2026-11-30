@@ -250,6 +250,8 @@ public enum LibrettoError: LocalizedError, Equatable, Sendable {
 public actor LibrettoWebClient {
     static let loginURL = URL(string: "https://web.spaggiari.eu/auth-p7/app/default/AuthApi4.php?a=aLoginPwd")!
     static let baseURL = URL(string: "https://web.spaggiari.eu/rest/w1/")!
+    static let sinteticaURL = URL(string: "https://web.spaggiari.eu/tic/app/default/consultasingolo.php")!
+    static let menuURL = URL(string: "https://web.spaggiari.eu/home/app/default/menu_webinfoschool_studenti.php")!
     static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
 
     private let urlSession: URLSession
@@ -312,6 +314,60 @@ public actor LibrettoWebClient {
         _ = try await call("students/\(studentId)/absences/librettoweb/\(id)", method: "DELETE")
     }
 
+    /// Totale ufficiale di ore di assenza dalla scheda Sintetica del registro web (un solo GET, nessuna scrittura).
+    /// `nil` se la pagina non contiene il numero: chi chiama tiene il valore precedente, mai 0.
+    /// Con CIE/SPID non si rifà il login (lancia `webSessionExpired`); con password si rifà una sola volta.
+    public func officialAbsenceHours() async throws -> OfficialAbsenceHours? {
+        var didLogin = false
+        if !loggedIn {
+            if webSession != nil { throw LibrettoError.webSessionExpired }
+            try await login()
+            didLogin = true
+        }
+        var page = try await fetchPage(Self.sinteticaURL)
+        if page.isLogin {
+            loggedIn = false
+            if webSession != nil { throw LibrettoError.webSessionExpired }
+            if !didLogin {
+                Log.write(.api, .info, "sintetica: sessione scaduta, rifaccio il login web")
+                try await login()
+                page = try await fetchPage(Self.sinteticaURL)
+            }
+            if page.isLogin {
+                // Subito dopo un login riuscito: un GET (in lettura) del menu studenti, poi la Sintetica una volta.
+                Log.write(.api, .info, "sintetica: ancora il login, apro il menu studenti")
+                _ = try await fetchPage(Self.menuURL)
+                page = try await fetchPage(Self.sinteticaURL)
+                if page.isLogin {
+                    loggedIn = false
+                    Log.write(.api, .error, "sintetica: login web senza effetto")
+                    return nil
+                }
+            }
+        }
+        guard let hours = SinteticaPage.parse(html: page.html) else {
+            Log.write(.api, .error, "sintetica: numero non trovato")
+            return nil
+        }
+        return OfficialAbsenceHours(hours: hours, readAt: .now)
+    }
+
+    private func fetchPage(_ url: URL) async throws -> (html: String, isLogin: Bool) {
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue("text/html,application/xhtml+xml,*/*", forHTTPHeaderField: "Accept")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await send(request)
+        Log.write(.api, .info, "pagina web → \(response.statusCode)")
+        guard (200..<300).contains(response.statusCode) else {
+            throw ClasseVivaError.http(status: response.statusCode, message: nil)
+        }
+        let html = String(decoding: data, as: UTF8.self)
+        // La sessione scaduta risponde 200 dopo un redirect alla pagina di login.
+        let redirected = response.url?.path.contains("login.php") ?? false
+        return (html, redirected || SinteticaPage.isLogin(html: html))
+    }
+
     // MARK: Login web e richieste
 
     private func call(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
@@ -331,18 +387,18 @@ public actor LibrettoWebClient {
             ClasseVivaClient.dump(data, path: "w1-\(method)-\(path)", contentType: response.value(forHTTPHeaderField: "Content-Type"))
             switch response.statusCode {
             case 200..<300:
-                Log.api.info("libretto \(method, privacy: .public) \(path, privacy: .public) → \(response.statusCode, privacy: .public)")
+                Log.write(.api, .info, "libretto \(method) \(path) → \(response.statusCode)")
                 return data
             case 401 where webSession != nil, 403 where webSession != nil:
                 // Con CIE non si può rifare il login da soli: serve un nuovo accesso dall'utente.
                 loggedIn = false
                 throw LibrettoError.webSessionExpired
             case 401 where attempt == 0, 403 where attempt == 0:
-                Log.api.info("libretto \(path, privacy: .public) → \(response.statusCode, privacy: .public), rifaccio il login web")
+                Log.write(.api, .info, "libretto \(path) → \(response.statusCode), rifaccio il login web")
                 try await login()
             default:
                 let message = Self.message(in: data)
-                Log.api.error("libretto \(method, privacy: .public) \(path, privacy: .public) → \(response.statusCode, privacy: .public): \(message ?? "-", privacy: .public)")
+                Log.write(.api, .error, "libretto \(method) \(path) → \(response.statusCode): \(message ?? "-")")
                 throw ClasseVivaError.http(status: response.statusCode, message: message)
             }
         }
@@ -357,7 +413,7 @@ public actor LibrettoWebClient {
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         request.httpBody = Self.form(["uid": credentials.uid, "pwd": credentials.password, "cid": "", "pin": "", "target": ""])
         let (data, response) = try await send(request)
-        Log.api.info("login web → \(response.statusCode, privacy: .public)")
+        Log.write(.api, .info, "login web → \(response.statusCode)")
         guard (200..<300).contains(response.statusCode) else {
             throw ClasseVivaError.http(status: response.statusCode, message: Self.message(in: data))
         }

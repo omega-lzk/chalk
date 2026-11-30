@@ -156,7 +156,7 @@ public actor GoogleCalendarClient: GoogleCalendarAPI, GoogleTokenClient {
             let reason = failure?.error?.errors?.first?.reason
             // API non attivata: mai trattarla come "non trovato", anche se il 403 è tra gli stati ammessi.
             if status == 403, reason == "accessNotConfigured" {
-                Log.api.error("google calendar \(method, privacy: .public) → 403: API non attivata nel progetto")
+                Log.write(.api, .error, "google calendar \(method) → 403: API non attivata nel progetto")
                 throw Self.failure(status: status, reason: reason, message: failure?.error?.message)
             }
             if let delay = Self.retryDelay(
@@ -164,12 +164,12 @@ public actor GoogleCalendarClient: GoogleCalendarAPI, GoogleTokenClient {
                 retryAfter: Self.parseRetryAfter(http?.value(forHTTPHeaderField: "Retry-After")),
                 random: Double.random(in: 0...1)) {
                 attempt += 1
-                Log.api.info("google calendar \(method, privacy: .public) → \(status, privacy: .public), nuovo tentativo tra \(delay, privacy: .public) s")
+                Log.write(.api, .info, "google calendar \(method) → \(status), nuovo tentativo tra \(delay) s")
                 try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
                 continue
             }
             if allowing.contains(status) { return (data, status) }
-            Log.api.error("google calendar \(method, privacy: .public) → \(status, privacy: .public): \(failure?.error?.message ?? "-", privacy: .public)")
+            Log.write(.api, .error, "google calendar \(method) → \(status): \(failure?.error?.message ?? "-")")
             throw Self.failure(status: status, reason: reason, message: failure?.error?.message)
         }
     }
@@ -229,7 +229,7 @@ public actor GoogleCalendarClient: GoogleCalendarAPI, GoogleTokenClient {
         let body = try JSONEncoder().encode(["summary": title, "timeZone": CVDate.timeZone.identifier])
         let created = try await send("POST", "calendars", body: body).data
         let info = try JSONDecoder().decode(CalendarInfo.self, from: created)
-        Log.sync.info("creato il calendario Google \(title, privacy: .public)")
+        Log.write(.sync, .info, "creato il calendario Google \(title)")
         return info.id
     }
 

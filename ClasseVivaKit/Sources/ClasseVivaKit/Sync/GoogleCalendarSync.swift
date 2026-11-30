@@ -104,7 +104,7 @@ public struct GoogleCalendarSync: Sendable {
 
         // Il rapporto conta solo le scritture riuscite.
         let report = try await run(operations)
-        Log.sync.info("sync Google: \(desired.count, privacy: .public) eventi attesi, \(existing.count, privacy: .public) presenti → +\(report.created, privacy: .public) ~\(report.updated, privacy: .public) -\(report.deleted, privacy: .public)")
+        Log.write(.sync, .info, "sync Google: \(desired.count) eventi attesi, \(existing.count) presenti → +\(report.created) ~\(report.updated) -\(report.deleted)")
         return report
     }
 
@@ -143,7 +143,7 @@ public struct GoogleCalendarSync: Sendable {
                             }
                             return operation
                         } catch where Self.isPermanent(error) {
-                            Log.sync.error("evento Google saltato (\(operation.name, privacy: .public)): \(error.localizedDescription, privacy: .public)")
+                            Log.write(.sync, .error, "evento Google saltato (\(operation.name)): \(error.localizedDescription)")
                             return nil
                         }
                     }

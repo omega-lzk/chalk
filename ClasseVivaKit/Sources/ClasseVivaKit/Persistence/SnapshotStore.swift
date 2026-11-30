@@ -17,8 +17,13 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var documents: [SchoolDocument] = []
     public var schoolReports: [SchoolReport] = []
     public var timetable: Timetable?
+    /// Esito dell'ultima ricerca dell'orario (`nil` = mai cercato) ed etichette delle classi del PDF usato.
+    public var timetableStatus: TimetableStatus?
+    public var timetableLabels: [String] = []
     public var classroom: [ClassroomTask] = []
     public var classroomUpdatedAt: Date?
+    /// Ultimo totale ufficiale di ore di assenza letto dal registro web (mai una stima).
+    public var officialAbsenceHours: OfficialAbsenceHours?
     public var updatedAt: Date?
 
     public init() {}
@@ -39,8 +44,11 @@ public struct Snapshot: Codable, Sendable, Equatable {
         documents = (try? c.decodeIfPresent([SchoolDocument].self, forKey: .documents)) ?? []
         schoolReports = (try? c.decodeIfPresent([SchoolReport].self, forKey: .schoolReports)) ?? []
         timetable = try? c.decodeIfPresent(Timetable.self, forKey: .timetable)
+        timetableStatus = try? c.decodeIfPresent(TimetableStatus.self, forKey: .timetableStatus)
+        timetableLabels = (try? c.decodeIfPresent([String].self, forKey: .timetableLabels)) ?? []
         classroom = (try? c.decodeIfPresent([ClassroomTask].self, forKey: .classroom)) ?? []
         classroomUpdatedAt = try? c.decodeIfPresent(Date.self, forKey: .classroomUpdatedAt)
+        officialAbsenceHours = try? c.decodeIfPresent(OfficialAbsenceHours.self, forKey: .officialAbsenceHours)
         updatedAt = try? c.decodeIfPresent(Date.self, forKey: .updatedAt)
     }
 
@@ -63,9 +71,10 @@ public enum SnapshotStore {
         return snapshot
     }
 
+    /// Leggibile anche a telefono bloccato (dopo il primo sblocco): serve all'aggiornamento in background.
     public static func save(_ snapshot: Snapshot) {
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        try? data.write(to: url, options: [.atomic, .completeFileProtection])
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     public static func clear() {

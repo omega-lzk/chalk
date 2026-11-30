@@ -276,7 +276,7 @@ public enum GoogleOAuth {
         guard (200..<300).contains(status) else {
             struct Failure: Decodable { let error: String?; let error_description: String? }
             let failure = try? JSONDecoder().decode(Failure.self, from: data)
-            Log.api.error("google token → \(status, privacy: .public) \(failure?.error ?? "-", privacy: .public)")
+            Log.write(.api, .error, "google token → \(status) \(failure?.error ?? "-")")
             if failure?.error == "invalid_grant" { throw GoogleAuthError.notConnected }
             if failure?.error_description?.localizedCaseInsensitiveContains("client_secret") == true {
                 throw GoogleAuthError.missingClientSecret

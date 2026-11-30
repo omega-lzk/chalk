@@ -132,6 +132,11 @@ struct CalendarOnboardingView: View {
     @State private var denied = false
     @AppStorage(Prefs.calendarSourceID) private var sourceID = ""
     @AppStorage(Prefs.includeHomework) private var includeHomework = true
+    /// Domanda sulla religione: solo se non è già stata fatta (`ReligionQuestion`). Non si può saltare:
+    /// finché non c'è una risposta i pulsanti per proseguire restano spenti.
+    @State private var asksLeavesReligion = false
+    @State private var leavesReligion: Bool?
+    private var mustAnswerReligion: Bool { asksLeavesReligion && leavesReligion == nil }
     #if os(iOS)
     @AppStorage(Prefs.calendarDestination) private var destination: CalendarDestination = .apple
     #endif
@@ -167,6 +172,22 @@ struct CalendarOnboardingView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 16) {
+                            if asksLeavesReligion {
+                                Text("Esci da scuola durante l'ora di religione?").font(.headline)
+                                Picker("Esci da scuola durante l'ora di religione?", selection: $leavesReligion) {
+                                    Text("Sì").tag(Bool?.some(true))
+                                    Text("No").tag(Bool?.some(false))
+                                }
+                                .pickerStyle(.segmented)
+                                .labelsHidden()
+                                .onChange(of: leavesReligion) { _, answer in
+                                    if let answer {
+                                        state.ircChoice = answer ? .leaves : .attends
+                                        ReligionQuestion.markAsked()
+                                    }
+                                }
+                                Divider()
+                            }
                             #if os(iOS)
                             Picker("Dove salvare gli eventi", selection: $destination) {
                                 Text("Calendario di sistema").tag(CalendarDestination.apple)
@@ -197,6 +218,7 @@ struct CalendarOnboardingView: View {
                             }
                             .buttonStyle(.borderless)
                             .frame(maxWidth: .infinity)
+                            .disabled(mustAnswerReligion)
                         }
                         .padding(24)
                         .frame(maxWidth: 420)
@@ -210,6 +232,7 @@ struct CalendarOnboardingView: View {
             }
         }
         .onAppear {
+            asksLeavesReligion = ReligionQuestion.needsAsking()
             granted = state.calendar.hasAccess
             denied = state.calendar.accessWasDenied
             if granted { Task { sources = await state.calendar.availableSources() } }
@@ -245,6 +268,7 @@ struct CalendarOnboardingView: View {
             .buttonStyle(.glassProminent)
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
+            .disabled(mustAnswerReligion)
         }
     }
 
@@ -257,14 +281,17 @@ struct CalendarOnboardingView: View {
         .buttonStyle(.glassProminent)
         .controlSize(.large)
         .keyboardShortcut(.defaultAction)
+        .disabled(mustAnswerReligion)
     }
 
     #if os(iOS)
     /// Google Calendar: niente permesso del Calendario di sistema. Prima si sceglie se includere i compiti
     /// (l'accesso chiede anche Classroom), poi l'accesso a Google, poi "Sincronizza e inizia".
+    /// Come "Consenti accesso al Calendario", l'accesso a Google resta spento finché manca la risposta sulla religione.
     @ViewBuilder private var googleSetup: some View {
         Toggle("Includi i compiti di Classroom", isOn: $includeHomework)
         GoogleCalendarLoginCard(features: includeHomework ? [.calendar, .classroom] : [.calendar])
+            .disabled(mustAnswerReligion)
         if state.isGoogleCalendarConnected {
             startButton
         }

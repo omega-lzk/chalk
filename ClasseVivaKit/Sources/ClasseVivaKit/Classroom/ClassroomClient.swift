@@ -91,7 +91,7 @@ public actor ClassroomClient: GoogleTokenClient {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let message = (try? JSONDecoder().decode(APIFailure.self, from: data))?.error?.message
-            Log.api.error("classroom \(path, privacy: .public) → \(status, privacy: .public): \(message ?? "-", privacy: .public)")
+            Log.write(.api, .error, "classroom \(path) → \(status): \(message ?? "-")")
             throw GoogleAuthError.http(status, message)
         }
         return try JSONDecoder().decode(T.self, from: data)
