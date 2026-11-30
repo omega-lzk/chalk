@@ -58,6 +58,14 @@ Repository `omega-lzk/classeviva-mac`. Si lavora su `main`.
 - L'app salva i dati nell'App Group a ogni aggiornamento (il nome del gruppo lo trova da sola, anche con SideStore); al
   logout li cancella. Nell'IPA app e widget sono firmati ad-hoc con l'App Group. Spec in `docs/superpowers/specs/`.
 
+### Google Calendar (iPhone e iPad)
+- Nella **configurazione iniziale** si sceglie dove salvare gli eventi: *Calendario di sistema* (come prima) oppure *Google Calendar*. Si può cambiare in Impostazioni › Calendario.
+- Con Google: Client ID (stessa guida di Classroom, più "attiva Google Calendar API") → "Accedi con Google" → "Sincronizza e inizia". Non chiede il permesso del Calendario di sistema.
+- L'app crea su Google due calendari, **"ClasseViva – Agenda"** e **"ClasseViva – Compiti"**, con gli stessi eventi e avvisi. Non tocca mai gli altri tuoi calendari né gli eventi che non ha creato lei.
+- **Un solo accesso Google** per Classroom e Calendario: serve lo stesso account. Per cambiarlo si scollegano prima le due funzioni in Impostazioni.
+- Cambiando posto, i calendari si tolgono dal vecchio solo dopo che il nuovo ha sincronizzato. "Esci e rimuovi i calendari" li toglie anche da Google (cancella il calendario intero, eventi aggiunti a mano compresi, come su Apple).
+- Il Mac non cambia. Spec e piano in `docs/superpowers/`.
+
 ### Agenda
 - Su iPhone un giorno per pagina, con la riga dei 5 giorni in alto.
 - In cima alla pagina c'è la **fascia di assenza, ritardo o uscita**:
@@ -163,6 +171,9 @@ Queste funzioni sono state costruite sulla documentazione non ufficiale delle AP
 - media generale uguale a ClasseViva (6,18);
 - ore di assenza uguali al totale ufficiale (sito o coordinatore) e significato di `evtHPos`/`evtValue` (vedi la spec del monte ore);
 - Google Classroom;
+- Google Calendar: scelta nella configurazione iniziale con login Google, creazione dei due calendari, seconda sincronizzazione senza duplicati, cambio di posto, "Esci e rimuovi i calendari";
+- **permessi in Google Cloud Console**: `calendar.app.created` e `calendar.calendarlist.readonly` (nomi da verificare), e se `calendarList` elenca solo i calendari creati dall'app;
+- aspetto della scheda di accesso a Google nella configurazione iniziale su iPhone piccolo, in tema scuro;
 - pulsante Giustifica in Agenda;
 - gesto e animazioni di Oggi/Domani su iPad (barra laterale e trackpad);
 - widget Oggi/Domani installato con SideStore (App Group rinominato) e aggiornamento al cambio d'ora.

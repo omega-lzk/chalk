@@ -56,7 +56,7 @@ public struct ClassroomTask: Codable, Sendable, Hashable, Identifiable {
 }
 
 /// Client dell'API di Google Classroom (sola lettura). Rinnova da solo l'access token.
-public actor ClassroomClient {
+public actor ClassroomClient: GoogleTokenClient {
     private let clientID: String
     private let clientSecret: String?
     private var tokens: GoogleTokens
@@ -67,10 +67,17 @@ public actor ClassroomClient {
         self.tokens = tokens
     }
 
+    /// Un rinnovo fallito non cambia `tokens`: il refresh token è quello usato.
+    public func forgetRevokedSession() -> Bool {
+        GoogleOAuth.forgetIfSameSession(usedRefreshToken: tokens.refreshToken)
+    }
+
     private func accessToken() async throws -> String {
         if tokens.expiresAt.timeIntervalSinceNow < 120 {
+            let used = tokens.refreshToken
             tokens = try await GoogleOAuth.refreshed(tokens, clientID: clientID, clientSecret: clientSecret)
-            GoogleOAuth.store(tokens)
+            // Solo se nel Portachiavi c'è ancora questa sessione (non dopo uno scollegamento o un nuovo accesso).
+            GoogleOAuth.storeIfSameSession(tokens, usedRefreshToken: used)
         }
         return tokens.accessToken
     }
