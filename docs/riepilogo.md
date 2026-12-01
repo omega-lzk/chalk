@@ -45,9 +45,17 @@ Repository `omega-lzk/chalk`. Si lavora su `main`.
   - si può cambiare giorno più volte di fila, con una vibrazione forte a ogni cambio di bottone;
   - con il trackpad dell'iPad non cambia mai giorno per sbaglio.
 - **Animazioni:** la pagina scorre di lato al cambio di giorno. La scheda in basso passa da ☀️ "Oggi" a 🌅 "Domani", e resta sempre "Domani" anche il venerdì.
-- Il numerino sulla scheda conta le verifiche del giorno mostrato.
+- Il numerino con le verifiche sulla scheda è stato tolto su iPhone e iPad; su Mac resta nella barra laterale.
 - **Prossimi giorni:** solo l'icona al posto della scritta "Verifica", così c'è più spazio per materia e argomento.
 - Il riquadro delle consegne si chiama **Classroom**, con l'icona.
+
+### Eventi del weekend (iPhone e iPad)
+
+- I prof a volte segnano annotazioni, compiti o verifiche di sabato o di domenica. Quegli eventi compaiono sul **primo giorno mostrato dopo** (di solito il lunedì), con a destra la scritta grigia **"da sabato"** o **"da domenica"**.
+- Vale in Agenda (pagine lun–ven) e in Oggi/Domani (giorni dell'orario: se la classe fa lezione il sabato, il sabato resta sabato).
+- La data vera dell'evento non cambia. Mac, Calendario e compiti di Classroom restano come prima.
+- Una verifica spostata dal weekend non segna come "Verifica" l'ora di lezione del lunedì: compare solo nel riquadro delle verifiche.
+- Spec e piano in `docs/superpowers/`.
 
 ### Widget Oggi/Domani (iPhone e iPad)
 - Piccolo e medio sulla Home, rettangolare sulla schermata di blocco: le prossime ore (ora, inizio, materia nel suo
@@ -176,6 +184,7 @@ Queste funzioni sono state costruite sulla documentazione non ufficiale delle AP
 - aspetto della scheda di accesso a Google nella configurazione iniziale su iPhone piccolo, in tema scuro;
 - pulsante Giustifica in Agenda;
 - gesto e animazioni di Oggi/Domani su iPad (barra laterale e trackpad);
+- eventi del weekend spostati sul lunedì, con l'etichetta "da sabato" / "da domenica".
 - widget Oggi/Domani installato con SideStore (App Group rinominato) e aggiornamento al cambio d'ora.
 
 ## 7. Regole fissate per il progetto

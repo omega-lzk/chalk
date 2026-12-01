@@ -62,26 +62,28 @@ private struct DayCards: View {
     @Environment(\.isCompact) private var isCompact
 
     var body: some View {
-        let events = state.items(on: day)
+        let events = state.focusItems(on: day)
         let tests = events.filter { $0.category == .test }
         let others = events.filter { $0.category != .test }
+        // Una verifica del weekend non segna "Verifica" sulle ore del lunedì.
+        let ownTests = tests.filter { state.fromLabel(for: $0, on: day) == nil }
         let tasks = state.tasks(dueOn: day)
 
-        if !tests.isEmpty { TestsBanner(tests: tests) }
+        if !tests.isEmpty { TestsBanner(day: day, tests: tests) }
 
         if isCompact {
             DeliveriesCard(tasks: tasks)
-            ScheduleCard(day: day, tests: tests)
-            if !others.isEmpty { RegisterCard(events: others) }
+            ScheduleCard(day: day, tests: ownTests)
+            if !others.isEmpty { RegisterCard(day: day, events: others) }
         } else {
             HStack(alignment: .top, spacing: 18) {
                 VStack(spacing: 18) {
                     DeliveriesCard(tasks: tasks)
-                    if !others.isEmpty { RegisterCard(events: others) }
+                    if !others.isEmpty { RegisterCard(day: day, events: others) }
                 }
                 .frame(maxWidth: .infinity)
 
-                ScheduleCard(day: day, tests: tests)
+                ScheduleCard(day: day, tests: ownTests)
                     .frame(width: 340)
             }
         }
@@ -92,6 +94,7 @@ private struct DayCards: View {
 
 private struct TestsBanner: View {
     @Environment(AppState.self) private var state
+    let day: Date
     let tests: [AgendaEvent]
 
     var body: some View {
@@ -105,7 +108,9 @@ private struct TestsBanner: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(tests.count == 1 ? "Verifica in arrivo" : "\(tests.count) verifiche in arrivo")
                         .font(.title3.weight(.semibold))
-                    ForEach(tests) { AnnotationRow(event: $0, subject: state.subject(for: $0)) }
+                    ForEach(tests) {
+                        AnnotationRow(event: $0, subject: state.subject(for: $0), from: state.fromLabel(for: $0, on: day))
+                    }
                 }
             }
         }
@@ -192,6 +197,7 @@ private struct ProgressRing: View {
 
 private struct RegisterCard: View {
     @Environment(AppState.self) private var state
+    let day: Date
     let events: [AgendaEvent]
 
     var body: some View {
@@ -199,7 +205,8 @@ private struct RegisterCard: View {
             VStack(alignment: .leading, spacing: 14) {
                 CardHeader(title: "Dal registro", symbol: "text.book.closed.fill", tint: Palette.event)
                 ForEach(events) { event in
-                    AnnotationRow(event: event, subject: state.subject(for: event))
+                    AnnotationRow(event: event, subject: state.subject(for: event),
+                                  from: state.fromLabel(for: event, on: day))
                     if event.id != events.last?.id { Divider().padding(.leading, 16) }
                 }
             }
@@ -324,7 +331,7 @@ private struct DayLine: View {
     let day: Date
 
     var body: some View {
-        let events = state.items(on: day).sorted { $0.category.order < $1.category.order }
+        let events = state.focusItems(on: day).sorted { $0.category.order < $1.category.order }
         let tasks = state.tasks(dueOn: day)
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 0) {
@@ -341,7 +348,7 @@ private struct DayLine: View {
                         UpcomingItem(symbol: event.category.symbol, tint: event.category.tint,
                                      kind: event.category.title,
                                      subject: state.subject(for: event) ?? event.teacherName ?? "",
-                                     text: event.firstLine)
+                                     text: event.firstLine, from: state.fromLabel(for: event, on: day))
                     }
                     ForEach(tasks) { task in
                         UpcomingItem(symbol: state.isDone(task) ? "checkmark.circle.fill" : "tray.and.arrow.up.fill",
@@ -350,6 +357,9 @@ private struct DayLine: View {
                     }
                 }
                 .padding(.top, 4)
+                #if os(iOS)
+                .layoutPriority(1)
+                #endif
             }
             Spacer(minLength: 0)
         }
@@ -363,6 +373,7 @@ private struct UpcomingItem: View {
     let kind: String
     let subject: String
     let text: String
+    var from: String? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -373,6 +384,10 @@ private struct UpcomingItem: View {
                 Text(subject).font(.callout.weight(.medium)).foregroundStyle(Palette.subject(subject))
             }
             Text(text).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            if let from {
+                Spacer(minLength: 8)
+                Text(from).font(.caption).foregroundStyle(.secondary).fixedSize()
+            }
         }
     }
 }

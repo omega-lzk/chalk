@@ -27,6 +27,30 @@ public enum SchoolDays {
         return day
     }
 
+    /// I giorni (a inizio giornata, in ordine cronologico) i cui eventi compaiono nella pagina `day`:
+    /// `day` stesso più i giorni non mostrati che lo precedono (al massimo 6). Vuoto se `day` non è mostrato.
+    public static func sourceDays(for day: Date, shownWeekdays: [Int], calendar: Calendar) -> [Date] {
+        let start = calendar.startOfDay(for: day)
+        guard isSchoolDay(start, weekdays: shownWeekdays, calendar: calendar) else { return [] }
+        var days = [start]
+        var current = start
+        for _ in 0..<6 {
+            guard let previous = calendar.date(byAdding: .day, value: -1, to: current),
+                  !isSchoolDay(previous, weekdays: shownWeekdays, calendar: calendar) else { break }
+            days.append(previous)
+            current = previous
+        }
+        return days.reversed()
+    }
+
+    /// "da sabato" ecc. se l'evento cade in un giorno diverso da quello della pagina, altrimenti `nil`.
+    public static func fromLabel(eventDay: Date, shownOn day: Date, calendar: Calendar) -> String? {
+        let event = calendar.startOfDay(for: eventDay)
+        guard event != calendar.startOfDay(for: day) else { return nil }
+        let names = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"]
+        return "da " + names[calendar.component(.weekday, from: event) - 1]
+    }
+
     /// Nei giorni di scuola si apre su Oggi (anche dopo l'ultima ora), negli altri sul prossimo giorno di scuola.
     public static func defaultFocus(now: Date, weekdays: [Int], calendar: Calendar) -> FocusDay {
         isSchoolDay(now, weekdays: weekdays, calendar: calendar) ? .today : .nextSchoolDay
