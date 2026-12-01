@@ -49,7 +49,7 @@ Si parla in italiano.
 - **Compiti assegnati**: stanno in `homeworks` (non in `agenda/all`), si trasformano in eventi AGHW nel giorno di scadenza e finiscono
   in Agenda e Oggi/Domani su iOS e iPadOS (`ClasseVivaClient.homework`, `HomeworkItem`).
 - **Ore di assenza**: il numero mostrato è quello ufficiale della scheda Sintetica (`docs/sintetica-ore-assenza.md`); la ricostruzione
-  (`AbsenceStats`) resta nel pacchetto ma l'interfaccia ne usa solo `limitRatio`. In Assenze (iOS) i riquadri aprono l'elenco per tipo.
+  dall'orario (`AbsenceStats`, `LegacyAbsenceCount`) è stata rimossa e si recupera dal commit `4e700a6`. In Assenze (iOS) i riquadri aprono l'elenco per tipo.
 - **Google**: un solo token per Classroom e Calendar (`GoogleLoginOutcome`); Google Calendar solo su iOS e iPadOS.
 - **Aggiornamenti**: all'apertura, al ritorno nell'app dopo più di 10 minuti, a mano; in background su iOS non prima di 2 ore
   (su Mac ogni 30 minuti).
