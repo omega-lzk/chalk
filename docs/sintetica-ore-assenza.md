@@ -23,8 +23,9 @@ Verificato il 29/11/2026 con un account studente, in sola lettura. Gli esempi us
 - Senza sessione, o con la sessione scaduta, il GET finisce (dopo un redirect, con stato 200) su
   `/home/app/default/login.php`, titolo "Login CVV Classeviva…", senza `skeda_sintesi`. Si riconosce dall'URL
   finale o dalla mancanza della tabella, non dallo stato HTTP.
-- Da provare nell'app con un login vero: GET della pagina subito dopo `login()` di `LibrettoWebClient`. Se arrivasse
-  `login.php`, provare prima un GET di `menu_webinfoschool_studenti.php`.
+- Nell'app (`LibrettoWebClient.officialAbsenceHours`): GET della pagina; se arriva `login.php` si rifà il login una volta (con
+  password) e, se ancora `login.php`, si apre prima `menu_webinfoschool_studenti.php` e si riprova. Se non funziona, il valore
+  precedente resta e non si mostra mai 0.
 - Con CIE o SPID (`WebSessionCookie`) la sessione è la stessa del sito, quindi dovrebbe funzionare allo stesso modo,
   con la stessa scadenza (circa 90 minuti).
 - Risposta: `text/html; charset=utf-8`, circa 135 KB, `Cache-Control: max-age=0, no-cache, no-store`.
@@ -62,9 +63,8 @@ Per `NSRegularExpression` o JavaScript:
   per giorno della settimana. Nella pagina non ci sono selettori di periodo o di anno (nessun `<select>`, nessun
   quadrimestre o trimestre): il numero è annuale.
 - **Anni precedenti**: nella pagina non ci sono link.
-- **Account genitore**: non verificato. Il menu dei genitori è un'altra pagina, e un account con più figli deve prima
-  scegliere il profilo (`ClasseVivaError.multipleProfiles`). Va controllato con un account genitore vero prima di
-  contarci.
+- **Account genitore**: non verificato, quindi l'app non legge il numero con un account genitore (`ParentCode`). Il menu dei
+  genitori è un'altra pagina, e un account con più figli deve prima scegliere il profilo (`ClasseVivaError.multipleProfiles`).
 
 ## 4. Richieste di rete (nessuna API JSON)
 
