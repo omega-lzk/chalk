@@ -102,7 +102,7 @@ public struct DiagnosticReport: Sendable, Equatable {
             lines += [note, ""]
         }
         lines += [
-            "ClasseViva \(app.version) (\(app.build)) · \(app.commit)",
+            "Chalk \(app.version) (\(app.build)) · \(app.commit)",
             "\(device.kind) \(device.model) · \(device.system)",
             "Lingua \(device.language) · tema \(device.theme)",
             "Accesso: \(status.loggedIn ? "sì" : "no")",

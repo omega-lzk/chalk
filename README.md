@@ -1,6 +1,6 @@
-# ClasseViva per macOS e iOS
+# Chalk
 
-App nativa (SwiftUI, macOS 26 e iOS/iPadOS 26) per il registro elettronico ClasseViva.
+Chalk è un'app nativa (SwiftUI, macOS 26 e iOS/iPadOS 26) per il registro elettronico ClasseViva.
 
 - **Domani** (su iPhone e iPad **Oggi**): verifiche, consegne di Google Classroom, annotazioni del registro, orario del giorno e prossimi giorni
 - **Widget** Oggi/Domani su iPhone e iPad (Home piccolo e medio, schermata di blocco): prossime ore e verifiche del giorno

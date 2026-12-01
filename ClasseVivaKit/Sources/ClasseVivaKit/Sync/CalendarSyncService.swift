@@ -22,7 +22,7 @@ public enum CalendarSyncError: LocalizedError {
         case .accessDenied:
             "L'app non ha accesso al Calendario. Concedilo in \(Self.settingsPath) › Privacy e sicurezza › Calendari."
         case .noSource:
-            "Nessun account calendario disponibile per creare i calendari ClasseViva."
+            "Nessun account calendario disponibile per creare i calendari Chalk."
         }
     }
 }
@@ -39,7 +39,7 @@ public actor CalendarSyncService {
         .agenda: "calendar.agenda.id", .homework: "calendar.homework.id"
     ]
     private static let titles: [CalendarTarget: String] = [
-        .agenda: "ClasseViva – Agenda", .homework: "ClasseViva – Compiti"
+        .agenda: "Chalk – Agenda", .homework: "Chalk – Compiti"
     ]
     private static func color(_ target: CalendarTarget) -> CGColor {
         switch target {
@@ -129,7 +129,7 @@ public actor CalendarSyncService {
         return calendar
     }
 
-    /// Elimina i calendari ClasseViva (e quindi tutti i loro eventi).
+    /// Elimina i calendari Chalk (e quindi tutti i loro eventi).
     public func removeCalendars() throws {
         for target in CalendarTarget.allCases {
             for calendar in calendars(titled: Self.titles[target]!) {
