@@ -103,7 +103,7 @@ struct DiagnosticReportTests {
         let text = report.text(note: "Non si apre la pagella", now: now)
 
         #expect(text.hasPrefix("Non si apre la pagella\n"))
-        #expect(text.contains("ClasseViva 0.1.0 (57) · abc1234"))
+        #expect(text.contains("Chalk 0.1.0 (57) · abc1234"))
         #expect(text.contains("iPhone iPhone16,1 · iOS 26.1"))
         #expect(text.contains("Ultimo aggiornamento: 3 ore fa"))
         #expect(text.contains("Libretto: studente"))

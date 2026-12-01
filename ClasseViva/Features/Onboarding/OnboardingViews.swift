@@ -53,7 +53,7 @@ struct LoginView: View {
                         .foregroundStyle(.white)
                         .frame(width: 84, height: 84)
                         .glassEffect(.regular.tint(.white.opacity(0.15)), in: .rect(cornerRadius: 24))
-                    Text("ClasseViva")
+                    Text("Chalk")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                     Text(Self.tagline)
@@ -197,9 +197,9 @@ struct CalendarOnboardingView: View {
                             .labelsHidden()
                             #endif
                             FeatureRow(symbol: "calendar", tint: Palette.event,
-                                       title: "ClasseViva – Agenda", detail: "Verifiche, compiti assegnati e annotazioni, con la materia")
+                                       title: "Chalk – Agenda", detail: "Verifiche, compiti assegnati e annotazioni, con la materia")
                             FeatureRow(symbol: "book.closed.fill", tint: Palette.homework,
-                                       title: "ClasseViva – Compiti", detail: "Le consegne di Google Classroom, con avviso la sera prima")
+                                       title: "Chalk – Compiti", detail: "Le consegne di Google Classroom, con avviso la sera prima")
 
                             Divider()
 

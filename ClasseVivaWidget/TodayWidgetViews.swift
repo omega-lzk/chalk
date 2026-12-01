@@ -145,7 +145,7 @@ private struct OpenAppView: View {
                     .widgetAccentedRenderingMode(.fullColor)
                     .frame(width: 24, height: 24)
                     .clipShape(.rect(cornerRadius: 6, style: .continuous))
-                Text("Apri ClasseViva").font(.caption.weight(.semibold))
+                Text("Apri Chalk").font(.caption.weight(.semibold))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
@@ -155,7 +155,7 @@ private struct OpenAppView: View {
                     .widgetAccentedRenderingMode(.fullColor)
                     .frame(width: 44, height: 44)
                     .clipShape(.rect(cornerRadius: 10, style: .continuous))
-                Text("Apri ClasseViva").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Apri Chalk").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

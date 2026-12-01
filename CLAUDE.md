@@ -1,6 +1,6 @@
-# ClasseViva — note per Claude
+# Chalk — note per Claude
 
-App SwiftUI (macOS 26, iOS/iPadOS 26) per il registro ClasseViva, con il pacchetto locale `ClasseVivaKit`.
+App SwiftUI (macOS 26, iOS/iPadOS 26) di nome Chalk, per il registro ClasseViva, con il pacchetto locale `ClasseVivaKit`.
 L'utente è uno studente che la distribuirà gratis ai compagni di scuola (progetto educativo, senza scopo di lucro).
 Si parla in italiano.
 
@@ -14,7 +14,7 @@ Si parla in italiano.
 - Le giustificazioni si gestiscono in Assenze; in Agenda c'è solo il pulsante Giustifica sulle singole assenze.
 
 - **IPA: manda sempre il link DIRETTO all'artifact**, non la pagina del run:
-  `https://github.com/omega-lzk/classeviva-mac/actions/runs/<run_id>/artifacts/<artifact_id>`
+  `https://github.com/omega-lzk/chalk/actions/runs/<run_id>/artifacts/<artifact_id>`
   (ricavalo con `actions_list` → `list_workflow_run_artifacts`).
 - **Mac per ora intatto**: le novità sono per iOS e iPadOS, dentro `#if os(iOS)`. Non cambiare comportamento o aspetto su Mac.
 - Prima di dire "caricato", controlla che il push sia riuscito (`git status -sb` senza commit in sospeso).

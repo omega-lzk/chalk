@@ -16,7 +16,7 @@ struct ClasseVivaApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        Window("ClasseViva", id: "main") {
+        Window("Chalk", id: "main") {
             RootView()
                 .environment(state)
                 .tint(Palette.event)

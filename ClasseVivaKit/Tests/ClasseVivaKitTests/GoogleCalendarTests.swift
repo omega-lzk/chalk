@@ -480,7 +480,7 @@ struct GoogleCalendarTests {
         // Un token di sola Classroom non deve mai arrivare alla rete.
         let client = GoogleCalendarClient(clientID: clientID, clientSecret: nil, tokens: tokens(scope: nil))
         await #expect(throws: GoogleAuthError.notConnected) {
-            _ = try await client.ensureCalendar(title: "ClasseViva – Agenda", knownID: nil)
+            _ = try await client.ensureCalendar(title: "Chalk – Agenda", knownID: nil)
         }
     }
 
@@ -509,7 +509,7 @@ struct GoogleCalendarTests {
         let report = try await sync.sync(specs, window: window, options: SyncOptions())
         #expect(report.created == 10)
         #expect(report.updated == 0 && report.deleted == 0)
-        #expect(await fake.calendarTitles().sorted() == ["ClasseViva – Agenda", "ClasseViva – Compiti"])
+        #expect(await fake.calendarTitles().sorted() == ["Chalk – Agenda", "Chalk – Compiti"])
         let agenda = try #require(defaults.string(forKey: "google.calendar.agenda.id"))
         let homework = try #require(defaults.string(forKey: "google.calendar.homework.id"))
         #expect(await fake.eventCount(agenda) == 9)
@@ -597,7 +597,7 @@ struct GoogleCalendarTests {
         let fake = FakeGoogleCalendar()
         let sync = GoogleCalendarSync(api: fake, defaults: defaults)
         _ = try await sync.sync([day(1, key: "1")], window: window, options: SyncOptions(includeHomework: false))
-        #expect(await fake.calendarTitles() == ["ClasseViva – Agenda"])
+        #expect(await fake.calendarTitles() == ["Chalk – Agenda"])
     }
 
     @Test func windowEndIsExclusive() async throws {
@@ -682,7 +682,7 @@ struct GoogleCalendarTests {
         await fake.removeCalendarByHand(homework)
 
         _ = try await sync.sync([day(1, key: "1")], window: window, options: SyncOptions(includeHomework: false))
-        #expect(await fake.calendarTitles() == ["ClasseViva – Agenda"])
+        #expect(await fake.calendarTitles() == ["Chalk – Agenda"])
         #expect(defaults.string(forKey: "google.calendar.homework.id") == nil)
     }
 
@@ -690,7 +690,7 @@ struct GoogleCalendarTests {
         let (defaults, cleanup) = freshDefaults()
         defer { cleanup() }
         let fake = FakeGoogleCalendar()
-        let foreign = await fake.addForeignCalendar(title: "ClasseViva – Agenda")
+        let foreign = await fake.addForeignCalendar(title: "Chalk – Agenda")
         let sync = GoogleCalendarSync(api: fake, defaults: defaults)
         _ = try await sync.sync([day(1, key: "1")], window: window, options: SyncOptions())
         let agenda = try #require(defaults.string(forKey: "google.calendar.agenda.id"))
