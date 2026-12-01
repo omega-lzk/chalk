@@ -9,22 +9,30 @@ Si parla in italiano.
 - Risposte sempre in italiano. Riepilogo completo del progetto: `docs/riepilogo.md`.
 - Commit a nome di **Massimo Jan Conte <121957438+omega-lzk@users.noreply.github.com>** (`git config user.name/user.email`), **senza righe
   Co-Authored-By o Claude-Session** e senza attribuzione a Claude nei commit e nelle PR.
-- **Nessun dato personale nel repository**: snapshot, PDF dell'orario, risposte grezze del server.
+- **Nessun dato personale nel repository** (è pubblico): snapshot, PDF dell'orario, risposte grezze del server (`CLASSEVIVA_DUMP`), email personali.
+  Nei test e nei commenti **niente nomi di docenti, né veri né inventati**: usa etichette come "DOCA".
+- Il nome dell'app nell'interfaccia è **Chalk**; "ClasseViva" indica solo il registro. I nomi interni (progetto, moduli, Bundle ID,
+  Portachiavi, cartelle dei dati) restano quelli di prima.
+- Si lavora su **rami e pull request**: `main` non si tocca direttamente; si unisce solo quando l'utente lo dice.
 - Niente sottotitoli o testi superflui nell'interfaccia. Il tema scuro viene prima del chiaro.
 - Le giustificazioni si gestiscono in Assenze; in Agenda c'è solo il pulsante Giustifica sulle singole assenze.
 
 - **IPA: manda sempre il link DIRETTO all'artifact**, non la pagina del run:
   `https://github.com/omega-lzk/chalk/actions/runs/<run_id>/artifacts/<artifact_id>`
-  (ricavalo con `actions_list` → `list_workflow_run_artifacts`).
+  (ricavalo con `gh api repos/omega-lzk/chalk/actions/runs/<run_id>/artifacts` oppure con `actions_list` → `list_workflow_run_artifacts`).
 - **Mac per ora intatto**: le novità sono per iOS e iPadOS, dentro `#if os(iOS)`. Non cambiare comportamento o aspetto su Mac.
 - Prima di dire "caricato", controlla che il push sia riuscito (`git status -sb` senza commit in sospeso).
 
 ## Compilare e verificare
 
-- Nelle sessioni cloud non ci sono Swift né Xcode: si verifica solo con la CI su GitHub (macOS).
+- Sul Mac dell'utente ci sono Swift e Xcode: `swift test --package-path ClasseVivaKit`, `xcodebuild … -destination 'generic/platform=iOS Simulator'`
+  e `scripts/build-app.sh`. Nelle sessioni cloud no: si verifica solo con la CI su GitHub (macOS).
 - Le workflow partono da sole solo su `main`; sugli altri branch si lanciano a mano (`workflow_dispatch`):
   - `ipa.yml`: IPA non firmato, ~1 minuto. È anche il controllo più veloce che il codice iOS compili.
-  - `ci.yml`: test di ClasseVivaKit, build macOS e iOS, autotest su iPhone simulato (~15 minuti).
+  - `ci.yml`: test di ClasseVivaKit, build macOS e iOS, autotest su iPhone simulato (~15 minuti). L'autotest è instabile:
+    sui Mac virtuali il primo disegno supera a volte il limite di 1 secondo, anche su `main` e senza modifiche all'interfaccia.
+  - Release: `ipa.yml` con "Pubblica" crea la release `b<run>` nelle Releases di questo repository (`docs/pubblicazione.md`);
+    l'app controlla da lì le versioni nuove (`UpdateChecker`).
 - I file nuovi in `ClasseViva/` entrano da soli nel progetto Xcode (gruppi sincronizzati con il file system).
 - La logica testabile va in `ClasseVivaKit` (Swift Testing); il target dell'app non ha test.
 
@@ -36,6 +44,11 @@ Si parla in italiano.
   `ClasseVivaKit/.../Insights/SchoolDays.swift`, `PullMenuTracker.swift`. Spec e piano in `docs/superpowers/`.
 - **Orario**: PDF della circolare "orari" più recente in bacheca (allegato "…Classi…"); la classe viene dal `classDesc`
   di agenda/lezioni dello studente ("4C INFORMATICA" → "4C"). Quindi ogni studente vede la sua classe.
+- **Compiti assegnati**: stanno in `homeworks` (non in `agenda/all`), si trasformano in eventi AGHW nel giorno di scadenza e finiscono
+  in Agenda e Oggi/Domani su iOS e iPadOS (`ClasseVivaClient.homework`, `HomeworkItem`).
+- **Ore di assenza**: il numero mostrato è quello ufficiale della scheda Sintetica (`docs/sintetica-ore-assenza.md`); la ricostruzione
+  (`AbsenceStats`) resta nel pacchetto ma non è usata dall'interfaccia. In Assenze (iOS) i riquadri aprono l'elenco per tipo.
+- **Google**: un solo token per Classroom e Calendar (`GoogleLoginOutcome`); Google Calendar solo su iOS e iPadOS.
 - **Aggiornamenti**: all'apertura, al ritorno nell'app dopo più di 10 minuti, a mano; in background su iOS non prima di 2 ore
   (su Mac ogni 30 minuti).
 

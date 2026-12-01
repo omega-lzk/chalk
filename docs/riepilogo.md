@@ -1,10 +1,13 @@
 # Riepilogo del progetto: Chalk per iPhone, iPad e Mac
 
-Repository `omega-lzk/chalk`. Si lavora su `main`.
+Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**; i nomi interni del progetto e dei moduli (ClasseViva, ClasseVivaKit, Bundle ID `me.eurus.newreg`) sono rimasti quelli di prima.
 
-- **Prima fase:** branch `main-1zi8sm`, unito a `main` con la PR #1 (37 commit, 56 file).
-- **Seconda fase (27 novembre 2026):** Oggi/Domani con il menu a tendina, Giustifica in Agenda e altro, unito con la PR #2.
-- **Pulizia:** la storia di `main` è stata riscritta con tutti i commit a nome di Massimo Jan Conte, senza righe Co-Authored-By. I vecchi branch di lavoro sono stati cancellati.
+- **Prima fase:** ramo `main-1zi8sm`, unito a `main` con la PR #1 (37 commit, 56 file).
+- **Seconda fase (27 novembre 2026):** Oggi/Domani con il menu a tendina, Giustifica in Agenda e altro (PR #2).
+- **Fine novembre 2026:** routing dei modelli (PR #3), napkin e ponytail (#4), ore di assenza ufficiali, notifiche, widget e segnalazioni (#5), Google Calendar (#6), compiti assegnati e grafico della media (#7).
+- **Verso il primo release (inizio dicembre 2026):** licenza MIT e pulizia dei dati personali (#8), nome Chalk ed eventi del weekend (#9), elenchi delle assenze per tipo e controllo versione dalle release di GitHub (#10), README per gli studenti e documenti aggiornati (#11).
+- **Storia pulita:** la cronologia di `main` è stata riscritta: tutti i commit sono a nome di Massimo Jan Conte con l'email noreply di GitHub, senza righe di attribuzione. I rami di lavoro già uniti si cancellano.
+- Si lavora su **rami e pull request**: `main` non si tocca direttamente.
 
 ---
 
@@ -69,7 +72,7 @@ Repository `omega-lzk/chalk`. Si lavora su `main`.
 ### Google Calendar (iPhone e iPad)
 - Nella **configurazione iniziale** si sceglie dove salvare gli eventi: *Calendario di sistema* (come prima) oppure *Google Calendar*. Si può cambiare in Impostazioni › Calendario.
 - Con Google: Client ID (stessa guida di Classroom, più "attiva Google Calendar API") → "Accedi con Google" → "Sincronizza e inizia". Non chiede il permesso del Calendario di sistema.
-- L'app crea su Google due calendari, **"ClasseViva – Agenda"** e **"ClasseViva – Compiti"**, con gli stessi eventi e avvisi. Non tocca mai gli altri tuoi calendari né gli eventi che non ha creato lei.
+- L'app crea su Google due calendari, **"Chalk – Agenda"** e **"Chalk – Compiti"**, con gli stessi eventi e avvisi. Non tocca mai gli altri tuoi calendari né gli eventi che non ha creato lei.
 - **Un solo accesso Google** per Classroom e Calendario: serve lo stesso account. Per cambiarlo si scollegano prima le due funzioni in Impostazioni.
 - Cambiando posto, i calendari si tolgono dal vecchio solo dopo che il nuovo ha sincronizzato. "Esci e rimuovi i calendari" li toglie anche da Google (cancella il calendario intero, eventi aggiunti a mano compresi, come su Apple).
 - Il Mac non cambia. Spec e piano in `docs/superpowers/`.
@@ -86,7 +89,7 @@ Repository `omega-lzk/chalk`. Si lavora su `main`.
   - firme doppie unite in una riga, ore consecutive unite in un blocco.
 - Le **ore non firmate compaiono in grigio**, prese dall'orario: da oggi in poi, e nei giorni passati che hanno almeno una firma.
 - Sulle assenze da giustificare (o rifiutate) c'è il pulsante **Giustifica**, che apre la stessa schermata di Assenze. Sulle altre si vede lo stato: in attesa, giustificata o rifiutata.
-- Sotto ci sono i **compiti**: verifiche, compiti assegnati, annotazioni e consegne di Classroom.
+- Sotto ci sono i **compiti**: verifiche, compiti assegnati (letti da `homeworks`, con scadenza nel giorno indicato), annotazioni e consegne di Classroom.
 - Le **ore di sostegno** sono nascoste, a meno che le attivi nelle Impostazioni.
 
 ### Classroom
@@ -101,13 +104,15 @@ Repository `omega-lzk/chalk`. Si lavora su `main`.
   - **colore:** rosso sotto il 5, giallo per i voti che iniziano per 5, verde dal 6 in su; se la media vera è sotto il 6, l'anello resta giallo anche quando il numero mostrato è 6.
 - **Religione è sempre esclusa.**
 - **TPSIT** è una materia sola: il nome lungo del registro ora viene riconosciuto.
+- **Grafico della media generale**: su iPhone e iPad è una linea continua senza i punti (sul Mac restano), che segue l'andamento delle medie delle materie.
 
 ### Assenze e libretto web
 - **Monte ore fisso** (regolamento del Volterra, uguale per tutte le classi): **1056, massimo 264** per chi frequenta religione; **1024, massimo 256** per chi esce durante l'ora. Niente calcolo dall'orario, niente 33 ore per le seconde, niente valore personalizzato (`AnnualHours`).
-- **Ore di assenza sull'orario, con tetto per giorno**: se il giorno è nell'orario il conto non supera le ore dell'orario di quel giorno (senza la religione per chi esce). Assenza intera = tutte le ore del giorno; entrata alla Nª = ore prima della Nª, almeno 1 (l'ingresso dopo le 8:30 fa perdere la 1ª ora); uscita dalla Nª = ore dalla Nª in poi; il numero del registro (`evtValue`) vale se è dentro le ore del giorno. Le firme non aggiungono ore. Giorno fuori orario: stima prudente con "~" su iPhone e iPad. Dettagli storici in `docs/superpowers/specs/2026-11-28-monte-ore-e-assenze-design.md` (superata sul monte ore).
+- **Ore di assenza ufficiali**: il numero mostrato è il totale letto dalla scheda Sintetica del registro web (`docs/sintetica-ore-assenza.md`), con percentuale e limite dell'utente; mai una stima, mai 0 se la pagina non risponde (resta l'ultimo valore, con la data). Non si legge con l'account genitore. La ricostruzione delle ore dall'orario (`AbsenceStats`, tetto per giorno, stima prudente) è rimasta in `ClasseVivaKit` con i suoi test ma non è più mostrata. Dettagli storici in `docs/superpowers/specs/2026-11-28-monte-ore-e-assenze-design.md` (superata sul monte ore).
 - **Religione**: la domanda "Esci da scuola durante l'ora di religione?" (Sì/No) si fa una volta sola nell'onboarding su iPhone e iPad (chiave `religionAsked`), non è più nelle Impostazioni; senza risposta vale No. Con "Sì" l'ora di religione è esclusa dai conteggi, ma solo quando è davvero religione.
 - **Libretto web**, nel menu Assenze (e il pulsante Giustifica in Agenda):
-  - giustificazioni anche in anticipo, con il tasto +;
+  - giustificazioni anche in anticipo, con il pulsante **Nuova giustificazione**: su iPhone e iPad è una bolla in basso al centro, sopra la barra delle schede; su Mac sta nella barra degli strumenti;
+  - su iPhone e iPad i riquadri Assenze, Ritardi e Uscite aprono l'elenco di quel tipo, con la bolla di stato e il tasto Giustifica per quelli mancanti;
   - elenco delle giustificazioni, con la possibilità di ritirarle;
   - accesso con la **CIE** o con l'**account genitore**. La scheda per sceglierli compare solo se con le credenziali da studente il libretto non funziona.
 - La giustificazione si invia **senza la seconda conferma**.
@@ -160,7 +165,7 @@ Repository `omega-lzk/chalk`. Si lavora su `main`.
 
 ## 5. Altro
 
-- Lo **showcase PDF** per i compagni è stato aggiornato: 8 pagine, screenshot in scuro, nuove funzioni e istruzioni di installazione.
+- **Licenza MIT**, repository pubblico e `README.md` scritto per gli studenti (installazione, privacy, limiti noti). Le release si pubblicano nelle Releases di GitHub: `docs/pubblicazione.md`.
 - I **plugin superpowers e ponytail** sono dichiarati in `.claude/settings.json` e si attivano in ogni sessione sul progetto.
 - La skill **napkin** (`.claude/skills/napkin/`) tiene in `.claude/napkin.md` un promemoria degli errori da non ripetere.
 - **`CLAUDE.md`** raccoglie le regole e le decisioni prese, perché l'assistente non ricorda le sessioni precedenti.
@@ -177,7 +182,7 @@ Queste funzioni sono state costruite sulla documentazione non ufficiale delle AP
 - accesso al libretto con CIE e con l'account genitore;
 - ora di uscita presa dalla giustificazione;
 - media generale uguale a ClasseViva (6,18);
-- ore di assenza uguali al totale ufficiale (sito o coordinatore) e significato di `evtHPos`/`evtValue` (vedi la spec del monte ore);
+- controllo versione con una release vera: la prima release deve far comparire "Versione … disponibile" su un'app con build più vecchia;
 - Google Classroom;
 - Google Calendar: scelta nella configurazione iniziale con login Google, creazione dei due calendari, seconda sincronizzazione senza duplicati, cambio di posto, "Esci e rimuovi i calendari";
 - **permessi in Google Cloud Console**: `calendar.app.created` e `calendar.calendarlist.readonly` (nomi da verificare), e se `calendarList` elenca solo i calendari creati dall'app;
@@ -197,4 +202,5 @@ Queste funzioni sono state costruite sulla documentazione non ufficiale delle AP
 - Il libretto web supporta sia la CIE sia l'account genitore.
 - **Il tema scuro viene prima del chiaro.**
 - Il **Mac per ora non si tocca**: le novità sono per iPhone e iPad.
+- Si lavora su rami e PR; il nome dell'app nell'interfaccia è **Chalk**, "ClasseViva" indica solo il registro.
 - Quando c'è un IPA nuovo, va mandato il **link diretto all'artifact**.
