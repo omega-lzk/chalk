@@ -28,12 +28,15 @@ Gruppo Spaggiari Parma né a Google. "ClasseViva" è un marchio di Spaggiari.
 
 ## Installare
 
-Serve un iPhone o iPad con **iOS / iPadOS 26**. L'app non è sull'App Store: si installa da un file `.ipa` con
-**SideStore**, **AltStore** o **Sideloadly**, che lo firmano con il tuo Apple ID.
+Serve un iPhone o iPad con **iOS / iPadOS 26**. L'app non è sull'App Store: si installa da un file `.ipa`, firmato
+con il tuo Apple ID da uno di questi strumenti (scegli quello che preferisci, ognuno ha le sue istruzioni):
 
-1. Scarica l'ultimo `ClasseViva.ipa` da
-   [Releases](https://github.com/omega-lzk/chalk/releases/latest).
-2. Installalo con SideStore, AltStore o Sideloadly (seguendo le loro istruzioni).
+- **SideStore**
+- **AltStore**
+- **Sideloadly**
+
+1. Scarica l'ultimo `ClasseViva.ipa` da [Releases](https://github.com/omega-lzk/chalk/releases/latest).
+2. Installalo con lo strumento che hai scelto.
 3. Con un Apple ID gratuito l'app scade dopo **7 giorni** e va reinstallata o rinnovata dallo stesso strumento: i
    dati restano.
 
