@@ -3,14 +3,13 @@ name: IPA
 # IPA non firmato per iPhone/iPad (da installare con Sideloadly o AltStore).
 # Parte a mano (Actions › IPA › Run workflow) oppure con "[ipa]" nel messaggio del commit.
 # Il file si scarica dalla pagina del run, sezione Artifacts.
-# Il numero di build dell'app è il numero del run. Con "pubblica" l'IPA va anche nel repository pubblico
-# omega-lzk/classeviva-app (Releases + source.json per SideStore/AltStore): serve il secret RELEASE_TOKEN,
-# vedi docs/pubblicazione.md.
+# Il numero di build dell'app è il numero del run. Con "pubblica" l'IPA va anche nelle Releases di questo
+# repository (tag b<numero>): l'app controlla da lì se c'è una versione nuova. Non serve nessun token a parte.
 on:
   workflow_dispatch:
     inputs:
       pubblica:
-        description: "Pubblica per i compagni (omega-lzk/classeviva-app)"
+        description: "Pubblica una release su GitHub per i compagni"
         type: boolean
         default: false
       note:
@@ -19,6 +18,9 @@ on:
         default: ""
   push:
     branches: [main]
+
+permissions:
+  contents: write
 
 # Niente cancel-in-progress: un push senza [ipa] (job saltato) non deve annullare un IPA in costruzione.
 concurrency:
@@ -53,34 +55,17 @@ jobs:
       - name: Pubblica per i compagni
         if: github.event_name == 'workflow_dispatch' && inputs.pubblica
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           NOTE: ${{ inputs.note }}
           RUN_NUMBER: ${{ github.run_number }}
-          PUBLIC_REPO: omega-lzk/classeviva-app
         run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::Secret RELEASE_TOKEN assente: IPA non pubblicato (vedi docs/pubblicazione.md)."
-            exit 0
-          fi
           IPA=build/ClasseViva.ipa
           TAG="b${RUN_NUMBER}"
           unzip -p "$IPA" Payload/ClasseViva.app/Info.plist > build/Info.plist
           VERSION=$(plutil -extract CFBundleShortVersionString raw build/Info.plist)
-          SIZE=$(stat -f%z "$IPA")
-          SHA=$(shasum -a 256 "$IPA" | cut -d' ' -f1)
-          DATE=$(date -u +%Y-%m-%d)
           NOTES="${NOTE:-Versione $VERSION ($RUN_NUMBER)}"
-
-          gh release create "$TAG" "$IPA" --repo "$PUBLIC_REPO" \
-            --title "ClasseViva $VERSION ($RUN_NUMBER)" --notes "$NOTES"
-          URL="https://github.com/$PUBLIC_REPO/releases/download/$TAG/ClasseViva.ipa"
-
-          git clone -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${PUBLIC_REPO}.git" build/public
-          [ -f build/public/icon.png ] || cp ClasseViva/Assets.xcassets/AppIcon.appiconset/icon_ios_1024.png build/public/icon.png
-          scripts/update-source.sh build/public/source.json "$VERSION" "$RUN_NUMBER" "$DATE" "$SIZE" "$SHA" "$URL" "$NOTES"
-          cd build/public
-          git add source.json icon.png
-          git -c user.name="CI" -c user.email="ci@users.noreply.github.com" commit -qm "ClasseViva $VERSION ($RUN_NUMBER)"
-          git push -q origin HEAD:main
-          echo "### Pubblicata ClasseViva $VERSION ($RUN_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
+          gh release create "$TAG" "$IPA" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Chalk $VERSION ($RUN_NUMBER)" --notes "$NOTES"
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/ClasseViva.ipa"
+          echo "### Pubblicata Chalk $VERSION ($RUN_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
           echo "$URL" >> "$GITHUB_STEP_SUMMARY"

@@ -148,7 +148,7 @@ Repository `omega-lzk/chalk`. Si lavora su `main`.
   commit, modello, iOS, stato, ultime 100 righe del registro), Invia e Copia. Niente nome, scuola, classe, voti, ID.
 - I log passano dal `Redactor` (ID, email, token → `•`/`#`) e su iOS finiscono anche in un registro circolare
   (300 righe, 7 giorni).
-- **Versione nuova:** l'app legge `source.json` del repository pubblico `omega-lzk/classeviva-app` al massimo una volta
+- **Versione nuova:** l'app legge l'ultima release di GitHub del repository (`omega-lzk/chalk`) al massimo una volta
   al giorno; riga "Versione … disponibile" nelle Impostazioni e pallino sull'ingranaggio. Build = numero del run.
   Come pubblicare: `docs/pubblicazione.md`.
 
