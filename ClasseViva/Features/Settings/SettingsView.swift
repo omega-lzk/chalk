@@ -452,9 +452,6 @@ private struct AccountSettings: View {
                     .onChange(of: opensAtLogin) { state.opensAtLogin = opensAtLogin }
                 Text("Chiudendo la finestra l'app resta attiva e aggiorna il Calendario ogni 30 minuti.")
                     .font(.caption).foregroundStyle(.secondary)
-                #else
-                Text("L'app si aggiorna quando la apri e, in background, quando iOS lo consente (di solito ogni qualche ora). Serve “Aggiornamento app in background” attivo.")
-                    .font(.caption).foregroundStyle(.secondary)
                 #endif
             }
             Section {
