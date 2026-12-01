@@ -113,25 +113,15 @@ se `isJustified == false`. Si può giustificare dall'app (`canJustify`) se la sc
 (`LibrettoConfig.allows`) e l'evento è da giustificare o rifiutato. Una giustificazione inviata risulta "approvata" quando
 l'evento corrispondente risulta giustificato.
 
-### Ricostruzione delle ore (`AbsenceStats`, non più mostrata)
+### Ricostruzione delle ore: rimossa
 
-Il pacchetto conserva la ricostruzione delle ore dall'orario e dai campi `evtHPos`/`evtValue`, con i suoi test (nell'app
-è usata solo la costante `limitRatio` = 0,25). Regole, per non perderle:
-
-- **Tetto per giorno**: se il giorno è nell'orario, il conto non supera le ore dell'orario di quel giorno (senza le ore di
-  sola religione per chi esce); le firme non aggiungono mai ore fuori dall'orario.
-- **Assenza** (ABA0): tutte le ore del giorno. **Entrata in ritardo** (ABR0, dopo le 8:30): perde solo la 1ª ora
-  (almeno 1); con `evtValue` maggiore, vale `evtValue` entro le ore del giorno. **Uscita** (ABU0) dalla Nª ora: le ore
-  dalla Nª in poi, con `evtValue` il maggiore. **Ritardo breve** (ABR1): nessuna ora. Senza ora né numero: le ore del giorno
-  meno una.
-- **Giorno fuori orario**: stima prudente, sempre segnata come stimata (`~`): per l'assenza l'unione delle ore firmate
-  quel giorno e negli altri giorni uguali della settimana, almeno la media giornaliera dell'orario per eccesso (7 senza
-  orario); per entrate e uscite mai meno del conteggio del commit 09d7403 (`LegacyAbsenceCount`, da non modificare per
-  togliere ore).
-- **Ore svolte** (`heldHours`): posizioni orarie distinte firmate, una sola volta anche con più docenti.
-
-Il significato esatto di `evtHPos` ed `evtValue` per l'entrata e l'uscita non è confermato dal registro: per questo la
-ricostruzione è stata sostituita dal numero ufficiale.
+Prima del numero ufficiale l'app ricostruiva le ore dall'orario e dai campi `evtHPos` ed `evtValue` (`AbsenceStats`, con
+`LegacyAbsenceCount` come minimo di prudenza). Il significato di quei campi per entrate e uscite non si è potuto
+confermare con il registro, quindi la ricostruzione è stata sostituita dal totale ufficiale e poi **tolta dal codice**.
+Chi ne avesse bisogno la trova nella storia, fino al commit `4e700a6` (`Insights/AbsenceStats.swift` e
+`LegacyAbsenceCount.swift`, con i test in `AbsenceHoursTests`); la spiegazione delle regole è in
+`docs/superpowers/specs/2026-11-28-monte-ore-e-assenze-design.md`. Senza il numero ufficiale (account genitore, pagina
+che non risponde) l'app dice "non disponibile": non fa stime.
 
 ## 5. Orario dal PDF
 

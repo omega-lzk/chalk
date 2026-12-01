@@ -24,11 +24,11 @@ Chalk è un'app SwiftUI per macOS 26 e iOS/iPadOS 26. Tre parti:
 | Parte | Cartella | Cosa è |
 |---|---|---|
 | **App** | `ClasseViva/` (26 file, circa 7400 righe) | Viste, stato (`AppState`), design system. Le differenze Mac/iOS sono in `#if os(...)` |
-| **Pacchetto** | `ClasseVivaKit/` (44 file, circa 5900 righe, più 3100 di test) | Tutta la logica: client di rete, modelli, regole di calcolo, sincronizzazioni, persistenza |
+| **Pacchetto** | `ClasseVivaKit/` (42 file, circa 5600 righe, più 2600 di test) | Tutta la logica: client di rete, modelli, regole di calcolo, sincronizzazioni, persistenza |
 | **Widget** | `ClasseVivaWidget/` (3 file) | Il widget Oggi/Domani, solo iOS e iPadOS |
 
 Il pacchetto non dipende dall'app. L'app dipende dal pacchetto, ed è l'unico punto che tocca l'interfaccia. Il target
-dell'app non ha test: la logica che si vuole provare va nel pacchetto (Swift Testing, 242 test in 34 suite).
+dell'app non ha test: la logica che si vuole provare va nel pacchetto (Swift Testing, 213 test in 33 suite).
 
 Il `Package.swift` nella radice serve solo a `scripts/build-app.sh` (compilare il Mac senza Xcode); si lavora con
 `ClasseViva.xcodeproj`, dove i file nuovi in `ClasseViva/` entrano da soli (gruppi sincronizzati con il file system).

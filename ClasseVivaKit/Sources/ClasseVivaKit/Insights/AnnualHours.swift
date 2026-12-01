@@ -38,6 +38,8 @@ extension Timetable {
 /// - Chi frequenta religione: monte ore 1056, massimo 264 ore di assenza (25%).
 /// - Chi esce durante religione: monte ore 1024, massimo 256 ore di assenza.
 public enum AnnualHours {
+    /// Oltre il 25% del monte ore l'anno non è valido (salvo deroghe).
+    public static let limitRatio = 0.25
     public static let attending = 1056
     public static let leavingReligion = 1024
 
@@ -47,6 +49,6 @@ public enum AnnualHours {
 
     /// Ore di assenza massime: 25% del monte ore, troncato (264 e 256).
     public static func maxAbsentHours(leavingReligion leaving: Bool) -> Int {
-        Int((Double(total(leavingReligion: leaving)) * AbsenceStats.limitRatio).rounded(.down))
+        Int((Double(total(leavingReligion: leaving)) * limitRatio).rounded(.down))
     }
 }

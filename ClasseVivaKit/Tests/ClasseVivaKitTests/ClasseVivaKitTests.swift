@@ -186,7 +186,7 @@ struct SyncPlannerTests {
     }
 }
 
-@Suite("Orario, materie e assenze")
+@Suite("Orario e materie")
 struct InsightsTests {
     /// Orario minimo della 4C: lunedì 1ª Lab. informatica, 2ª Storia, 3ª Italiano.
     let timetable = Timetable(className: "4C", title: "Orario", slots: [
@@ -230,52 +230,6 @@ struct InsightsTests {
                                             begin: "2026-09-17T00:00:00+02:00", fullDay: true)) == "Italiano")
         #expect(resolver.subject(for: event("x", author: "SCONOSCIUTO", begin: "2026-09-17T00:00:00+02:00", fullDay: true)) == nil)
     }
-
-    @Test func absenceHours() throws {
-        let absences = try fixture("absences", as: AbsencesEnvelope.self).events // ABA0 il 3/10, ABR0 il 7/10 alla 2ª
-        func lesson(_ id: Int, _ date: String, _ hour: Int, _ duration: Int = 1) -> Lesson {
-            Lesson(evtId: id, evtDate: date, classDesc: nil, evtCode: "LSF0", evtHPos: hour, evtDuration: duration,
-                   authorName: nil, subjectId: nil, subjectDesc: nil, lessonType: nil, lessonArg: nil)
-        }
-        let lessons = [
-            lesson(1, "2025-10-03", 1), lesson(2, "2025-10-03", 2, 2), lesson(3, "2025-10-03", 2), // sostegno: stessa ora
-            lesson(4, "2025-10-07", 1), lesson(5, "2025-10-07", 2), lesson(6, "2025-10-07", 3)
-        ]
-        let stats = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable)
-        #expect(stats.heldHours == 6)
-        #expect(stats.hoursByAbsence[11] == 3) // tutto il giorno
-        // Entrata alla 2ª senza evtValue, martedì con 1ª e 2ª nell'orario: le ore dell'orario prima della 2ª, 1 (prima 2:
-        // si contava anche la 2ª). Stimata perché manca evtValue.
-        #expect(stats.hoursByAbsence[12] == 1)
-        // Il venerdì 3/10 non è nell'orario del test: l'assenza intera è una stima prudente (giorno fuori orario).
-        #expect(stats.estimatedAbsences == [11, 12])
-        #expect(stats.absentHours == 4) // prima 5
-        // Monte ore fisso del regolamento, qualunque sia l'orario.
-        #expect(stats.annualHours == 1056)
-        #expect(stats.maxAbsentHours == 264)
-        #expect(stats.ratioOfAnnual.map { ($0 * 1000).rounded(.down) } == 3) // 4/1056 = 0,38 % (prima 5/1056: 4)
-        // Esce durante l'IRC: il regolamento fissa il limite a 256 ore.
-        let leavingIRC = AbsenceStats(absences: absences, lessons: lessons, timetable: timetable, excludingReligion: true)
-        #expect(leavingIRC.annualHours == 1024)
-        #expect(leavingIRC.maxAbsentHours == 256)
-    }
-
-    /// Chi esce durante l'IRC: l'ora di religione non è né svolta né persa.
-    @Test func religionHoursForStudentsLeaving() {
-        func lesson(_ id: Int, _ date: String, _ hour: Int, _ subject: String) -> Lesson {
-            Lesson(evtId: id, evtDate: date, classDesc: nil, evtCode: "LSF0", evtHPos: hour, evtDuration: 1,
-                   authorName: nil, subjectId: nil, subjectDesc: subject, lessonType: nil, lessonArg: nil)
-        }
-        let lessons = [lesson(1, "2025-10-03", 1, "MATEMATICA"), lesson(2, "2025-10-03", 2, "RELIGIONE CATTOLICA"),
-                       lesson(3, "2025-10-03", 3, "STORIA")]
-        let json = #"[{"evtId":11,"evtCode":"ABA0","evtDate":"2025-10-03","isJustified":true}]"#
-        let absences = try! JSONDecoder().decode([Absence].self, from: Data(json.utf8))
-        let attends = AbsenceStats(absences: absences, lessons: lessons, timetable: nil)
-        #expect(attends.absentHours == 3)
-        let leaving = AbsenceStats(absences: absences, lessons: lessons, timetable: nil, excludingReligion: true)
-        #expect(leaving.absentHours == 2)
-        #expect(leaving.heldHours == 2)
-    }
 }
 
 @Suite("Dati demo")
@@ -302,14 +256,6 @@ struct DemoDataTests {
         let resolver = SubjectResolver(timetable: snapshot.timetable, lessons: snapshot.yearLessons)
         let verifica = try #require(snapshot.agenda.first { $0.text.hasPrefix("Verifica scritta") })
         #expect(resolver.subject(for: verifica) == "Matematica")
-    }
-
-    @Test func absenceHoursFromDemo() {
-        let now = CVDate.dateTime("2026-11-20T10:00:00+01:00")!
-        let snapshot = DemoData.snapshot(now: now)
-        let stats = AbsenceStats(absences: snapshot.absences, lessons: snapshot.yearLessons, timetable: snapshot.timetable)
-        #expect(stats.heldHours > 0)
-        #expect(stats.absentHours > 0)
     }
 }
 
