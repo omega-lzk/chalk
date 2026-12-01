@@ -33,7 +33,6 @@ extension Absence.Kind {
 
 struct AbsencesView: View {
     @Environment(AppState.self) private var state
-    @Environment(\.isCompact) private var isCompact
     @State private var justifying: Absence?
     @State private var creating = false
     @State private var cieLogin = false
@@ -95,6 +94,7 @@ struct AbsencesView: View {
         }
         .navigationTitle("Assenze")
         .task { await state.loadLibretto() }
+        #if os(macOS)
         .toolbar {
             if state.canCreateJustifications {
                 ToolbarItem(placement: .primaryAction) {
@@ -103,6 +103,22 @@ struct AbsencesView: View {
                 }
             }
         }
+        #else
+        // Su iPhone e iPad il pulsante sta in basso al centro, sopra la barra delle schede.
+        .safeAreaInset(edge: .bottom) {
+            if state.canCreateJustifications {
+                Button { creating = true } label: {
+                    Label("Nuova giustificazione", systemImage: "plus")
+                        .font(.headline)
+                        .padding(.horizontal, 6)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(Palette.warning)
+                .controlSize(.large)
+                .padding(.bottom, 8)
+            }
+        }
+        #endif
         .sheet(item: $justifying) { absence in
             JustifySheet(absence: absence)
         }
@@ -134,16 +150,39 @@ struct AbsencesView: View {
     }
 
     private func tile(_ count: Int, _ label: String, kind: Absence.Kind) -> some View {
-        Card(tint: kind.tint) {
+        let card = Card(tint: kind.tint) {
             VStack(alignment: .leading, spacing: 4) {
                 Image(systemName: kind.symbol).foregroundStyle(kind.tint)
                 Text("\(count)").font(.system(size: 30, weight: .bold, design: .rounded))
                 Text(label).font(.caption).foregroundStyle(.secondary)
             }
         }
+        #if os(iOS)
+        // Su iPhone e iPad il riquadro apre l'elenco di quel tipo di evento, con lo stato e il tasto Giustifica.
+        return NavigationLink {
+            AbsenceListView(kinds: kind == .delay ? [.delay, .shortDelay] : [kind], title: kind.listTitle)
+        } label: {
+            card
+        }
+        .buttonStyle(.plain)
+        #else
+        return card
+        #endif
     }
 
     private func row(_ absence: Absence) -> some View {
+        AbsenceRow(absence: absence) { justifying = $0 }
+    }
+}
+
+/// Un evento (assenza, ritardo o uscita) con lo stato della giustificazione o il tasto Giustifica.
+struct AbsenceRow: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.isCompact) private var isCompact
+    let absence: Absence
+    let justify: (Absence) -> Void
+
+    var body: some View {
         HStack(spacing: 14) {
             Image(systemName: absence.kind.symbol)
                 .foregroundStyle(absence.kind.tint)
@@ -153,15 +192,15 @@ struct AbsencesView: View {
                 Text(absence.kind.title).font(.headline)
                 Text(absence.date.map(Fmt.long) ?? absence.evtDate).font(.caption).foregroundStyle(.secondary)
                 // Su iPhone lo stato va sotto la data, altrimenti la riga non entra.
-                if isCompact { justification(absence).padding(.top, 2) }
+                if isCompact { justification.padding(.top, 2) }
             }
             Spacer()
-            if !isCompact { justification(absence) }
+            if !isCompact { justification }
         }
         .padding(12)
     }
 
-    @ViewBuilder private func justification(_ absence: Absence) -> some View {
+    @ViewBuilder private var justification: some View {
         switch state.justificationState(absence) {
         case .justified:
             Pill(text: absence.justifReasonDesc?.capitalizedFirst ?? "Giustificata", tint: Palette.positive)
@@ -170,18 +209,30 @@ struct AbsencesView: View {
         case .rejected(let reason):
             HStack(spacing: 6) {
                 Pill(text: "Rifiutata", tint: Palette.negative).help(reason ?? "")
-                if state.canJustify(absence) { justifyButton(absence) }
+                if state.canJustify(absence) { justifyButton }
             }
         case .toJustify:
-            if state.canJustify(absence) { justifyButton(absence) } else { Pill(text: "Da giustificare", tint: Palette.warning) }
+            if state.canJustify(absence) { justifyButton } else { Pill(text: "Da giustificare", tint: Palette.warning) }
         }
     }
 
-    private func justifyButton(_ absence: Absence) -> some View {
-        Button("Giustifica") { justifying = absence }
+    private var justifyButton: some View {
+        Button("Giustifica") { justify(absence) }
             .buttonStyle(.borderedProminent)
             .tint(Palette.warning)
             .controlSize(.small)
+    }
+}
+
+extension Absence.Kind {
+    /// Titolo della pagina con l'elenco di quel tipo di evento.
+    var listTitle: String {
+        switch self {
+        case .absence: "Assenze"
+        case .delay, .shortDelay: "Ritardi"
+        case .exit: "Uscite"
+        case .other: "Eventi"
+        }
     }
 }
 
