@@ -14,9 +14,9 @@ sincronizzazione con Calendario e Google Calendar, le giustificazioni dal libret
 | Misura | Valore |
 |---|---|
 | Codice dell'app | 26 file, circa 7400 righe |
-| Pacchetto `ClasseVivaKit` | 44 file, circa 5900 righe |
+| Pacchetto `ClasseVivaKit` | 42 file, circa 5600 righe |
 | Widget | 3 file, circa 350 righe |
-| Test | 242 test in 34 suite, circa 3100 righe (più di metà del codice del pacchetto) |
+| Test | 213 test in 33 suite, circa 2600 righe (quasi la metà del codice del pacchetto) |
 | Commit | circa 175, 11 pull request |
 | Server propri | nessuno: tutto gira sul dispositivo |
 | Dipendenze esterne | nessuna (solo framework di Apple) |
@@ -111,19 +111,16 @@ In ordine di quanto conviene affrontarlo.
    calendario.
 2. **Un errore su una richiesta obbligatoria ferma tutto l'aggiornamento.** Agenda, voti, assenze, bacheca e periodi fanno
    fallire `refresh()` se una sola non risponde. Una politica "aggiorna quello che si può" darebbe più dati utili.
-3. **Codice conservato ma non più usato.** `AbsenceStats` (di cui l'app usa solo `limitRatio`) e `LegacyAbsenceCount`
-   restano con i loro test per non perdere le regole: sono il pezzo più complesso del pacchetto e non servono a niente
-   nell'interfaccia. O si cancellano o si documenta perché restano.
-4. **Compilazione condizionale diffusa** (circa 100 `#if os(...)` nell'app): è il prezzo di tenere il Mac fermo. Se il Mac
+3. **Compilazione condizionale diffusa** (circa 100 `#if os(...)` nell'app): è il prezzo di tenere il Mac fermo. Se il Mac
    dovesse allinearsi, molti sparirebbero.
-5. **Duplicazioni nell'interfaccia**: `ClassroomSetupCard` e `GoogleCalendarLoginCard` sono quasi la stessa scheda, una
+4. **Duplicazioni nell'interfaccia**: `ClassroomSetupCard` e `GoogleCalendarLoginCard` sono quasi la stessa scheda, una
    per il Mac e una per iOS.
-6. **`try!` e simili**: pochi (4 nel pacchetto: espressioni regolari fisse e dati demo), accettabili, ma un errore
+5. **`try!` e simili**: pochi (4 nel pacchetto: espressioni regolari fisse e dati demo), accettabili, ma un errore
    lì chiuderebbe l'app.
-7. **Niente test del target dell'app.** Tutto ciò che sta nelle viste e in `AppState` è coperto solo dall'autotest della
+6. **Niente test del target dell'app.** Tutto ciò che sta nelle viste e in `AppState` è coperto solo dall'autotest della
    CI, che misura i blocchi dell'interfaccia e non la correttezza.
-8. **Stringhe in italiano scritte nel codice**, senza localizzazione. Va bene per l'uso previsto.
-9. **Nomi interni** (progetto, moduli, Bundle ID `me.eurus.newreg`) restano quelli di prima del nome Chalk. Cambiarli ora
+7. **Stringhe in italiano scritte nel codice**, senza localizzazione. Va bene per l'uso previsto.
+8. **Nomi interni** (progetto, moduli, Bundle ID `me.eurus.newreg`) restano quelli di prima del nome Chalk. Cambiarli ora
    non dà vantaggi agli utenti e costerebbe il Client ID di Google, l'App Group e i dati salvati.
 
 ### La CI
