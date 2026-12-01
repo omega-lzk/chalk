@@ -392,6 +392,8 @@ struct AnnotationRow: View {
     let event: AgendaEvent
     let subject: String?
     var showDate = false
+    /// "da sabato" quando l'evento è mostrato in un giorno diverso dal suo.
+    var from: String? = nil
 
     var body: some View {
         let tint = subject.map(Palette.subject) ?? event.category.tint
@@ -405,6 +407,9 @@ struct AnnotationRow: View {
                         .foregroundStyle(subject == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(tint))
                     if event.category == .test { Pill(text: "Verifica", tint: Palette.test) }
                     Spacer(minLength: 8)
+                    if let from {
+                        Text(from).font(.caption).foregroundStyle(.secondary).fixedSize()
+                    }
                     if showDate, let begin = event.begin {
                         Text(Fmt.relativeDay(begin)).font(.caption).foregroundStyle(.secondary)
                     } else if event.hasTime, let begin = event.begin {
