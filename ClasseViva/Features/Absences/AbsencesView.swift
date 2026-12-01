@@ -435,7 +435,7 @@ private struct HoursCard: View {
         ZStack {
             Circle().stroke(.quaternary, lineWidth: 12)
             Circle()
-                .trim(from: 0, to: min((ratio ?? 0) / AbsenceStats.limitRatio, 1))
+                .trim(from: 0, to: min((ratio ?? 0) / AnnualHours.limitRatio, 1))
                 .stroke(tint.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             VStack(spacing: 0) {
