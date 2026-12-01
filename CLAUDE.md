@@ -6,7 +6,8 @@ Si parla in italiano.
 
 ## Regole fisse
 
-- Risposte sempre in italiano. Riepilogo completo del progetto: `docs/riepilogo.md`.
+- Risposte sempre in italiano. Riepilogo completo del progetto: `docs/riepilogo.md`; documentazione tecnica (architettura, API,
+  classi, regole di calcolo, analisi): `docs/tecnica/`. Se cambi una regola o un'API, aggiorna anche quel file.
 - Commit a nome di **Massimo Jan Conte <121957438+omega-lzk@users.noreply.github.com>** (`git config user.name/user.email`), **senza righe
   Co-Authored-By o Claude-Session** e senza attribuzione a Claude nei commit e nelle PR.
 - **Nessun dato personale nel repository** (è pubblico): snapshot, PDF dell'orario, risposte grezze del server (`CLASSEVIVA_DUMP`), email personali.
@@ -47,7 +48,7 @@ Si parla in italiano.
 - **Compiti assegnati**: stanno in `homeworks` (non in `agenda/all`), si trasformano in eventi AGHW nel giorno di scadenza e finiscono
   in Agenda e Oggi/Domani su iOS e iPadOS (`ClasseVivaClient.homework`, `HomeworkItem`).
 - **Ore di assenza**: il numero mostrato è quello ufficiale della scheda Sintetica (`docs/sintetica-ore-assenza.md`); la ricostruzione
-  (`AbsenceStats`) resta nel pacchetto ma non è usata dall'interfaccia. In Assenze (iOS) i riquadri aprono l'elenco per tipo.
+  (`AbsenceStats`) resta nel pacchetto ma l'interfaccia ne usa solo `limitRatio`. In Assenze (iOS) i riquadri aprono l'elenco per tipo.
 - **Google**: un solo token per Classroom e Calendar (`GoogleLoginOutcome`); Google Calendar solo su iOS e iPadOS.
 - **Aggiornamenti**: all'apertura, al ritorno nell'app dopo più di 10 minuti, a mano; in background su iOS non prima di 2 ore
   (su Mac ogni 30 minuti).

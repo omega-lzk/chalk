@@ -86,7 +86,9 @@ Dall'app: Impostazioni › Segnala un problema. Oppure apri una
 
 ## Per chi sviluppa
 
-Licenza [MIT](LICENSE). La documentazione di progetto è in [`docs/`](docs/); il riepilogo è `docs/riepilogo.md`.
+Licenza [MIT](LICENSE). La documentazione di progetto è in [`docs/`](docs/): il riepilogo è `docs/riepilogo.md` e la
+**documentazione tecnica** (architettura, API di ClasseViva, classi e metodi, regole di calcolo, analisi del lavoro) è in
+[`docs/tecnica/`](docs/tecnica/README.md).
 
 ### Struttura
 
