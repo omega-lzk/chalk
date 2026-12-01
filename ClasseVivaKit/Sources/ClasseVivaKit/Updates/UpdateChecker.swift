@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Una versione pubblicata nel `source.json` del repository pubblico (formato SideStore/AltStore).
+/// Una versione pubblicata fra le release di GitHub del repository.
 public struct AvailableUpdate: Codable, Sendable, Equatable {
     public var version: String
     public var build: Int
@@ -22,35 +22,43 @@ public struct AvailableUpdate: Codable, Sendable, Equatable {
 
 /// Controlla se c'è una versione più recente: al massimo una volta ogni 24 ore, gli errori si ignorano.
 public enum UpdateChecker {
-    public static let sourceURL = URL(string: "https://raw.githubusercontent.com/omega-lzk/classeviva-app/main/source.json")!
+    /// L'ultima release del repository (le bozze e le pre-release non contano).
+    public static let releaseURL = URL(string: "https://api.github.com/repos/omega-lzk/chalk/releases/latest")!
     public static let interval: TimeInterval = 24 * 60 * 60
 
-    /// Il pezzo di `source.json` che serve: le versioni della prima app, dalla più recente.
-    struct Source: Decodable {
-        struct App: Decodable {
-            var versions: [Version]?
+    /// Il pezzo della release che serve. Il tag è `b<numero di build>` (come lo crea `ipa.yml`).
+    struct Release: Decodable {
+        struct Asset: Decodable {
+            var name: String
+            var browserDownloadURL: URL
+
+            enum CodingKeys: String, CodingKey { case name, browserDownloadURL = "browser_download_url" }
         }
 
-        struct Version: Decodable {
-            var version: String
-            var buildVersion: String?
-            var date: String?
-            var localizedDescription: String?
-            var downloadURL: URL
-        }
+        var tagName: String
+        var name: String?
+        var body: String?
+        var publishedAt: String?
+        var htmlURL: URL
+        var assets: [Asset]?
 
-        var apps: [App]
+        enum CodingKeys: String, CodingKey {
+            case tagName = "tag_name", name, body, publishedAt = "published_at", htmlURL = "html_url", assets
+        }
     }
 
-    /// L'ultima versione pubblicata. Si prende la prima app della fonte senza guardare il bundle ID,
-    /// perché SideStore e AltStore cambiano quello dell'app installata.
+    /// L'ultima versione pubblicata, dalla risposta di `releases/latest`. Il numero di build è nel tag ("b58");
+    /// la versione ("0.1.0") è la prima nel titolo della release; il link è quello dell'IPA, o della pagina della release.
     public static func latest(in data: Data) throws -> AvailableUpdate? {
-        let source = try JSONDecoder().decode(Source.self, from: data)
-        guard let first = source.apps.first?.versions?.first,
-              let build = first.buildVersion.flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }) else { return nil }
-        let notes = first.localizedDescription?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return AvailableUpdate(version: first.version, build: build, notes: notes?.isEmpty == true ? nil : notes,
-                               date: first.date, downloadURL: first.downloadURL)
+        let release = try JSONDecoder().decode(Release.self, from: data)
+        let tag = release.tagName.trimmingCharacters(in: .whitespaces)
+        guard let build = Int(tag.drop { !$0.isNumber }) else { return nil }
+        let version = release.name?.firstMatch(of: #/\d+(?:\.\d+)+/#).map { String($0.output) } ?? "\(build)"
+        let notes = release.body?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ipa = release.assets?.first { $0.name.lowercased().hasSuffix(".ipa") }?.browserDownloadURL
+        return AvailableUpdate(version: version, build: build, notes: notes?.isEmpty == true ? nil : notes,
+                               date: release.publishedAt.map { String($0.prefix(10)) },
+                               downloadURL: ipa ?? release.htmlURL)
     }
 
     /// L'aggiornamento da mostrare: solo se più recente della build installata e non ignorato.
@@ -65,10 +73,11 @@ public enum UpdateChecker {
         return now.timeIntervalSince(lastCheck) >= interval || now < lastCheck
     }
 
-    /// Scarica `source.json` (senza cache: raw.githubusercontent.com la tiene per qualche minuto comunque).
+    /// Chiede a GitHub l'ultima release (senza cache). Senza release (404) o con altri errori: nessun aggiornamento.
     public static func fetchLatest(session: URLSession = .shared) async throws -> AvailableUpdate? {
-        var request = URLRequest(url: sourceURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        var request = URLRequest(url: releaseURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("Chalk", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try latest(in: data)

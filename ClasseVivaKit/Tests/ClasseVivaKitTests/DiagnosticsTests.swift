@@ -133,39 +133,41 @@ struct DiagnosticReportTests {
 
 @Suite("Versione nuova")
 struct UpdateCheckerTests {
-    let source = Data("""
+    /// Risposta di `releases/latest` di GitHub (solo i campi che servono, valori inventati).
+    let release = Data("""
     {
-      "name": "ClasseViva",
-      "identifier": "me.eurus.newreg.source",
-      "sourceURL": "https://raw.githubusercontent.com/omega-lzk/classeviva-app/main/source.json",
-      "apps": [{
-        "name": "ClasseViva",
-        "bundleIdentifier": "me.eurus.newreg",
-        "developerName": "Massimo Jan Conte",
-        "iconURL": "https://raw.githubusercontent.com/omega-lzk/classeviva-app/main/icon.png",
-        "localizedDescription": "Registro ClasseViva",
-        "versions": [
-          {"version": "0.1.0", "buildVersion": "58", "date": "2026-11-28", "localizedDescription": "Segnala un problema",
-           "size": 1234, "sha256": "ab", "downloadURL": "https://github.com/omega-lzk/classeviva-app/releases/download/b58/ClasseViva.ipa",
-           "minOSVersion": "26.0"},
-          {"version": "0.1.0", "buildVersion": "57", "date": "2026-11-27",
-           "downloadURL": "https://github.com/omega-lzk/classeviva-app/releases/download/b57/ClasseViva.ipa"}
-        ]
-      }],
-      "news": []
+      "tag_name": "b58",
+      "name": "Chalk 0.1.0 (58)",
+      "body": "Segnala un problema",
+      "published_at": "2026-11-28T10:15:00Z",
+      "html_url": "https://github.com/omega-lzk/chalk/releases/tag/b58",
+      "draft": false,
+      "assets": [
+        {"name": "note.txt", "browser_download_url": "https://github.com/omega-lzk/chalk/releases/download/b58/note.txt"},
+        {"name": "ClasseViva.ipa", "browser_download_url": "https://github.com/omega-lzk/chalk/releases/download/b58/ClasseViva.ipa"}
+      ]
     }
     """.utf8)
 
-    @Test func readsFirstVersion() throws {
-        let latest = try #require(try UpdateChecker.latest(in: source))
+    @Test func readsLatestRelease() throws {
+        let latest = try #require(try UpdateChecker.latest(in: release))
         #expect(latest.version == "0.1.0")
         #expect(latest.build == 58)
         #expect(latest.notes == "Segnala un problema")
+        #expect(latest.date == "2026-11-28")
         #expect(latest.downloadURL.absoluteString.hasSuffix("/b58/ClasseViva.ipa"))
     }
 
+    @Test func withoutIPAFallsBackToReleasePage() throws {
+        let json = #"{"tag_name":"b59","name":"Chalk 0.1.0 (59)","body":"  ","html_url":"https://github.com/omega-lzk/chalk/releases/tag/b59","assets":[]}"#
+        let latest = try #require(try UpdateChecker.latest(in: Data(json.utf8)))
+        #expect(latest.build == 59)
+        #expect(latest.notes == nil)
+        #expect(latest.downloadURL.absoluteString.hasSuffix("/releases/tag/b59"))
+    }
+
     @Test func newerBuildOnly() throws {
-        let latest = try UpdateChecker.latest(in: source)
+        let latest = try UpdateChecker.latest(in: release)
         #expect(UpdateChecker.update(latest, currentBuild: 57, ignoredBuild: nil)?.build == 58)
         #expect(UpdateChecker.update(latest, currentBuild: 58, ignoredBuild: nil) == nil)
         #expect(UpdateChecker.update(latest, currentBuild: 60, ignoredBuild: nil) == nil)
@@ -173,15 +175,17 @@ struct UpdateCheckerTests {
     }
 
     @Test func ignoredVersionStaysHidden() throws {
-        let latest = try UpdateChecker.latest(in: source)
+        let latest = try UpdateChecker.latest(in: release)
         #expect(UpdateChecker.update(latest, currentBuild: 57, ignoredBuild: 58) == nil)
         #expect(UpdateChecker.update(latest, currentBuild: 57, ignoredBuild: 57)?.build == 58)
     }
 
-    @Test func emptyOrBrokenSource() throws {
-        #expect(try UpdateChecker.latest(in: Data(#"{"apps": [], "news": []}"#.utf8)) == nil)
-        #expect(try UpdateChecker.latest(in: Data(#"{"apps": [{"versions": []}]}"#.utf8)) == nil)
+    @Test func unusableRelease() throws {
+        // Un tag senza numero di build non è una nostra versione.
+        let json = #"{"tag_name":"prova","html_url":"https://github.com/omega-lzk/chalk/releases/tag/prova"}"#
+        #expect(try UpdateChecker.latest(in: Data(json.utf8)) == nil)
         #expect(throws: (any Error).self) { try UpdateChecker.latest(in: Data("<html>".utf8)) }
+        #expect(throws: (any Error).self) { try UpdateChecker.latest(in: Data(#"{"message":"Not Found"}"#.utf8)) }
     }
 
     @Test func checksAtMostOnceADay() {
