@@ -22,6 +22,7 @@ Si parla in italiano.
   `https://github.com/omega-lzk/chalk/actions/runs/<run_id>/artifacts/<artifact_id>`
   (ricavalo con `gh api repos/omega-lzk/chalk/actions/runs/<run_id>/artifacts` oppure con `actions_list` → `list_workflow_run_artifacts`).
 - **Mac per ora intatto**: le novità sono per iOS e iPadOS, dentro `#if os(iOS)`. Non cambiare comportamento o aspetto su Mac.
+- Non leggere mai per intero `ClasseViva/DesignSystem/DesignSystem.swift` (~600 righe): cercaci dentro o leggi solo le righe che servono.
 - Prima di dire "caricato", controlla che il push sia riuscito (`git status -sb` senza commit in sospeso).
 
 ## Compilare e verificare
