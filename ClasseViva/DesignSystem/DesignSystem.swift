@@ -691,3 +691,46 @@ extension InsettableShape {
         #endif
     }
 }
+
+extension View {
+    /// Vetro liquido su Apple; su Android un riquadro tinta unita.
+    func chalkGlass(cornerRadius: CGFloat, tint: Color? = nil) -> some View {
+        #if os(Android)
+        background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill((tint ?? Color.white).opacity(0.14)))
+        #else
+        glassEffect(tint.map { Glass.regular.tint($0) } ?? Glass.regular, in: .rect(cornerRadius: cornerRadius))
+        #endif
+    }
+
+    func chalkProminentButton() -> some View {
+        #if os(Android)
+        buttonStyle(.borderedProminent)
+        #else
+        buttonStyle(.glassProminent)
+        #endif
+    }
+
+    func chalkDefaultAction() -> some View {
+        #if os(Android)
+        self
+        #else
+        keyboardShortcut(.defaultAction)
+        #endif
+    }
+
+    func chalkBounceBasedOnSize() -> some View {
+        #if os(Android)
+        self
+        #else
+        scrollBounceBehavior(.basedOnSize)
+        #endif
+    }
+
+    func chalkControlSize(_ size: ControlSize) -> some View {
+        #if os(Android)
+        self
+        #else
+        controlSize(size)
+        #endif
+    }
+}

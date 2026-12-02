@@ -4,3 +4,5 @@
 DesignSystem/DesignSystem.swift
 App/AppState.swift
 Features/Notifications/NotificationService.swift
+Features/Onboarding/OnboardingViews.swift
+Features/Onboarding/GoogleCalendarLoginCard.swift

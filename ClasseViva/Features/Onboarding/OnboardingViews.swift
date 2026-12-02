@@ -4,6 +4,12 @@ import SwiftUI
 /// Sfondo sfumato animato condiviso dalle schermate di benvenuto.
 struct OnboardingBackground: View {
     var body: some View {
+        #if os(Android)
+        // Su Android, per ora, un gradiente fisso al posto della maglia animata.
+        LinearGradient(colors: [Color(red: 0.25, green: 0.30, blue: 0.85), Color(red: 0.55, green: 0.45, blue: 0.95), Color(red: 0.95, green: 0.50, blue: 0.60)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+            .ignoresSafeArea()
+        #else
         TimelineView(.animation(minimumInterval: 1 / 30)) { context in
             let t = Float(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60))
             let wobble = 0.08 * sin(t * 0.35)
@@ -21,6 +27,7 @@ struct OnboardingBackground: View {
                 ])
         }
         .ignoresSafeArea()
+        #endif
     }
 }
 
@@ -52,7 +59,7 @@ struct LoginView: View {
                         .font(.system(size: 44, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 84, height: 84)
-                        .glassEffect(.regular.tint(.white.opacity(0.15)), in: .rect(cornerRadius: 24))
+                        .chalkGlass(cornerRadius: 24, tint: .white.opacity(0.15))
                     Text("Chalk")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
@@ -82,20 +89,20 @@ struct LoginView: View {
 
                     Button(action: submit) {
                         Group {
-                            if isLoading { ProgressView().controlSize(.small) } else { Text("Accedi") }
+                            if isLoading { ProgressView().chalkControlSize(.small) } else { Text("Accedi") }
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
-                    .keyboardShortcut(.defaultAction)
+                    .chalkProminentButton()
+                    .chalkControlSize(.large)
+                    .chalkDefaultAction()
                     .disabled(uid.isEmpty || password.isEmpty || isLoading)
                 }
                 .textFieldStyle(.roundedBorder)
-                .controlSize(.large)
+                .chalkControlSize(.large)
                 .padding(24)
                 .frame(maxWidth: 360)
-                .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                .chalkGlass(cornerRadius: 28)
 
                 Label(Self.keychainNote, systemImage: "lock.fill")
                     .font(.footnote)
@@ -161,7 +168,7 @@ struct CalendarOnboardingView: View {
                                 .font(.system(size: 40, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .frame(width: 84, height: 84)
-                                .glassEffect(.regular.tint(.white.opacity(0.15)), in: .rect(cornerRadius: 24))
+                                .chalkGlass(cornerRadius: 24, tint: .white.opacity(0.15))
                             Text(state.studentFirstName.isEmpty ? "Benvenuto!" : "Ciao \(state.studentFirstName)!")
                                 .font(.system(size: 30, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
@@ -222,13 +229,13 @@ struct CalendarOnboardingView: View {
                         }
                         .padding(24)
                         .frame(maxWidth: 420)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                        .chalkGlass(cornerRadius: 28)
                     }
                     .padding(.horizontal, 20)
                     .padding(.vertical, 32)
                     .frame(maxWidth: .infinity, minHeight: proxy.size.height)
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .chalkBounceBasedOnSize()
             }
         }
         .onAppear {
@@ -265,9 +272,9 @@ struct CalendarOnboardingView: View {
             } label: {
                 Text("Consenti accesso al Calendario").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
-            .keyboardShortcut(.defaultAction)
+            .chalkProminentButton()
+            .chalkControlSize(.large)
+            .chalkDefaultAction()
             .disabled(mustAnswerReligion)
         }
     }
@@ -278,9 +285,9 @@ struct CalendarOnboardingView: View {
         } label: {
             Text("Sincronizza e inizia").frame(maxWidth: .infinity)
         }
-        .buttonStyle(.glassProminent)
-        .controlSize(.large)
-        .keyboardShortcut(.defaultAction)
+        .chalkProminentButton()
+        .chalkControlSize(.large)
+        .chalkDefaultAction()
         .disabled(mustAnswerReligion)
     }
 

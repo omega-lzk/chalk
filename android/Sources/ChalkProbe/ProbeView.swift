@@ -5,9 +5,33 @@ import SwiftUI
 /// dell'app (condiviso con un link simbolico); il grafico è disegnato a mano con `Path`.
 struct ProbeView: View {
     @State var state = AppState(demo: true)
+    @State var screen = "componenti"
     @State var secretsWork: Bool?
 
     var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Button("Componenti") { screen = "componenti" }
+                Button("Accesso") { screen = "accesso" }
+                Spacer()
+            }
+            .padding(.horizontal, 20).padding(.vertical, 8)
+            if screen == "accesso" {
+                LoginView()
+                    .environment(state)
+            } else {
+                components
+            }
+        }
+        .background(Color.black)
+        .preferredColorScheme(.dark)
+        .task {
+            state.loadDemo()
+            secretsWork = checkSecrets()
+        }
+    }
+
+    private var components: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Chalk").font(.largeTitle.bold()).foregroundStyle(Color.white)
@@ -32,12 +56,6 @@ struct ProbeView: View {
                 ProgressView(value: 0.4).tint(Palette.event)
             }
             .padding(20)
-        }
-        .background(Color.black)
-        .preferredColorScheme(.dark)
-        .task {
-            state.loadDemo()
-            secretsWork = checkSecrets()
         }
     }
 
