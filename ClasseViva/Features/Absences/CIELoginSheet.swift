@@ -29,7 +29,7 @@ struct CIELoginSheet: View {
             }
             .chalkBottomInset {
                 if let error {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                    chalkLabel(error, "exclamationmark.triangle.fill")
                         .font(.callout)
                         .foregroundStyle(Palette.negative)
                         .padding(12)

@@ -131,7 +131,7 @@ struct TestsBanner: View {
     var body: some View {
         Card(tint: Palette.test) {
             HStack(alignment: .top, spacing: 16) {
-                Image(systemName: "pencil.and.list.clipboard")
+                chalkIcon("pencil.and.list.clipboard")
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 48, height: 48)
@@ -175,8 +175,7 @@ struct DeliveriesCard: View {
                 }
                 if !missing.isEmpty {
                     Divider()
-                    Label(missing.count == 1 ? "1 compito scaduto non consegnato" : "\(missing.count) compiti scaduti non consegnati",
-                          systemImage: "exclamationmark.circle.fill")
+                    chalkLabel(missing.count == 1 ? "1 compito scaduto non consegnato" : "\(missing.count) compiti scaduti non consegnati", "exclamationmark.circle.fill")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Palette.test)
                     ForEach(missing.prefix(3)) { ClassroomTaskRow(task: $0, showDate: true) }
@@ -191,7 +190,7 @@ struct ConnectClassroomHint: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "link.badge.plus").font(.title2).foregroundStyle(Palette.homework)
+            chalkIcon("link.badge.plus").font(.title2).foregroundStyle(Palette.homework)
             Text("Collega Google Classroom").font(.headline)
             Spacer()
             Button("Collega…") { state.section = .homework }
@@ -215,7 +214,7 @@ struct ProgressRing: View {
                     .stroke(progress == 1 ? Palette.positive : Palette.homework, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 if progress == 1 {
-                    Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(Palette.positive)
+                    chalkIcon("checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(Palette.positive)
                 }
             }
             .frame(width: 22, height: 22)
@@ -409,7 +408,7 @@ struct UpcomingItem: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             // Solo l'icona distingue verifica, compiti e annotazioni: il testo lascia spazio a materia e argomento.
-            Image(systemName: symbol).font(.callout).foregroundStyle(tint).frame(width: 20)
+            chalkIcon(symbol).font(.callout).foregroundStyle(tint).frame(width: 20)
                 .chalkAccessibilityLabel(kind)
             if !subject.isEmpty {
                 Text(subject).font(.callout.weight(.medium)).foregroundStyle(Palette.subject(subject))

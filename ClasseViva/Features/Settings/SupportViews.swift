@@ -11,7 +11,7 @@ struct UpdateSection: View {
         if let updates, let update = updates.available {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("Versione \(update.version) (\(update.build)) disponibile", systemImage: "arrow.down.circle.fill")
+                    chalkLabel("Versione \(update.version) (\(update.build)) disponibile", "arrow.down.circle.fill")
                         .foregroundStyle(Palette.warning)
                     if let notes = update.notes {
                         Text(notes)
@@ -20,7 +20,7 @@ struct UpdateSection: View {
                     }
                 }
                 Link(destination: update.downloadURL) {
-                    Label("Scarica IPA", systemImage: "safari")
+                    chalkLabel("Scarica IPA", "safari")
                 }
                 Button("Ignora questa versione") { updates.ignoreAvailable() }
                     .foregroundStyle(.secondary)
@@ -36,7 +36,7 @@ struct SupportSection: View {
     var body: some View {
         Section {
             Button { showReport = true } label: {
-                Label("Segnala un problema", systemImage: "ladybug")
+                chalkLabel("Segnala un problema", "ladybug")
             }
         } footer: {
             Text(UpdateModel.versionText)
@@ -57,7 +57,7 @@ struct SettingsLabel: View {
         Label {
             Text("Impostazioni")
         } icon: {
-            Image(systemName: "gearshape")
+            chalkIcon("gearshape")
                 .overlay(alignment: .topTrailing) {
                     if updates?.available != nil {
                         Circle()
@@ -90,13 +90,13 @@ struct ReportProblemView: View {
                 }
                 Section {
                     ShareLink(item: message) {
-                        Label("Invia", systemImage: "square.and.arrow.up")
+                        chalkLabel("Invia", "square.and.arrow.up")
                     }
                     Button {
                         UIPasteboard.general.string = message
                         copied = true
                     } label: {
-                        Label(copied ? "Copiato" : "Copia", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        chalkLabel(copied ? "Copiato" : "Copia", copied ? "checkmark" : "doc.on.doc")
                     }
                 }
                 .disabled(report == nil)

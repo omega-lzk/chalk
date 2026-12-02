@@ -50,7 +50,7 @@ struct DocumentsView: View {
         Button(action: action) {
             Card(padding: 14) {
                 HStack(spacing: 14) {
-                    Image(systemName: symbol)
+                    chalkIcon(symbol)
                         .font(.title2)
                         .foregroundStyle(Palette.event)
                         .frame(width: 32)
@@ -59,7 +59,7 @@ struct DocumentsView: View {
                     if busy {
                         ProgressView().chalkControlSize(.small)
                     } else {
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.tertiary)
+                        chalkIcon("chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.tertiary)
                     }
                 }
             }

@@ -142,7 +142,7 @@ private struct PullMenuModifier: ViewModifier {
     private func item(_ item: PullMenuItem, symbol: String, title: String) -> some View {
         let isOn = hasTouch && tracker.highlighted == item
         return VStack(spacing: 4) {
-            Image(systemName: symbol)
+            chalkIcon(symbol)
                 .font(.title3.weight(.medium))
                 .frame(width: 48, height: 48)
                 .glassEffect(isOn ? .regular : .identity, in: .circle)

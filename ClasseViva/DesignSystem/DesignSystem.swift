@@ -83,14 +83,14 @@ extension Image {
 }
 
 extension AppSection {
-    var icon: Image { .symbol(symbol) }
+    var icon: ChalkIconView { chalkIcon(symbol) }
 
     /// Etichetta per barra laterale, schede e menu: stesso tipo per tutti, così le barre di sistema la riconoscono.
-    var label: Label<Text, Image> { Label { Text(title) } icon: { icon } }
+    var label: Label<Text, ChalkIconView> { Label { Text(title) } icon: { icon } }
 
     /// Come `label`, ma su iPhone e iPad la prima sezione dice "Oggi" o "Domani".
-    func label(focus: FocusDay) -> Label<Text, Image> {
-        Label { Text(title(focus: focus)) } icon: { Image.symbol(symbol(focus: focus)) }
+    func label(focus: FocusDay) -> Label<Text, ChalkIconView> {
+        Label { Text(title(focus: focus)) } icon: { chalkIcon(symbol(focus: focus)) }
     }
 }
 
@@ -302,7 +302,7 @@ struct CardHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image.symbol(symbol)
+            chalkIcon(symbol)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
@@ -427,7 +427,7 @@ struct AnnotationRow: View {
             RoundedRectangle(cornerRadius: 2).fill(tint.gradient).frame(width: 4)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    Image(systemName: event.category.symbol).font(.caption).foregroundStyle(event.category.tint)
+                    chalkIcon(event.category.symbol).font(.caption).foregroundStyle(event.category.tint)
                     Text(subject ?? event.category.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(subject == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(tint))
@@ -447,7 +447,7 @@ struct AnnotationRow: View {
                     .chalkSelectable()
                     .chalkWrapText()
                 if let teacher = event.teacherName {
-                    Label(teacher, systemImage: "person.fill")
+                    chalkLabel(teacher, "person.fill")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .chalkWrapText()
@@ -496,7 +496,7 @@ struct ClassroomTaskRow: View {
                     if showDate, let due = task.due {
                         Text(Fmt.relativeDay(due)).font(.caption).foregroundStyle(.secondary)
                     } else if task.hasDueTime, let due = task.due {
-                        Label(Fmt.time(due), systemImage: "clock").font(Font.caption.chalkMonospacedDigit()).foregroundStyle(.secondary)
+                        chalkLabel(Fmt.time(due), "clock").font(Font.caption.chalkMonospacedDigit()).foregroundStyle(.secondary)
                     }
                 }
                 Text(task.title)
@@ -516,7 +516,7 @@ struct ClassroomTaskRow: View {
                 HStack(spacing: 10) {
                     Text(task.courseName).font(.caption).foregroundStyle(Palette.tertiary).lineLimit(1)
                     if let link = task.link {
-                        Link(destination: link) { Label("Apri in Classroom", systemImage: "arrow.up.right.square") }
+                        Link(destination: link) { chalkLabel("Apri in Classroom", "arrow.up.right.square") }
                             .font(.caption)
                     }
                 }
@@ -532,7 +532,7 @@ struct DoneToggle: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+            chalkIcon(isOn ? "checkmark.circle.fill" : "circle")
                 .font(.title3)
                 .foregroundStyle(isOn ? AnyShapeStyle(Palette.positive) : Palette.tertiary)
                 .chalkSymbolReplace()
@@ -548,7 +548,7 @@ struct EmptyHint: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol)
+            chalkIcon(symbol)
             Text(text)
         }
         .font(.subheadline)
@@ -828,7 +828,7 @@ struct ChalkEmptyState: View {
     var body: some View {
         #if os(Android)
         VStack(spacing: 8) {
-            Image(systemName: systemImage).font(.largeTitle).foregroundStyle(.secondary)
+            chalkIcon(systemImage).font(.largeTitle).foregroundStyle(.secondary)
             Text(title).font(.title3.weight(.semibold))
             if let searchText {
                 Text("Nessun risultato per «\(searchText)».").foregroundStyle(.secondary)
@@ -959,3 +959,42 @@ extension View {
         #endif
     }
 }
+
+/// `Label(titolo, systemImage:)` che passa da `Image.symbol`: su Android usa le icone Material dove Skip non ha il simbolo.
+func chalkLabel(_ title: String, _ symbol: String) -> Label<Text, ChalkIconView> {
+    Label { Text(title) } icon: { chalkIcon(symbol) }
+}
+
+/// `Button(titolo, systemImage:, role:, action:)` che passa da `Image.symbol`.
+func chalkButton(_ title: String, _ symbol: String, role: ButtonRole? = nil, action: @escaping () -> Void) -> some View {
+    Button(role: role, action: action) { chalkLabel(title, symbol) }
+}
+
+#if os(Android)
+/// Su Android l'icona è una vista di misura fissa: le immagini degli asset non seguono il font come i simboli SF.
+/// Usa l'icona Material tra le risorse (scripts/android-icons.py) o, se manca, il simbolo di Skip.
+struct ChalkIcon: View {
+    let name: String
+    var size: CGFloat = 22
+
+    var body: some View {
+        if AndroidIcons.names.contains(name) {
+            Image("sf_" + name.replacingOccurrences(of: ".", with: "_"), bundle: .module)
+                .resizable()
+                .renderingMode(.template)
+                .scaledToFit()
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: name)
+        }
+    }
+}
+
+typealias ChalkIconView = ChalkIcon
+
+func chalkIcon(_ name: String) -> ChalkIcon { ChalkIcon(name: name) }
+#else
+typealias ChalkIconView = Image
+
+func chalkIcon(_ name: String) -> Image { Image.symbol(name) }
+#endif

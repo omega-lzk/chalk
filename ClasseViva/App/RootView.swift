@@ -69,7 +69,7 @@ struct MainView: View {
                         if state.isRefreshing {
                             ProgressView().chalkControlSize(.small)
                         } else {
-                            Label("Aggiorna", systemImage: "arrow.clockwise")
+                            chalkLabel("Aggiorna", "arrow.clockwise")
                         }
                     }
                     .chalkHelp("Aggiorna da ClasseViva e sincronizza il Calendario (⌘R)")
@@ -105,7 +105,7 @@ struct MainView: View {
                     .tag(PhoneTab.section(section))
             }
             moreStack
-                .tabItem { Label("Altro", systemImage: "ellipsis") }
+                .tabItem { chalkLabel("Altro", "ellipsis") }
                 .tag(PhoneTab.more)
         }
         .onChange(of: state.section, initial: true) { _, section in
@@ -134,7 +134,7 @@ struct MainView: View {
                 }
                 Section {
                     Button { showSettings = true } label: {
-                        Label("Impostazioni", systemImage: "gearshape")
+                        chalkLabel("Impostazioni", "gearshape")
                     }
                 }
             }
@@ -153,7 +153,7 @@ struct MainView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button { showSettings = true } label: { Label("Impostazioni", systemImage: "gearshape") }
+                        Button { showSettings = true } label: { chalkLabel("Impostazioni", "gearshape") }
                     }
                 }
         }
@@ -310,10 +310,10 @@ struct SidebarFooter: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let report = state.lastSyncReport {
-                Label(report.summary, systemImage: "calendar.badge.checkmark")
+                chalkLabel(report.summary, "calendar.badge.checkmark")
                     .foregroundStyle(.secondary)
             } else if state.calendarError != nil {
-                Label("Calendario non sincronizzato", systemImage: "calendar.badge.exclamationmark")
+                chalkLabel("Calendario non sincronizzato", "calendar.badge.exclamationmark")
                     .foregroundStyle(Palette.warning)
             }
             if let updated = state.snapshot.updatedAt {
@@ -344,9 +344,9 @@ struct ErrorBanner: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
+            chalkIcon("exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
             Text(message).font(.callout)
-            Button("Chiudi", systemImage: "xmark", action: dismiss)
+            chalkButton("Chiudi", "xmark", action: dismiss)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
         }

@@ -55,7 +55,7 @@ struct LoginView: View {
 
             VStack(spacing: 28) {
                 VStack(spacing: 10) {
-                    Image(systemName: "graduationcap.fill")
+                    chalkIcon("graduationcap.fill")
                         .font(.system(size: 44, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 84, height: 84)
@@ -80,7 +80,7 @@ struct LoginView: View {
                         .onSubmit(submit)
 
                     if let error {
-                        Label(error, systemImage: "exclamationmark.circle.fill")
+                        chalkLabel(error, "exclamationmark.circle.fill")
                             .font(.callout)
                             .foregroundStyle(Palette.negative)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,7 +104,7 @@ struct LoginView: View {
                 .frame(maxWidth: 360)
                 .chalkGlass(cornerRadius: 28)
 
-                Label(Self.keychainNote, systemImage: "lock.fill")
+                chalkLabel(Self.keychainNote, "lock.fill")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.8))
             }
@@ -164,7 +164,7 @@ struct CalendarOnboardingView: View {
                 ScrollView {
                     VStack(spacing: 24) {
                         VStack(spacing: 10) {
-                            Image(systemName: "calendar.badge.plus")
+                            chalkIcon("calendar.badge.plus")
                                 .font(.system(size: 40, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .frame(width: 84, height: 84)
@@ -314,7 +314,7 @@ struct FeatureRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
+            chalkIcon(symbol)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 34, height: 34)

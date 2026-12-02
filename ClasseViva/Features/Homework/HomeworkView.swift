@@ -51,7 +51,7 @@ struct HomeworkView: View {
                     ClassroomSetupCard()
                 } else {
                     if let error = state.classroomError {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                        chalkLabel(error, "exclamationmark.triangle.fill")
                             .foregroundStyle(Palette.warning)
                     }
                     if scope == .upcoming, !state.missingTasks.isEmpty {
@@ -148,7 +148,7 @@ struct ClassroomSetupCard: View {
                 }
 
                 if let message = error ?? state.classroomError {
-                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                    chalkLabel(message, "exclamationmark.triangle.fill")
                         .font(.callout)
                         .foregroundStyle(Palette.warning)
                         .chalkWrapText()

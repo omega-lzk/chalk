@@ -37,9 +37,9 @@ struct AgendaView: View {
             PageHeader(title: "Agenda") {
                 ChalkGlassContainer {
                     HStack(spacing: 0) {
-                        Button("Settimana precedente", systemImage: "chevron.left") { move(-1) }
+                        chalkButton("Settimana precedente", "chevron.left") { move(-1) }
                         Button("Oggi") { withAnimation(.smooth) { weekStart = cal.dateInterval(of: .weekOfYear, for: .now)!.start } }
-                        Button("Settimana successiva", systemImage: "chevron.right") { move(1) }
+                        chalkButton("Settimana successiva", "chevron.right") { move(1) }
                     }
                     .labelStyle(.iconOnly)
                     .chalkGlassButton()
@@ -151,7 +151,7 @@ struct AgendaView: View {
                         ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
                     }
                 } label: {
-                    Label("Filtro", systemImage: filter == .all ? "line.3.horizontal.decrease.circle"
+                    chalkLabel("Filtro", filter == .all ? "line.3.horizontal.decrease.circle"
                                                                 : "line.3.horizontal.decrease.circle.fill")
                 }
             }
@@ -234,7 +234,7 @@ struct DayColumn: View {
             ForEach(events) { event in
                 EventTile(event: event, subject: state.subject(for: event))
                     .contextMenu {
-                        Button("Copia testo", systemImage: "doc.on.doc") { Clipboard.copy(event.text) }
+                        chalkButton("Copia testo", "doc.on.doc") { Clipboard.copy(event.text) }
                     }
             }
             ForEach(tasks) { task in
@@ -337,7 +337,7 @@ struct DayPage: View {
             ForEach(events) { event in
                 EventTile(event: event, subject: state.subject(for: event), from: state.fromLabel(for: event, on: day))
                     .contextMenu {
-                        Button("Copia testo", systemImage: "doc.on.doc") { Clipboard.copy(event.text) }
+                        chalkButton("Copia testo", "doc.on.doc") { Clipboard.copy(event.text) }
                     }
             }
             ForEach(tasks) { task in
@@ -395,7 +395,7 @@ struct AbsenceBanner: View {
     var body: some View {
         let tint = absence.kind.tint
         HStack(spacing: 10) {
-            Image(systemName: absence.kind.symbol)
+            chalkIcon(absence.kind.symbol)
                 .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
                 .foregroundStyle(tint)
                 .frame(width: compact ? 18 : 24)
@@ -482,7 +482,7 @@ struct LessonRow: View {
         .chalkTapArea()
         .onTapGesture { if isLong { withAnimation(.smooth(duration: 0.25)) { expanded.toggle() } } }
         .contextMenu {
-            if !topic.isEmpty { Button("Copia argomento", systemImage: "doc.on.doc") { Clipboard.copy(topic) } }
+            if !topic.isEmpty { chalkButton("Copia argomento", "doc.on.doc") { Clipboard.copy(topic) } }
         }
     }
 }
@@ -501,7 +501,7 @@ struct EventTile: View {
         let tint = subject.map(Palette.subject) ?? event.category.tint
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
-                Image(systemName: event.category.symbol).font(.caption2)
+                chalkIcon(event.category.symbol).font(.caption2)
                 Text(subject ?? event.category.title).lineLimit(1)
                 Spacer(minLength: 4)
                 if let from {
@@ -526,12 +526,12 @@ struct EventTile: View {
 
             HStack(spacing: 4) {
                 if let teacher = event.teacherName {
-                    Label(teacher, systemImage: "person.fill")
+                    chalkLabel(teacher, "person.fill")
                         .chalkWrapText()
                 }
                 Spacer(minLength: 0)
                 if isLong {
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    chalkIcon(expanded ? "chevron.up" : "chevron.down")
                 }
             }
             .font(.caption)
@@ -554,7 +554,7 @@ struct TaskTile: View {
         let tint = Palette.subject(task.subject)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
-                Image.symbol("classroom").font(.caption2)
+                chalkIcon("classroom").font(.caption2)
                 Text(task.subject).lineLimit(1)
                 Spacer(minLength: 4)
                 if task.hasDueTime, let due = task.due { Text(Fmt.time(due)).chalkMonospacedDigit() }

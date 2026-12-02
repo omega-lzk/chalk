@@ -113,7 +113,7 @@ struct NoticeboardView: View {
                                     if opening == attachment.attachNum + notice.pubId * 100 {
                                         ProgressView().chalkControlSize(.small)
                                     } else {
-                                        Label(attachment.fileName ?? "Allegato \(attachment.attachNum)", systemImage: "doc.richtext")
+                                        chalkLabel(attachment.fileName ?? "Allegato \(attachment.attachNum)", "doc.richtext")
                                     }
                                 }
                                 .buttonStyle(.bordered)
@@ -162,7 +162,7 @@ struct NoticeboardView: View {
             if answering == notice.pubId {
                 ProgressView().chalkControlSize(.small)
             } else {
-                Label(title, systemImage: symbol)
+                chalkLabel(title, symbol)
             }
         }
         .tint(Palette.warning)
@@ -172,7 +172,7 @@ struct NoticeboardView: View {
     }
 
     private func done(_ text: String) -> some View {
-        Label(text, systemImage: "checkmark.seal.fill")
+        chalkLabel(text, "checkmark.seal.fill")
             .font(.caption.weight(.semibold))
             .foregroundStyle(Palette.positive)
     }

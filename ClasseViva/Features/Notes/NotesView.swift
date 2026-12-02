@@ -79,7 +79,7 @@ struct NotesView: View {
                             if reading == note.evtId {
                                 ProgressView().chalkControlSize(.small)
                             } else {
-                                Label(note.text.isEmpty ? "Leggi" : "Segna come letta", systemImage: "eye")
+                                chalkLabel(note.text.isEmpty ? "Leggi" : "Segna come letta", "eye")
                             }
                         }
                         .buttonStyle(.bordered)
@@ -87,7 +87,7 @@ struct NotesView: View {
                         .disabled(reading != nil)
                     }
                     if let teacher = note.teacherName {
-                        Label(teacher, systemImage: "person.fill").font(.caption).foregroundStyle(.secondary)
+                        chalkLabel(teacher, "person.fill").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }

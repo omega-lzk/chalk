@@ -35,7 +35,7 @@ struct GoogleCalendarLoginCard: View {
         Card(tint: tint) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
-                    Image.symbol(isCalendar ? "calendar" : "classroom")
+                    chalkIcon(isCalendar ? "calendar" : "classroom")
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 48, height: 48)
@@ -45,7 +45,7 @@ struct GoogleCalendarLoginCard: View {
                 }
 
                 if isConnected {
-                    Label(connectedTitle, systemImage: "checkmark.circle.fill")
+                    chalkLabel(connectedTitle, "checkmark.circle.fill")
                         .font(.callout)
                         .foregroundStyle(Palette.positive)
                         .chalkWrapText()
@@ -54,7 +54,7 @@ struct GoogleCalendarLoginCard: View {
                 }
 
                 if let message = error ?? state.googleError ?? (isCalendar ? nil : state.classroomError) {
-                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                    chalkLabel(message, "exclamationmark.triangle.fill")
                         .font(.callout)
                         .foregroundStyle(Palette.warning)
                         .chalkWrapText()

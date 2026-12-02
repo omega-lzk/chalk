@@ -45,7 +45,7 @@ struct TimetableClassList: View {
                             Text(label).foregroundStyle(.primary)
                             Spacer()
                             if state.snapshot.timetable?.className == ClassCode.normalize(label) {
-                                Image(systemName: "checkmark").foregroundStyle(.tint)
+                                chalkIcon("checkmark").foregroundStyle(.tint)
                             }
                         }
                     }

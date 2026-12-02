@@ -55,7 +55,7 @@ struct AbsencesView: View {
                     let pending = absences.filter { state.justificationState($0) == .toJustify }.count
                     Card(tint: pending > 0 ? Palette.warning : nil) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Image(systemName: pending > 0 ? "exclamationmark.bubble.fill" : "checkmark.bubble.fill")
+                            chalkIcon(pending > 0 ? "exclamationmark.bubble.fill" : "checkmark.bubble.fill")
                                 .foregroundStyle(pending > 0 ? Palette.warning : Palette.positive)
                             Text("\(pending)").font(.system(size: 30, weight: .bold, design: .rounded))
                             Text("Da giustificare").font(.caption).foregroundStyle(.secondary)
@@ -98,7 +98,7 @@ struct AbsencesView: View {
         .toolbar {
             if state.canCreateJustifications {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Nuova giustificazione", systemImage: "plus") { creating = true }
+                    chalkButton("Nuova giustificazione", "plus") { creating = true }
                         .chalkHelp("Nuova giustificazione, anche in anticipo")
                 }
             }
@@ -108,7 +108,7 @@ struct AbsencesView: View {
         .chalkBottomInset {
             if state.canCreateJustifications {
                 Button { creating = true } label: {
-                    Label("Nuova giustificazione", systemImage: "plus")
+                    chalkLabel("Nuova giustificazione", "plus")
                         .font(.headline)
                         .padding(.horizontal, 6)
                 }
@@ -152,7 +152,7 @@ struct AbsencesView: View {
     private func tile(_ count: Int, _ label: String, kind: Absence.Kind) -> some View {
         let card = Card(tint: kind.tint) {
             VStack(alignment: .leading, spacing: 4) {
-                Image(systemName: kind.symbol).foregroundStyle(kind.tint)
+                chalkIcon(kind.symbol).foregroundStyle(kind.tint)
                 Text("\(count)").font(.system(size: 30, weight: .bold, design: .rounded))
                 Text(label).font(.caption).foregroundStyle(.secondary)
             }
@@ -184,7 +184,7 @@ struct AbsenceRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: absence.kind.symbol)
+            chalkIcon(absence.kind.symbol)
                 .foregroundStyle(absence.kind.tint)
                 .frame(width: 34, height: 34)
                 .background(absence.kind.tint.opacity(0.13), in: .rect(cornerRadius: 9, style: .continuous))
@@ -252,13 +252,13 @@ struct LibrettoAccessCard: View {
                 }
                 ChalkAdaptiveStack(vertical: isCompact, verticalSpacing: 8, horizontalSpacing: 10) {
                     Button(action: cie) {
-                        Label("Accedi con CIE", systemImage: "person.text.rectangle")
+                        chalkLabel("Accedi con CIE", "person.text.rectangle")
                             .frame(maxWidth: isCompact ? .infinity : nil)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(Palette.warning)
                     Button(action: parent) {
-                        Label("Accesso genitore", systemImage: "person.2")
+                        chalkLabel("Accesso genitore", "person.2")
                             .frame(maxWidth: isCompact ? .infinity : nil)
                     }
                     .buttonStyle(.bordered)
@@ -276,8 +276,8 @@ struct LibrettoAccessLine: View {
     var body: some View {
         HStack(spacing: 8) {
             switch state.librettoAccess {
-            case .cie: Label("Libretto web con CIE", systemImage: "person.text.rectangle")
-            case .parent(let uid): Label("Libretto web come genitore · \(uid)", systemImage: "person.2")
+            case .cie: chalkLabel("Libretto web con CIE", "person.text.rectangle")
+            case .parent(let uid): chalkLabel("Libretto web come genitore · \(uid)", "person.2")
             case .student: EmptyView()
             }
             Spacer()
@@ -321,7 +321,7 @@ struct JustificationsCard: View {
         let kind = (item.evtType ?? .absence).absenceKind
         let causal = state.librettoConfig?.causals.first { $0.code == item.causalCode }?.title ?? item.causalCode
         return HStack(alignment: .top, spacing: 14) {
-            Image(systemName: kind.symbol)
+            chalkIcon(kind.symbol)
                 .foregroundStyle(kind.tint)
                 .frame(width: 34, height: 34)
                 .background(kind.tint.opacity(0.13), in: .rect(cornerRadius: 9, style: .continuous))
@@ -339,9 +339,9 @@ struct JustificationsCard: View {
             status(item)
             if item.isDeletable {
                 Menu {
-                    Button("Annulla giustificazione", systemImage: "arrow.uturn.backward", role: .destructive) { withdraw(item) }
+                    chalkButton("Annulla giustificazione", "arrow.uturn.backward", role: .destructive) { withdraw(item) }
                 } label: {
-                    Image(systemName: "ellipsis.circle").foregroundStyle(.secondary)
+                    chalkIcon("ellipsis.circle").foregroundStyle(.secondary)
                 }
                 .menuStyle(.button)
                 .buttonStyle(.borderless)

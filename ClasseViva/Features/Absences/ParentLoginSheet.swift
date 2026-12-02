@@ -23,7 +23,7 @@ struct ParentLoginSheet: View {
                 }
                 if let error {
                     Section {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                        chalkLabel(error, "exclamationmark.triangle.fill")
                             .foregroundStyle(Palette.negative)
                             .chalkWrapText()
                     }

@@ -38,22 +38,22 @@ struct SettingsView: View {
                 NavigationLink {
                     CalendarSettings().navigationTitle("Calendario")
                 } label: {
-                    Label("Calendario", systemImage: "calendar")
+                    chalkLabel("Calendario", "calendar")
                 }
                 NavigationLink {
                     NotificationSettings().navigationTitle("Notifiche")
                 } label: {
-                    Label("Notifiche", systemImage: "bell")
+                    chalkLabel("Notifiche", "bell")
                 }
                 NavigationLink {
                     ClassroomSettings().navigationTitle("Classroom")
                 } label: {
-                    Label("Classroom", systemImage: "graduationcap")
+                    chalkLabel("Classroom", "graduationcap")
                 }
                 NavigationLink {
                     AccountSettings().navigationTitle("Account")
                 } label: {
-                    Label("Account", systemImage: "person.crop.circle")
+                    chalkLabel("Account", "person.crop.circle")
                 }
                 SupportSection()
             }
@@ -136,7 +136,7 @@ struct CalendarSettings: View {
                 Toggle("Sincronizza l'agenda con Calendario", isOn: $enabled)
                 if enabled && !usesGoogle && !state.calendar.hasAccess {
                     HStack {
-                        Label("Accesso al Calendario non concesso", systemImage: "exclamationmark.triangle.fill")
+                        chalkLabel("Accesso al Calendario non concesso", "exclamationmark.triangle.fill")
                             .foregroundStyle(Palette.warning)
                         Spacer()
                         Button("Concedi…") {
@@ -316,7 +316,7 @@ struct NotificationSettings: View {
             if denied {
                 Section {
                     HStack {
-                        Label("Notifiche disattivate in Impostazioni", systemImage: "exclamationmark.triangle.fill")
+                        chalkLabel("Notifiche disattivate in Impostazioni", "exclamationmark.triangle.fill")
                             .foregroundStyle(Palette.warning)
                         Spacer()
                         Button("Apri") {
