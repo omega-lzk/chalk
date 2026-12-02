@@ -60,7 +60,7 @@ public struct Snapshot: Codable, Sendable, Equatable {
 
 public enum SnapshotStore {
     private static var url: URL {
-        let dir = URL.applicationSupportDirectory.appending(path: "ClasseViva", directoryHint: .isDirectory)
+        let dir = URL.chalkApplicationSupport.appending(path: "ClasseViva", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appending(path: "snapshot.json")
     }

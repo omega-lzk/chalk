@@ -31,7 +31,7 @@ public struct NotificationLedger: Codable, Sendable, Equatable {
 /// (dopo il primo sblocco), perché serve all'aggiornamento in background.
 public enum NotificationLedgerStore {
     private static var url: URL {
-        let dir = URL.applicationSupportDirectory.appending(path: "ClasseViva", directoryHint: .isDirectory)
+        let dir = URL.chalkApplicationSupport.appending(path: "ClasseViva", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appending(path: "notifications.json")
     }
