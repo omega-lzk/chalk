@@ -94,10 +94,18 @@ jobs:
           skip version
 
       - name: Swift SDK per Android
+        id: sdk
         shell: bash
         run: |
           swiftly init --assume-yes --skip-install --quiet-shell-followup || true
           skip android sdk install
+
+      - name: Log dell'installazione dell'SDK
+        if: always() && steps.sdk.outcome == 'failure'
+        shell: bash
+        run: |
+          cat /tmp/skip-install-*.txt || true
+          cat /etc/os-release | head -3
 
       - name: Test di ClasseVivaKit sull'emulatore
         uses: reactivecircus/android-emulator-runner@v2
