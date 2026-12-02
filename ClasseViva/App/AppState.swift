@@ -223,6 +223,8 @@ final class AppState {
     private var absencesByDay: [Date: [Absence]] = [:]
     /// I voti per giorno (senza annullati né Religione), per Agenda e Oggi.
     private var gradesByDay: [Date: [Grade]] = [:]
+    /// La materia che la pagina Voti deve aprire appena compare (si azzera quando l'ha aperta).
+    var pendingGradesSubject: String?
     @ObservationIgnored private var subjectCache: [Int: String] = [:]
 
     let client = ClasseVivaClient()
@@ -1614,6 +1616,12 @@ final class AppState {
     /// I voti presi in un giorno.
     func grades(on day: Date) -> [Grade] {
         gradesByDay[CVDate.calendar.startOfDay(for: day)] ?? []
+    }
+
+    /// Da un voto in Agenda o in Oggi alla pagina della sua materia nei Voti.
+    func openSubjectInGrades(_ subject: String) {
+        pendingGradesSubject = SubjectNames.base(subject)
+        section = .grades
     }
 
     /// Le ore di lezione di un giorno: quelle firmate e, da oggi in poi, quelle che l'orario prevede ancora.
