@@ -117,4 +117,4 @@ jobs:
           api-level: 28
           arch: x86_64
           target: default
-          script: skip android test --testing-library testing --package-path ClasseVivaKit --arch x86_64 --android-connect-timeout 60 -v 2>&1 | tee android-kit-test.log
+          script: skip android test --testing-library testing --package-path ClasseVivaKit --arch x86_64 --android-connect-timeout 60 -v
