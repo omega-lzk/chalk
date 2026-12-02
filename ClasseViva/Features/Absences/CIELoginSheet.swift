@@ -1,3 +1,4 @@
+#if canImport(WebKit)
 import ClasseVivaKit
 import SwiftUI
 import WebKit
@@ -21,12 +22,12 @@ struct CIELoginSheet: View {
             .overlay {
                 if isChecking {
                     ProgressView()
-                        .controlSize(.large)
+                        .chalkControlSize(.large)
                         .padding(24)
                         .glassEffect(.regular, in: .rect(cornerRadius: 20))
                 }
             }
-            .safeAreaInset(edge: .bottom) {
+            .chalkBottomInset {
                 if let error {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
@@ -138,5 +139,17 @@ extension WebLoginView: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(onSession: onSession) }
     func makeNSView(context: Context) -> WKWebView { Self.makeWebView(url: url, coordinator: context.coordinator) }
     func updateNSView(_ nsView: WKWebView, context: Context) {}
+}
+#endif
+#else
+import SwiftUI
+
+/// Android: l'accesso con la CIE (WebView e cookie) è della fase 3 del piano.
+struct CIELoginSheet: View {
+    var body: some View {
+        Text("L'accesso con la CIE non è ancora disponibile su Android.")
+            .multilineTextAlignment(.center)
+            .padding(24)
+    }
 }
 #endif

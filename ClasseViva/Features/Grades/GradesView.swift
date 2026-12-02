@@ -1,4 +1,6 @@
+#if canImport(Charts)
 import Charts
+#endif
 import ClasseVivaKit
 import SwiftUI
 
@@ -82,7 +84,7 @@ struct GradesView: View {
                 SummaryStrip(grades: filtered, subjects: subjects)
                 GeneralGradesChart(grades: filtered, subjects: subjects)
                 if subjects.isEmpty {
-                    ContentUnavailableView("Nessun voto", systemImage: "star",
+                    ChalkEmptyState("Nessun voto", systemImage: "star",
                                            description: Text("I voti compariranno qui appena i docenti li registrano."))
                 } else {
                     Card(padding: 6) {
@@ -118,7 +120,7 @@ struct GradesView: View {
                 GeneralGradesChart(grades: filtered, subjects: subjects)
 
                 if subjects.isEmpty {
-                    ContentUnavailableView("Nessun voto", systemImage: "star",
+                    ChalkEmptyState("Nessun voto", systemImage: "star",
                                            description: Text("I voti compariranno qui appena i docenti li registrano."))
                 } else {
                     HStack(alignment: .top, spacing: 18) {
@@ -179,7 +181,7 @@ struct SummaryStrip: View {
     private func tile(_ value: String, _ label: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
-                .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: 26, weight: .bold, design: .rounded).chalkMonospacedDigit())
                 .foregroundStyle(tint)
             Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
@@ -230,6 +232,26 @@ struct GeneralGradesChart: View {
         }
     }
 
+    #if os(Android)
+    /// Una linea per materia e la media generale, più spessa e sopra le altre.
+    private func androidSeries(trendColor: Color) -> [ChartSeries] {
+        var result: [ChartSeries] = []
+        var order: [String] = []
+        for point in points where !order.contains(point.subject) { order.append(point.subject) }
+        for name in order {
+            let own = points.filter { $0.subject == name }
+            let plotted = own.compactMap { point -> ChartPoint? in
+                guard let date = point.grade.date, let value = point.grade.decimalValue else { return nil }
+                return ChartPoint(id: point.id, x: date.timeIntervalSince1970, y: value)
+            }
+            result.append(ChartSeries(id: name, color: Palette.subject(name), points: plotted))
+        }
+        let average = trend.map { ChartPoint(id: $0.index, x: $0.date.timeIntervalSince1970, y: $0.average) }
+        result.append(ChartSeries(id: "Media generale", color: trendColor, lineWidth: 3, points: average, showsPoints: false))
+        return result
+    }
+    #endif
+
     var body: some View {
         if points.isEmpty {
             EmptyView()
@@ -237,6 +259,10 @@ struct GeneralGradesChart: View {
             let trendColor = colorScheme == .dark ? Color.white : Color.black
             Card(tint: Palette.grade(trend.last?.average), padding: 14) {
                 VStack(alignment: .leading, spacing: 12) {
+                    #if os(Android)
+                    PortableLineChart(series: androidSeries(trendColor: trendColor))
+                        .frame(height: isCompact ? 230 : 270)
+                    #else
                     Chart {
                         RuleMark(y: .value("Sufficienza", 6))
                             .foregroundStyle(.secondary.opacity(0.45))
@@ -287,6 +313,7 @@ struct GeneralGradesChart: View {
                     .chartYAxis { AxisMarks(values: [0, 2, 4, 6, 8, 10]) }
                     .chartLegend(.hidden)
                     .frame(height: isCompact ? 230 : 270)
+                    #endif
 
                     ScrollView(.horizontal) {
                         HStack(spacing: 12) {
@@ -334,7 +361,7 @@ struct SubjectList: View {
         }
         .scrollIndicators(.never)
         .background(.background.secondary, in: .rect(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.separator.opacity(0.6), lineWidth: 0.5))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).chalkSeparatorBorder())
     }
 }
 
@@ -349,7 +376,7 @@ struct SubjectRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(subject.name).font(.body.weight(.medium)).lineLimit(1)
                 if subject.grades.isEmpty {
-                    Text("Nessun voto").font(.caption).foregroundStyle(.tertiary)
+                    Text("Nessun voto").font(.caption).foregroundStyle(Palette.tertiary)
                 } else {
                     HStack(spacing: 4) {
                         ForEach(subject.grades.prefix(4)) { GradeBadge(grade: $0, size: 22) }
@@ -365,8 +392,8 @@ struct SubjectRow: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(isSelected ? AnyShapeStyle(subject.color.opacity(0.16)) : AnyShapeStyle(hovering ? Color.primary.opacity(0.05) : .clear))
         }
-        .contentShape(.rect)
-        .onHover { hovering = $0 }
+        .chalkTapArea()
+        .chalkOnHover { hovering = $0 }
     }
 }
 
@@ -393,7 +420,7 @@ struct SubjectDetail: View {
                     Spacer()
                     VStack(alignment: .trailing, spacing: 0) {
                         Text(Fmt.average(subject.average))
-                            .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
+                            .font(.system(size: 40, weight: .bold, design: .rounded).chalkMonospacedDigit())
                             .foregroundStyle(Palette.grade(subject.average).gradient)
                         Text("media").font(.caption).foregroundStyle(.secondary)
                     }
@@ -401,6 +428,17 @@ struct SubjectDetail: View {
 
                 if chronological.count >= 2 {
                     Card(tint: subject.color) {
+                        #if os(Android)
+                        PortableLineChart(series: [ChartSeries(
+                            id: subject.name, color: subject.color, lineWidth: 2.5,
+                            points: chronological.enumerated().compactMap { index, grade in
+                                guard let date = grade.date else { return nil }
+                                return ChartPoint(id: index, x: date.timeIntervalSince1970, y: grade.decimalValue ?? 0,
+                                                  color: Palette.grade(grade.decimalValue))
+                            },
+                            fillsArea: true)])
+                            .frame(height: 200)
+                        #else
                         Chart {
                             RuleMark(y: .value("Sufficienza", 6))
                                 .foregroundStyle(.secondary.opacity(0.5))
@@ -424,11 +462,12 @@ struct SubjectDetail: View {
                         .chartYScale(domain: 0...10)
                         .chartYAxis { AxisMarks(values: [0, 2, 4, 6, 8, 10]) }
                         .frame(height: 200)
+                        #endif
                     }
                 }
 
                 if subject.grades.isEmpty {
-                    ContentUnavailableView("Nessun voto in \(subject.name)", systemImage: "star",
+                    ChalkEmptyState("Nessun voto in \(subject.name)", systemImage: "star",
                                            description: Text("Comparirà qui appena il docente lo registra."))
                 } else {
                     Card(padding: 6) {
@@ -476,7 +515,7 @@ struct GradeLine: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                        .chalkSelectable()
                 }
             }
             Spacer()
@@ -485,7 +524,7 @@ struct GradeLine: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { GradesView() }.previewEnvironment(section: .grades)
 }

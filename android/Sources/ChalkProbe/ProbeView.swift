@@ -5,18 +5,22 @@ import SwiftUI
 /// dell'app (condiviso con un link simbolico); il grafico è disegnato a mano con `Path`.
 struct ProbeView: View {
     @State var state = AppState(demo: true)
-    @State var screen = "componenti"
+    @State var screen = "app"
     @State var secretsWork: Bool?
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
+                Button("App") { screen = "app" }
                 Button("Componenti") { screen = "componenti" }
                 Button("Accesso") { screen = "accesso" }
                 Spacer()
             }
             .padding(.horizontal, 20).padding(.vertical, 8)
-            if screen == "accesso" {
+            if screen == "app" {
+                RootView()
+                    .environment(state)
+            } else if screen == "accesso" {
                 LoginView()
                     .environment(state)
             } else {

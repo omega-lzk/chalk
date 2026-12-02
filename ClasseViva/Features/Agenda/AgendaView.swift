@@ -35,14 +35,14 @@ struct AgendaView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 18) {
             PageHeader(title: "Agenda") {
-                GlassEffectContainer {
+                ChalkGlassContainer {
                     HStack(spacing: 0) {
                         Button("Settimana precedente", systemImage: "chevron.left") { move(-1) }
                         Button("Oggi") { withAnimation(.smooth) { weekStart = cal.dateInterval(of: .weekOfYear, for: .now)!.start } }
                         Button("Settimana successiva", systemImage: "chevron.right") { move(1) }
                     }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.glass)
+                    .chalkGlassButton()
                 }
             }
 
@@ -226,7 +226,7 @@ struct DayColumn: View {
             }
 
             if events.isEmpty && tasks.isEmpty {
-                Text("Niente in agenda").font(.callout).foregroundStyle(.tertiary)
+                Text("Niente in agenda").font(.callout).foregroundStyle(Palette.tertiary)
             }
             ForEach(events) { event in
                 EventTile(event: event, subject: state.subject(for: event))
@@ -246,8 +246,12 @@ struct DayColumn: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(isToday ? AnyShapeStyle(Color.accentColor.opacity(0.35)) : AnyShapeStyle(.separator.opacity(0.5)),
+                #if os(Android)
+                .chalkBorder(isToday ? Color.accentColor : Color.gray, opacity: isToday ? 0.35 : 0.3, lineWidth: isToday ? 1 : 0.5)
+                #else
+                .strokeBorder(isToday ? AnyShapeStyle(Color.accentColor.opacity(0.35)) : Palette.separator(0.5),
                               lineWidth: isToday ? 1 : 0.5)
+                #endif
         )
     }
 }
@@ -268,7 +272,7 @@ struct WeekStrip: View {
                     withAnimation(.smooth) { selection = day }
                 } label: {
                     Text("\(Fmt.weekdayShort(day)) \(Fmt.dayNumber(day))")
-                        .font(.subheadline.weight(isSelected || isToday ? .semibold : .regular).monospacedDigit())
+                        .font(.subheadline.weight(isSelected || isToday ? .semibold : .regular).chalkMonospacedDigit())
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : isToday ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary))
@@ -301,7 +305,7 @@ struct DayPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if absences.isEmpty && grades.isEmpty && lessons.isEmpty && events.isEmpty && tasks.isEmpty {
-                ContentUnavailableView("Niente in agenda", systemImage: "calendar")
+                ChalkEmptyState("Niente in agenda", systemImage: "calendar")
                     .padding(.top, 60)
             }
             ForEach(absences) { AbsenceBanner(absence: $0, compact: false) }
@@ -403,15 +407,15 @@ struct AbsenceBanner: View {
                 Button("Giustifica") { justifying = true }
                     .buttonStyle(.borderedProminent)
                     .tint(Palette.warning)
-                    .controlSize(.small)
+                    .chalkControlSize(.small)
             } else if let status {
                 Pill(text: status.0, tint: status.1)
             }
         }
         .padding(.horizontal, compact ? 8 : 12)
         .padding(.vertical, compact ? 6 : 10)
-        .background(tint.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tint.opacity(0.35), lineWidth: 0.5))
+        .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint.opacity(0.14)) }
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).chalkBorder(tint, opacity: 0.35))
         .sheet(isPresented: $justifying) { JustifySheet(absence: absence) }
     }
 }
@@ -431,16 +435,16 @@ struct LessonRow: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(lesson.hoursLabel)
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .font(.subheadline.weight(.semibold).chalkMonospacedDigit())
                     .foregroundStyle(lesson.isPlanned ? .secondary : .primary)
                 if let start = lesson.start, !compact {
-                    Text(Fmt.minutes(start)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(Fmt.minutes(start)).font(.caption2.chalkMonospacedDigit()).foregroundStyle(.secondary)
                 }
             }
             .frame(width: compact ? 38 : 44, alignment: .leading)
 
             RoundedRectangle(cornerRadius: 1.5)
-                .fill(lesson.isPlanned ? AnyShapeStyle(.quaternary) : AnyShapeStyle(tint.gradient))
+                .fill(lesson.isPlanned ? Palette.quaternary : AnyShapeStyle(tint.gradient))
                 .frame(width: 3)
 
             VStack(alignment: .leading, spacing: 3) {
@@ -452,7 +456,7 @@ struct LessonRow: View {
                     if let kind = lesson.kind { Pill(text: kind, tint: lesson.isPlanned ? .secondary : tint) }
                     Spacer(minLength: 0)
                     if compact, let start = lesson.start {
-                        Text(Fmt.minutes(start)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                        Text(Fmt.minutes(start)).font(.caption2.chalkMonospacedDigit()).foregroundStyle(.secondary)
                     }
                 }
                 if !topic.isEmpty {
@@ -461,7 +465,7 @@ struct LessonRow: View {
                         .foregroundStyle(lesson.isPlanned ? .secondary : .primary)
                         .lineLimit(expanded ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                        .chalkSelectable()
                 }
                 if !lesson.teachers.isEmpty {
                     Text(lesson.teachers.joined(separator: ", "))
@@ -472,7 +476,7 @@ struct LessonRow: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .contentShape(.rect)
+        .chalkTapArea()
         .onTapGesture { if isLong { withAnimation(.smooth(duration: 0.25)) { expanded.toggle() } } }
         .contextMenu {
             if !topic.isEmpty { Button("Copia argomento", systemImage: "doc.on.doc") { Clipboard.copy(topic) } }
@@ -501,7 +505,7 @@ struct EventTile: View {
                     Text(from).font(.caption).foregroundStyle(.secondary).fixedSize()
                 }
                 if event.hasTime, let begin = event.begin {
-                    Text(Fmt.time(begin)).monospacedDigit()
+                    Text(Fmt.time(begin)).chalkMonospacedDigit()
                 }
             }
             .font(.caption.weight(.semibold))
@@ -515,7 +519,7 @@ struct EventTile: View {
                 .font(.body)
                 .lineLimit(expanded || !isLong ? nil : 5)
                 .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
+                .chalkSelectable()
 
             HStack(spacing: 4) {
                 if let teacher = event.teacherName {
@@ -533,7 +537,7 @@ struct EventTile: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(tint.opacity(0.11), in: .rect(cornerRadius: 12, style: .continuous))
-        .contentShape(.rect)
+        .chalkTapArea()
         .onTapGesture { if isLong { withAnimation(.smooth(duration: 0.25)) { expanded.toggle() } } }
     }
 }
@@ -550,7 +554,7 @@ struct TaskTile: View {
                 Image.symbol("classroom").font(.caption2)
                 Text(task.subject).lineLimit(1)
                 Spacer(minLength: 4)
-                if task.hasDueTime, let due = task.due { Text(Fmt.time(due)).monospacedDigit() }
+                if task.hasDueTime, let due = task.due { Text(Fmt.time(due)).chalkMonospacedDigit() }
             }
             .font(.caption.weight(.semibold))
             .foregroundStyle(tint)
@@ -562,14 +566,14 @@ struct TaskTile: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(0.08), in: .rect(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tint.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint.opacity(0.08) as Color) }
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).chalkDashedBorder(tint, opacity: 0.3))
         .onTapGesture { if let link = task.link { openURL(link) } }
-        .help("Consegna su Google Classroom")
+        .chalkHelp("Consegna su Google Classroom")
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { AgendaView() }.previewEnvironment(section: .agenda)
 }

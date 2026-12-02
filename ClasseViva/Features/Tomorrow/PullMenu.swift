@@ -76,7 +76,7 @@ private struct PullMenuModifier: ViewModifier {
                 Color.clear
                     .frame(height: Self.stripHeight)
                     .frame(maxWidth: .infinity)
-                    .contentShape(.rect)
+                    .chalkTapArea()
                     .highPriorityGesture(
                         DragGesture(minimumDistance: 10)
                             .onChanged { value in

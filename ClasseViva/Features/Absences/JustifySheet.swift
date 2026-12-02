@@ -71,7 +71,11 @@ struct JustifySheet: View {
                         ForEach(config.causals) { Text($0.title).tag($0.code) }
                     }
                     TextField("Motivo", text: $reason, axis: .vertical)
+                        #if os(Android)
+                        .lineLimit(5)
+                        #else
                         .lineLimit(2...5)
+                        #endif
                 }
 
                 if kind != .absence {
@@ -102,7 +106,7 @@ struct JustifySheet: View {
                     }
                 }
             }
-            .formStyle(.grouped)
+            .chalkGroupedForm()
             .environment(\.timeZone, CVDate.timeZone)
             .navigationTitle(absence == nil ? "Nuova giustificazione" : "Giustifica")
             #if os(iOS)
@@ -114,7 +118,7 @@ struct JustifySheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if isSending {
-                        ProgressView().controlSize(.small)
+                        ProgressView().chalkControlSize(.small)
                     } else {
                         Button("Invia") { Task { await send() } }.disabled(!isComplete)
                     }

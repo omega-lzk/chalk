@@ -1,5 +1,4 @@
 import ClasseVivaKit
-import QuickLook
 import SwiftUI
 
 struct NoticeboardView: View {
@@ -49,7 +48,7 @@ struct NoticeboardView: View {
                 }
 
                 if notices.isEmpty {
-                    ContentUnavailableView.search(text: query)
+                    ChalkEmptyState.search(text: query)
                         .padding(.top, 40)
                 } else {
                     LazyVStack(spacing: 10) {
@@ -63,7 +62,7 @@ struct NoticeboardView: View {
         }
         .searchable(text: $query, prompt: "Cerca nelle comunicazioni")
         .navigationTitle("Bacheca")
-        .quickLookPreview($preview)
+        .chalkQuickLook($preview)
         .confirmationDialog("Confermi l'adesione?", isPresented: Binding(get: { joining != nil }, set: { if !$0 { joining = nil } }),
                             titleVisibility: .visible, presenting: joining) { notice in
             Button("Aderisci") { send(notice, .join) }
@@ -80,7 +79,7 @@ struct NoticeboardView: View {
 
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
-            .buttonStyle(.glass)
+            .chalkGlassButton()
             .tint(selected ? .accentColor : nil)
             .fontWeight(selected ? .semibold : .regular)
     }
@@ -101,26 +100,24 @@ struct NoticeboardView: View {
                     }
                     Text(notice.title)
                         .font(.headline.weight(notice.isRead ? .regular : .semibold))
-                        .textSelection(.enabled)
+                        .chalkSelectable()
                     if notice.asksConfirmation || notice.needReply == true || notice.needFile == true {
                         actions(notice)
                     }
                     if let attachments = notice.attachments, !attachments.isEmpty {
-                        let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                                               : AnyLayout(HStackLayout(spacing: 8))
-                        layout {
+                        ChalkAdaptiveStack(vertical: isCompact, verticalSpacing: 8, horizontalSpacing: 8) {
                             ForEach(attachments) { attachment in
                                 Button {
                                     open(notice, attachment)
                                 } label: {
                                     if opening == attachment.attachNum + notice.pubId * 100 {
-                                        ProgressView().controlSize(.small)
+                                        ProgressView().chalkControlSize(.small)
                                     } else {
                                         Label(attachment.fileName ?? "Allegato \(attachment.attachNum)", systemImage: "doc.richtext")
                                     }
                                 }
                                 .buttonStyle(.bordered)
-                                .controlSize(.small)
+                                .chalkControlSize(.small)
                             }
                         }
                     }
@@ -163,13 +160,13 @@ struct NoticeboardView: View {
                                            action: @escaping () -> Void) -> some View {
         let button = Button(action: action) {
             if answering == notice.pubId {
-                ProgressView().controlSize(.small)
+                ProgressView().chalkControlSize(.small)
             } else {
                 Label(title, systemImage: symbol)
             }
         }
         .tint(Palette.warning)
-        .controlSize(.small)
+        .chalkControlSize(.small)
         .disabled(answering != nil)
         if prominent { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
     }
@@ -219,7 +216,7 @@ struct NoticeboardView: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { NoticeboardView() }.previewEnvironment(section: .noticeboard)
 }

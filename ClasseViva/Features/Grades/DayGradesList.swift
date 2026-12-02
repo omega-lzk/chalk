@@ -11,7 +11,7 @@ struct DayGradesList: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(grades) { grade in
-                Button { state.openSubjectInGrades(grade.subject) } label: { row(grade).contentShape(.rect) }
+                Button { state.openSubjectInGrades(grade.subject) } label: { row(grade).chalkTapArea() }
                     .buttonStyle(.plain)
                 if grade.id != grades.last?.id { Divider().padding(.leading, 52) }
             }

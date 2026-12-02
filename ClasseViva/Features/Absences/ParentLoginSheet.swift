@@ -29,7 +29,7 @@ struct ParentLoginSheet: View {
                     }
                 }
             }
-            .formStyle(.grouped)
+            .chalkGroupedForm()
             .navigationTitle("Accesso genitore")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -40,7 +40,7 @@ struct ParentLoginSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if isChecking {
-                        ProgressView().controlSize(.small)
+                        ProgressView().chalkControlSize(.small)
                     } else {
                         Button("Accedi") { Task { await signIn() } }
                             .disabled(uid.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)

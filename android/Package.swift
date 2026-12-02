@@ -20,6 +20,6 @@ let package = Package(
             .product(name: "SkipFuseUI", package: "skip-fuse-ui"),
             .product(name: "ClasseVivaKit", package: "ClasseVivaKit"),
             .product(name: "SkipKeychain", package: "skip-keychain")
-        ], resources: [.process("Resources")], swiftSettings: [.define("CHALK_SHARED")], plugins: [.plugin(name: "skipstone", package: "skip")]),
+        ], resources: [.process("Resources")], plugins: [.plugin(name: "skipstone", package: "skip")]),
     ]
 )

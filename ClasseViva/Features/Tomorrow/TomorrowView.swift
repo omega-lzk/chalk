@@ -19,7 +19,7 @@ struct TomorrowView: View {
                 ZStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 22) {
                         if state.focusDay == .today && !state.isSchoolDayToday {
-                            ContentUnavailableView("Oggi niente lezioni", systemImage: "sun.max")
+                            ChalkEmptyState("Oggi niente lezioni", systemImage: "sun.max")
                         } else {
                             DayCards(day: day)
                         }
@@ -187,7 +187,7 @@ struct ConnectClassroomHint: View {
             Text("Collega Google Classroom").font(.headline)
             Spacer()
             Button("Collega…") { state.section = .homework }
-                .buttonStyle(.glassProminent)
+                .chalkProminentButton()
         }
     }
 }
@@ -199,9 +199,9 @@ struct ProgressRing: View {
     var body: some View {
         let progress = total == 0 ? 0 : Double(done) / Double(total)
         HStack(spacing: 8) {
-            Text("\(done)/\(total)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            Text("\(done)/\(total)").font(.subheadline.chalkMonospacedDigit()).foregroundStyle(.secondary)
             ZStack {
-                Circle().stroke(.quaternary, lineWidth: 4)
+                Circle().stroke(Palette.quaternary, lineWidth: 4)
                 Circle()
                     .trim(from: 0, to: progress)
                     .stroke(progress == 1 ? Palette.positive : Palette.homework, style: StrokeStyle(lineWidth: 4, lineCap: .round))
@@ -294,8 +294,8 @@ struct SlotRow: View {
         let tint = Palette.subject(slot.subject)
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .trailing, spacing: 0) {
-                Text(Fmt.minutes(slot.start)).font(.caption.weight(.semibold).monospacedDigit())
-                Text(Fmt.minutes(slot.end)).font(.caption2.monospacedDigit()).foregroundStyle(.tertiary)
+                Text(Fmt.minutes(slot.start)).font(.caption.weight(.semibold).chalkMonospacedDigit())
+                Text(Fmt.minutes(slot.end)).font(.caption2.chalkMonospacedDigit()).foregroundStyle(Palette.tertiary)
             }
             .frame(width: 38, alignment: .trailing)
             RoundedRectangle(cornerRadius: 3)
@@ -364,7 +364,7 @@ struct DayLine: View {
             .frame(width: 44, alignment: .leading)
 
             if events.isEmpty && tasks.isEmpty {
-                Text("Niente in agenda").font(.callout).foregroundStyle(.tertiary).padding(.top, 8)
+                Text("Niente in agenda").font(.callout).foregroundStyle(Palette.tertiary).padding(.top, 8)
             } else {
                 VStack(alignment: .leading, spacing: 7) {
                     ForEach(events) { event in
@@ -402,7 +402,7 @@ struct UpcomingItem: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             // Solo l'icona distingue verifica, compiti e annotazioni: il testo lascia spazio a materia e argomento.
             Image(systemName: symbol).font(.callout).foregroundStyle(tint).frame(width: 20)
-                .accessibilityLabel(kind)
+                .chalkAccessibilityLabel(kind)
             if !subject.isEmpty {
                 Text(subject).font(.callout.weight(.medium)).foregroundStyle(Palette.subject(subject))
             }
@@ -461,14 +461,14 @@ struct StatsStrip: View {
             Button(action: action) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(value)
-                        .font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit())
+                        .font(.system(size: 24, weight: .bold, design: .rounded).chalkMonospacedDigit())
                         .foregroundStyle(tint)
                     Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .contentShape(.rect)
+                .chalkTapArea()
             }
             .buttonStyle(.plain)
             .tileBackground()
@@ -476,7 +476,7 @@ struct StatsStrip: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { TomorrowView() }.previewEnvironment()
 }

@@ -1,5 +1,7 @@
 #if os(iOS)
+#if canImport(AuthenticationServices)
 import AuthenticationServices
+#endif
 import ClasseVivaKit
 import SwiftUI
 
@@ -12,7 +14,9 @@ struct GoogleCalendarLoginCard: View {
     var onConnected: () -> Void = {}
 
     @Environment(AppState.self) var state
+    #if canImport(AuthenticationServices)
     @Environment(\.webAuthenticationSession) var webAuthenticationSession
+    #endif
     @AppStorage(Prefs.googleClientID) var clientID = ""
     @AppStorage(Prefs.googleClientSecret) var clientSecret = ""
     @State var isConnecting = false
@@ -60,10 +64,10 @@ struct GoogleCalendarLoginCard: View {
                     Button {
                         Task { await connect() }
                     } label: {
-                        if isConnecting { ProgressView().controlSize(.small) } else { Text("Accedi con Google") }
+                        if isConnecting { ProgressView().chalkControlSize(.small) } else { Text("Accedi con Google") }
                     }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
+                    .chalkProminentButton()
+                    .chalkControlSize(.large)
                     .disabled(clientID.trimmingCharacters(in: .whitespaces).isEmpty || isConnecting)
                 }
             }
@@ -120,6 +124,7 @@ struct GoogleCalendarLoginCard: View {
         error = nil
         isConnecting = true
         defer { isConnecting = false }
+        #if canImport(AuthenticationServices)
         do {
             let request = try state.googleLoginRequest(features: features)
             let callback = try await webAuthenticationSession.authenticate(
@@ -133,6 +138,10 @@ struct GoogleCalendarLoginCard: View {
         } catch {
             self.error = error.localizedDescription
         }
+        #else
+        // Android: il login Google (Custom Tabs) è della fase 3 del piano.
+        error = "L'accesso con Google non è ancora disponibile su Android."
+        #endif
     }
 }
 #endif

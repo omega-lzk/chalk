@@ -8,7 +8,7 @@ struct RootView: View {
         Group {
             switch state.phase {
             case .launching:
-                ProgressView().controlSize(.large)
+                ProgressView().chalkControlSize(.large)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .loggedOut:
                 LoginView()
@@ -55,7 +55,7 @@ struct MainView: View {
                 }
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
-            .safeAreaInset(edge: .bottom) { SidebarFooter() }
+            .chalkBottomInset { SidebarFooter() }
         } detail: {
             NavigationStack {
                 detail
@@ -67,12 +67,12 @@ struct MainView: View {
                         Task { await state.refresh() }
                     } label: {
                         if state.isRefreshing {
-                            ProgressView().controlSize(.small)
+                            ProgressView().chalkControlSize(.small)
                         } else {
                             Label("Aggiorna", systemImage: "arrow.clockwise")
                         }
                     }
-                    .help("Aggiorna da ClasseViva e sincronizza il Calendario (⌘R)")
+                    .chalkHelp("Aggiorna da ClasseViva e sincronizza il Calendario (⌘R)")
                 }
             }
         }
@@ -80,6 +80,82 @@ struct MainView: View {
 
     @ViewBuilder private var detail: some View {
         SectionView(section: state.section)
+    }
+    #elseif os(Android)
+    // Android: barra Material in basso con le stesse schede dell'iPhone; "Altro" raccoglie il resto.
+    private static let bannerEdge = Edge.top
+    @Environment(UpdateModel.self) var updates: UpdateModel?
+    @State var showSettings = false
+    @State var phoneTab: PhoneTab = .section(.tomorrow)
+    @State var morePath: [AppSection] = []
+
+    enum PhoneTab: Hashable {
+        case section(AppSection)
+        case more
+    }
+
+    private static let phoneSections: [AppSection] = [.tomorrow, .agenda, .homework, .grades]
+    private static let moreSections = AppSection.allCases.filter { !phoneSections.contains($0) }
+
+    @ViewBuilder private var content: some View {
+        TabView(selection: $phoneTab) {
+            ForEach(Self.phoneSections) { section in
+                stack { SectionView(section: section) }
+                    .tabItem { section.label(focus: state.focusDay) }
+                    .tag(PhoneTab.section(section))
+            }
+            moreStack
+                .tabItem { Label("Altro", systemImage: "ellipsis") }
+                .tag(PhoneTab.more)
+        }
+        .onChange(of: state.section, initial: true) { _, section in
+            if Self.phoneSections.contains(section) {
+                phoneTab = .section(section)
+            } else {
+                phoneTab = .more
+                morePath = [section]
+            }
+        }
+        .onChange(of: phoneTab) { _, tab in
+            if case .section(let section) = tab { state.section = section }
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsView()
+        }
+    }
+
+    private var moreStack: some View {
+        NavigationStack(path: $morePath) {
+            List {
+                ForEach(Self.moreSections) { section in
+                    NavigationLink(value: section) {
+                        section.label
+                    }
+                }
+                Section {
+                    Button { showSettings = true } label: {
+                        Label("Impostazioni", systemImage: "gearshape")
+                    }
+                }
+            }
+            .navigationTitle("Altro")
+            .navigationDestination(for: AppSection.self) { section in
+                SectionView(section: section)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+        }
+    }
+
+    private func stack(@ViewBuilder _ content: () -> some View) -> some View {
+        NavigationStack {
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showSettings = true } label: { Label("Impostazioni", systemImage: "gearshape") }
+                    }
+                }
+        }
     }
     #else
     /// In basso c'è la barra delle schede.
@@ -241,7 +317,7 @@ struct SidebarFooter: View {
             }
             if let updated = state.snapshot.updatedAt {
                 Text("Aggiornato \(updated.formatted(.relative(presentation: .named).locale(Fmt.locale)))")
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Palette.tertiary)
             }
         }
         .font(.caption)
@@ -275,11 +351,11 @@ struct ErrorBanner: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .glassEffect(.regular, in: .capsule)
+        .chalkGlassCapsule()
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview("App") {
     RootView().previewEnvironment()
 }

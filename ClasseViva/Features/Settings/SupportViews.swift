@@ -105,7 +105,7 @@ struct ReportProblemView: View {
                         Text(report.text())
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
+                            .chalkSelectable()
                     } else {
                         ProgressView()
                     }

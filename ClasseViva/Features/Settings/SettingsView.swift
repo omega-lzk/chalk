@@ -1,3 +1,19 @@
+#if os(Android)
+import SwiftUI
+
+/// Android: le impostazioni complete (account, Calendario, notifiche, Classroom, segnalazione) sono della fase 2 del piano.
+struct SettingsView: View {
+    @Environment(\.dismiss) var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Text("Impostazioni: in arrivo su Android.")
+                .foregroundStyle(.secondary)
+                .navigationTitle("Impostazioni")
+        }
+    }
+}
+#else
 import ClasseVivaKit
 import SwiftUI
 
@@ -193,7 +209,7 @@ struct CalendarSettings: View {
             }
             .disabled(!enabled || !canSync)
         }
-        .formStyle(.grouped)
+        .chalkGroupedForm()
         .task { if state.calendar.hasAccess { sources = await state.calendar.availableSources() } }
         .onChange(of: enabled) { if enabled { Task { await state.syncCalendar() } } }
         .onChange(of: includeHomework) { Task { await state.syncCalendar() } }
@@ -316,7 +332,7 @@ struct NotificationSettings: View {
                 Toggle("Verifiche del giorno dopo", isOn: $tests)
             }
         }
-        .formStyle(.grouped)
+        .chalkGroupedForm()
         .task { denied = await LocalNotifications.isDenied() }
         .onChange(of: tests) { Task { await state.rescheduleTestReminders() } }
     }
@@ -387,7 +403,7 @@ struct ClassroomSettings: View {
                     .disabled(clientLocked)
             }
         }
-        .formStyle(.grouped)
+        .chalkGroupedForm()
     }
 }
 
@@ -459,7 +475,7 @@ struct AccountSettings: View {
                     .disabled(state.phase != .ready)
             }
         }
-        .formStyle(.grouped)
+        .chalkGroupedForm()
         #if os(macOS)
         .onAppear { opensAtLogin = state.opensAtLogin }
         #endif
@@ -472,9 +488,9 @@ struct AccountSettings: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     SettingsView().previewEnvironment()
 }
 #endif
-
+#endif

@@ -32,7 +32,7 @@ struct NotesView: View {
             VStack(alignment: .leading, spacing: 12) {
                 PageHeader(title: "Note")
                 if notes.isEmpty {
-                    ContentUnavailableView("Nessuna nota", systemImage: "checkmark.bubble")
+                    ChalkEmptyState("Nessuna nota", systemImage: "checkmark.bubble")
                         .padding(.top, 40)
                 } else {
                     ForEach(notes) { row($0) }
@@ -68,7 +68,7 @@ struct NotesView: View {
                     if !note.text.isEmpty {
                         Text(note.text)
                             .font(.body)
-                            .textSelection(.enabled)
+                            .chalkSelectable()
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if !note.isRead {
@@ -77,13 +77,13 @@ struct NotesView: View {
                             open(note)
                         } label: {
                             if reading == note.evtId {
-                                ProgressView().controlSize(.small)
+                                ProgressView().chalkControlSize(.small)
                             } else {
                                 Label(note.text.isEmpty ? "Leggi" : "Segna come letta", systemImage: "eye")
                             }
                         }
                         .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .chalkControlSize(.small)
                         .disabled(reading != nil)
                     }
                     if let teacher = note.teacherName {
@@ -104,7 +104,7 @@ struct NotesView: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { NotesView() }.previewEnvironment(section: .notes)
 }

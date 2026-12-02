@@ -1,4 +1,6 @@
+#if canImport(AuthenticationServices)
 import AuthenticationServices
+#endif
 import ClasseVivaKit
 import SwiftUI
 
@@ -56,7 +58,7 @@ struct HomeworkView: View {
                         section(title: "Scaduti, non consegnati", tint: Palette.test, items: state.missingTasks, showDate: true)
                     }
                     if groups.isEmpty {
-                        ContentUnavailableView(
+                        ChalkEmptyState(
                             scope == .done ? "Nessun compito consegnato" : "Tutto consegnato",
                             systemImage: scope == .done ? "tray" : "checkmark.seal",
                             description: Text(scope == .done ? "I compiti consegnati su Classroom compariranno qui."
@@ -100,7 +102,9 @@ struct HomeworkView: View {
 /// Collegamento a Google Classroom: Client ID + accesso con Google.
 struct ClassroomSetupCard: View {
     @Environment(AppState.self) var state
+    #if canImport(AuthenticationServices)
     @Environment(\.webAuthenticationSession) var webAuthenticationSession
+    #endif
     @AppStorage(Prefs.googleClientID) var clientID = ""
     @AppStorage(Prefs.googleClientSecret) var clientSecret = ""
     @State var isConnecting = false
@@ -153,10 +157,10 @@ struct ClassroomSetupCard: View {
                 Button {
                     Task { await connect() }
                 } label: {
-                    if isConnecting { ProgressView().controlSize(.small) } else { Text("Accedi con Google") }
+                    if isConnecting { ProgressView().chalkControlSize(.small) } else { Text("Accedi con Google") }
                 }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
+                .chalkProminentButton()
+                .chalkControlSize(.large)
                 .disabled(clientID.trimmingCharacters(in: .whitespaces).isEmpty || isConnecting)
             }
         }
@@ -175,6 +179,7 @@ struct ClassroomSetupCard: View {
         error = nil
         isConnecting = true
         defer { isConnecting = false }
+        #if canImport(AuthenticationServices)
         do {
             let request = try state.classroomRequest()
             let callback = try await webAuthenticationSession.authenticate(
@@ -187,10 +192,14 @@ struct ClassroomSetupCard: View {
         } catch {
             self.error = error.localizedDescription
         }
+        #else
+        // Android: il login Google (Custom Tabs) è della fase 3 del piano.
+        error = "L'accesso con Google non è ancora disponibile su Android."
+        #endif
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { HomeworkView() }.previewEnvironment(section: .homework)
 }

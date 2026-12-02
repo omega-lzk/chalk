@@ -1,3 +1,6 @@
+#if canImport(QuickLook)
+import QuickLook
+#endif
 import ClasseVivaKit
 import SwiftUI
 
@@ -79,7 +82,6 @@ extension Image {
     }
 }
 
-#if !CHALK_SHARED
 extension AppSection {
     var icon: Image { .symbol(symbol) }
 
@@ -91,7 +93,6 @@ extension AppSection {
         Label { Text(title(focus: focus)) } icon: { Image.symbol(symbol(focus: focus)) }
     }
 }
-#endif
 
 // MARK: - Formattazione
 
@@ -188,10 +189,12 @@ private struct IsCompactKey: EnvironmentKey {
 /// Imposta `isCompact` dalla size class orizzontale; su Mac non fa nulla.
 struct CompactLayoutReader: ViewModifier {
     #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.horizontalSizeClass) var sizeClass
     func body(content: Content) -> some View {
         content.environment(\.isCompact, sizeClass == .compact)
     }
+    #elseif os(Android)
+    func body(content: Content) -> some View { content.environment(\.isCompact, true) }
     #else
     func body(content: Content) -> some View { content }
     #endif
@@ -463,10 +466,9 @@ extension ClassroomTask {
     }
 }
 
-#if !CHALK_SHARED
 /// Un compito di Classroom: materia, titolo, scadenza, stato e link.
 struct ClassroomTaskRow: View {
-    @Environment(AppState.self) private var state
+    @Environment(AppState.self) var state
     let task: ClassroomTask
     var showDate = false
     @State var expanded = false
@@ -503,7 +505,7 @@ struct ClassroomTaskRow: View {
                         .onTapGesture { withAnimation(.smooth(duration: 0.2)) { expanded.toggle() } }
                 }
                 HStack(spacing: 10) {
-                    Text(task.courseName).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+                    Text(task.courseName).font(.caption).foregroundStyle(Palette.tertiary).lineLimit(1)
                     if let link = task.link {
                         Link(destination: link) { Label("Apri in Classroom", systemImage: "arrow.up.right.square") }
                             .font(.caption)
@@ -514,7 +516,6 @@ struct ClassroomTaskRow: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 }
-#endif
 
 struct DoneToggle: View {
     let isOn: Bool
@@ -590,7 +591,7 @@ extension PageHeader where Accessory == EmptyView {
 
 // MARK: - Anteprime
 
-#if DEBUG && !CHALK_SHARED
+#if DEBUG
 extension AppState {
     /// Stato con i dati demo, per le anteprime di Xcode: niente login, rete o Calendario.
     static func preview(section: AppSection = .tomorrow) -> AppState {
@@ -617,6 +618,22 @@ extension View {
 // MARK: - Compatibilità con Android (Skip): su Apple chiamano le API di sempre
 
 extension Palette {
+    static func separator(_ opacity: Double) -> AnyShapeStyle {
+        #if os(Android)
+        AnyShapeStyle(Color.gray.opacity(opacity * 0.6))
+        #else
+        AnyShapeStyle(.separator.opacity(opacity))
+        #endif
+    }
+
+    static var quaternary: AnyShapeStyle {
+        #if os(Android)
+        AnyShapeStyle(Color.gray.opacity(0.5))
+        #else
+        AnyShapeStyle(.quaternary)
+        #endif
+    }
+
     static var tertiary: AnyShapeStyle {
         #if os(Android)
         AnyShapeStyle(Color.gray)
@@ -731,6 +748,185 @@ extension View {
         self
         #else
         controlSize(size)
+        #endif
+    }
+
+    /// Anteprima del file (QuickLook su Apple); su Android si apre in un visualizzatore esterno, nella fase 2 del piano.
+    func chalkQuickLook(_ url: Binding<URL?>) -> some View {
+        #if os(Android)
+        self
+        #else
+        quickLookPreview(url)
+        #endif
+    }
+
+    func chalkGlassButton() -> some View {
+        #if os(Android)
+        buttonStyle(.bordered)
+        #else
+        buttonStyle(.glass)
+        #endif
+    }
+
+    /// Tutta l'area (anche i vuoti) risponde al tocco.
+    func chalkTapArea() -> some View {
+        #if os(Android)
+        self
+        #else
+        contentShape(.rect)
+        #endif
+    }
+
+    func chalkAccessibilityLabel(_ label: String) -> some View {
+        #if os(Android)
+        self
+        #else
+        accessibilityLabel(label)
+        #endif
+    }
+}
+
+/// Stato vuoto: `ContentUnavailableView` su Apple, un titolo con icona e testo su Android.
+struct ChalkEmptyState: View {
+    let title: String
+    let systemImage: String
+    var description: Text?
+    var searchText: String?
+
+    init(_ title: String, systemImage: String, description: Text? = nil) {
+        self.title = title
+        self.systemImage = systemImage
+        self.description = description
+    }
+
+    private init(searchText: String) {
+        self.title = "Nessun risultato"
+        self.systemImage = "magnifyingglass"
+        self.searchText = searchText
+    }
+
+    static func search(text: String) -> ChalkEmptyState { ChalkEmptyState(searchText: text) }
+
+    var body: some View {
+        #if os(Android)
+        VStack(spacing: 8) {
+            Image(systemName: systemImage).font(.largeTitle).foregroundStyle(.secondary)
+            Text(title).font(.title3.weight(.semibold))
+            if let searchText {
+                Text("Nessun risultato per «\(searchText)».").foregroundStyle(.secondary)
+            } else if let description {
+                description.foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        #else
+        if let searchText {
+            ContentUnavailableView.search(text: searchText)
+        } else {
+            ContentUnavailableView(title, systemImage: systemImage, description: description)
+        }
+        #endif
+    }
+}
+
+/// Verticale (a sinistra) o orizzontale a seconda dello spazio: `AnyLayout` su Apple, un `if` su Android.
+struct ChalkAdaptiveStack<Content: View>: View {
+    let vertical: Bool
+    var verticalSpacing: CGFloat = 8
+    var horizontalSpacing: CGFloat = 8
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        #if os(Android)
+        if vertical {
+            VStack(alignment: .leading, spacing: verticalSpacing) { content }
+        } else {
+            HStack(spacing: horizontalSpacing) { content }
+        }
+        #else
+        let layout = vertical ? AnyLayout(VStackLayout(alignment: .leading, spacing: verticalSpacing))
+                              : AnyLayout(HStackLayout(spacing: horizontalSpacing))
+        layout { content }
+        #endif
+    }
+}
+
+extension View {
+    func chalkOnHover(_ action: @escaping (Bool) -> Void) -> some View {
+        #if os(Android)
+        self
+        #else
+        onHover(perform: action)
+        #endif
+    }
+}
+
+/// `GlassEffectContainer` su Apple; su Android il contenuto passa com'è.
+struct ChalkGlassContainer<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        #if os(Android)
+        content
+        #else
+        GlassEffectContainer { content }
+        #endif
+    }
+}
+
+extension View {
+    func chalkHideMenuIndicator() -> some View {
+        #if os(Android)
+        self
+        #else
+        menuIndicator(.hidden)
+        #endif
+    }
+
+    func chalkNumericTransition() -> some View {
+        #if os(Android)
+        self
+        #else
+        contentTransition(.numericText())
+        #endif
+    }
+
+    /// Contenuto fisso in basso: `safeAreaInset` su Apple; su Android è sovrapposto al fondo.
+    func chalkBottomInset<Inset: View>(@ViewBuilder _ inset: () -> Inset) -> some View {
+        #if os(Android)
+        overlay(alignment: .bottom) { inset() }
+        #else
+        safeAreaInset(edge: .bottom) { inset() }
+        #endif
+    }
+}
+
+extension InsettableShape {
+    /// Bordo sottile di un colore con una certa opacità.
+    func chalkBorder(_ color: Color, opacity: Double, lineWidth: CGFloat = 0.5) -> some View {
+        strokeBorder(color.opacity(opacity), lineWidth: lineWidth)
+    }
+
+    func chalkDashedBorder(_ color: Color, opacity: Double) -> some View {
+        strokeBorder(color.opacity(opacity), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+    }
+}
+
+extension View {
+    func chalkGroupedForm() -> some View {
+        #if os(Android)
+        self
+        #else
+        formStyle(.grouped)
+        #endif
+    }
+
+    func chalkGlassCapsule() -> some View {
+        #if os(Android)
+        background(Capsule().fill(Color.white.opacity(0.14)))
+        #else
+        glassEffect(.regular, in: .capsule)
         #endif
     }
 }

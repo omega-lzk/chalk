@@ -74,7 +74,7 @@ struct AbsencesView: View {
                 }
 
                 if absences.isEmpty {
-                    ContentUnavailableView("Presenza perfetta", systemImage: "hand.thumbsup",
+                    ChalkEmptyState("Presenza perfetta", systemImage: "hand.thumbsup",
                                            description: Text("Nessuna assenza, ritardo o uscita registrati."))
                         .padding(.top, 40)
                 } else {
@@ -99,22 +99,22 @@ struct AbsencesView: View {
             if state.canCreateJustifications {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Nuova giustificazione", systemImage: "plus") { creating = true }
-                        .help("Nuova giustificazione, anche in anticipo")
+                        .chalkHelp("Nuova giustificazione, anche in anticipo")
                 }
             }
         }
         #else
         // Su iPhone e iPad il pulsante sta in basso al centro, sopra la barra delle schede.
-        .safeAreaInset(edge: .bottom) {
+        .chalkBottomInset {
             if state.canCreateJustifications {
                 Button { creating = true } label: {
                     Label("Nuova giustificazione", systemImage: "plus")
                         .font(.headline)
                         .padding(.horizontal, 6)
                 }
-                .buttonStyle(.glassProminent)
+                .chalkProminentButton()
                 .tint(Palette.warning)
-                .controlSize(.large)
+                .chalkControlSize(.large)
                 .padding(.bottom, 8)
             }
         }
@@ -208,7 +208,7 @@ struct AbsenceRow: View {
             Pill(text: "In attesa", tint: Palette.info)
         case .rejected(let reason):
             HStack(spacing: 6) {
-                Pill(text: "Rifiutata", tint: Palette.negative).help(reason ?? "")
+                Pill(text: "Rifiutata", tint: Palette.negative).chalkHelp(reason ?? "")
                 if state.canJustify(absence) { justifyButton }
             }
         case .toJustify:
@@ -220,7 +220,7 @@ struct AbsenceRow: View {
         Button("Giustifica") { justify(absence) }
             .buttonStyle(.borderedProminent)
             .tint(Palette.warning)
-            .controlSize(.small)
+            .chalkControlSize(.small)
     }
 }
 
@@ -250,9 +250,7 @@ struct LibrettoAccessCard: View {
                 if let error = state.librettoError, state.librettoAccess != .student {
                     Text(error).font(.callout).foregroundStyle(Palette.negative).fixedSize(horizontal: false, vertical: true)
                 }
-                let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                                       : AnyLayout(HStackLayout(spacing: 10))
-                layout {
+                ChalkAdaptiveStack(vertical: isCompact, verticalSpacing: 8, horizontalSpacing: 10) {
                     Button(action: cie) {
                         Label("Accedi con CIE", systemImage: "person.text.rectangle")
                             .frame(maxWidth: isCompact ? .infinity : nil)
@@ -265,7 +263,7 @@ struct LibrettoAccessCard: View {
                     }
                     .buttonStyle(.bordered)
                 }
-                .controlSize(.large)
+                .chalkControlSize(.large)
             }
         }
     }
@@ -347,7 +345,7 @@ struct JustificationsCard: View {
                 }
                 .menuStyle(.button)
                 .buttonStyle(.borderless)
-                .menuIndicator(.hidden)
+                .chalkHideMenuIndicator()
                 .fixedSize()
             }
         }
@@ -383,10 +381,8 @@ struct HoursCard: View {
 
     var body: some View {
         let tint = Palette.absenceTint(ratio)
-        let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
-                               : AnyLayout(HStackLayout(alignment: .center, spacing: 28))
         Card(tint: tint) {
-            layout {
+            ChalkAdaptiveStack(vertical: isCompact, verticalSpacing: 20, horizontalSpacing: 28) {
                 ring(tint: tint)
                     .frame(width: 130, height: 130)
                     .frame(maxWidth: isCompact ? .infinity : nil)
@@ -395,7 +391,7 @@ struct HoursCard: View {
                     if let official {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(Fmt.hours(official.hours))
-                                .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
+                                .font(.system(size: 44, weight: .bold, design: .rounded).chalkMonospacedDigit())
                             Text("ore").font(.title3).foregroundStyle(.secondary)
                         }
 
@@ -404,7 +400,7 @@ struct HoursCard: View {
                                          total: Double(Swift.max(official.maxAbsentHours, 1)))
                                 .tint(tint)
                             HStack {
-                                Text("\(Fmt.hours(official.hours)) / \(official.maxAbsentHours)").monospacedDigit()
+                                Text("\(Fmt.hours(official.hours)) / \(official.maxAbsentHours)").chalkMonospacedDigit()
                                 Spacer()
                                 if official.isLimitReached {
                                     Text("Limite raggiunto")
@@ -433,25 +429,25 @@ struct HoursCard: View {
 
     private func ring(tint: Color) -> some View {
         ZStack {
-            Circle().stroke(.quaternary, lineWidth: 12)
+            Circle().stroke(Palette.quaternary, lineWidth: 12)
             Circle()
                 .trim(from: 0, to: min((ratio ?? 0) / AnnualHours.limitRatio, 1))
                 .stroke(tint.gradient, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             VStack(spacing: 0) {
                 Text(ratio.map(Fmt.percent) ?? "–")
-                    .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
+                    .font(.system(size: 28, weight: .bold, design: .rounded).chalkMonospacedDigit())
                     .foregroundStyle(tint)
-                    .contentTransition(.numericText())
+                    .chalkNumericTransition()
                 if let official {
-                    Text("/ \(official.annualHours) h").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    Text("/ \(official.annualHours) h").font(.caption2.chalkMonospacedDigit()).foregroundStyle(.secondary)
                 }
             }
         }
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { AbsencesView() }.previewEnvironment(section: .absences)
 }

@@ -1,5 +1,4 @@
 import ClasseVivaKit
-import QuickLook
 import SwiftUI
 
 /// Pagelle e documenti dello scrutinio: quelli scaricabili si aprono nell'app, gli esiti pubblicati
@@ -18,7 +17,7 @@ struct DocumentsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 PageHeader(title: "Pagelle")
                 if documents.isEmpty && reports.isEmpty {
-                    ContentUnavailableView("Nessuna pagella", systemImage: "doc.text",
+                    ChalkEmptyState("Nessuna pagella", systemImage: "doc.text",
                                            description: Text("Compariranno qui dopo gli scrutini."))
                         .padding(.top, 40)
                 }
@@ -39,7 +38,7 @@ struct DocumentsView: View {
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Pagelle")
-        .quickLookPreview($preview)
+        .chalkQuickLook($preview)
         .alert("Impossibile aprire il documento", isPresented: .constant(error != nil)) {
             Button("OK") { error = nil }
         } message: {
@@ -58,9 +57,9 @@ struct DocumentsView: View {
                     Text(title).font(.headline).foregroundStyle(.primary).multilineTextAlignment(.leading)
                     Spacer(minLength: 8)
                     if busy {
-                        ProgressView().controlSize(.small)
+                        ProgressView().chalkControlSize(.small)
                     } else {
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.tertiary)
                     }
                 }
             }
@@ -93,7 +92,7 @@ struct DocumentsView: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { DocumentsView() }.previewEnvironment(section: .documents)
 }
