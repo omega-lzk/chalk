@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(Security)
 import Security
+#endif
 
 public struct Credentials: Codable, Sendable, Equatable {
     public let uid: String
@@ -27,6 +29,7 @@ public enum KeychainStore {
         delete(service: classeVivaService)
     }
 
+#if canImport(Security)
     // MARK: Generico
 
     private static func query(service: String) -> [String: Any] {
@@ -59,4 +62,18 @@ public enum KeychainStore {
     public static func delete(service: String) {
         SecItemDelete(query(service: service) as CFDictionary)
     }
+#else
+    // shortcut: su Android il Keystore arriva con la fase 3 del piano; per ora non si salva niente.
+    // MARK: Generico
+
+    public static func save<T: Encodable>(_ value: T, service: String) throws {
+        throw NSError(domain: "Chalk.Keychain", code: -1,
+                      userInfo: [NSLocalizedDescriptionKey: "Portachiavi non disponibile su questa piattaforma"])
+    }
+
+    public static func load<T: Decodable>(_ type: T.Type, service: String) -> T? { nil }
+
+    public static func delete(service: String) {}
+#endif
 }
+

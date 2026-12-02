@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 // Libretto web: le giustificazioni online di assenze, ritardi e uscite (genitori e studenti maggiorenni).
 // Non è nell'API "app" (/rest/v1, token): vive nell'API del sito (/rest/w1) e vuole i cookie del login web.

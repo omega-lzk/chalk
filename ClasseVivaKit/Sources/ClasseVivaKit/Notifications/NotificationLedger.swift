@@ -44,7 +44,7 @@ public enum NotificationLedgerStore {
 
     public static func save(_ ledger: NotificationLedger) {
         guard let data = try? JSONEncoder().encode(ledger) else { return }
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try? data.write(to: url, options: .atomicProtected)
     }
 
     public static func clear() {

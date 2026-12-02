@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Quello che serve della API di Google Calendar. Dietro un protocollo, così la sincronizzazione
 /// si prova con un finto client in memoria.

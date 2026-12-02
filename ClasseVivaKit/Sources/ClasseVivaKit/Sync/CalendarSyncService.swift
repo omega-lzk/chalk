@@ -1,3 +1,4 @@
+#if canImport(EventKit)
 import CoreGraphics
 import Foundation
 import EventKit
@@ -228,3 +229,4 @@ public actor CalendarSyncService {
         event.alarms = spec.alarmOffset.map { [EKAlarm(relativeOffset: $0)] }
     }
 }
+#endif

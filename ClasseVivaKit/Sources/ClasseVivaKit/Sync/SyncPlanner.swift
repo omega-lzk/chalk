@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 public enum CalendarTarget: String, Sendable, CaseIterable {
@@ -23,7 +22,7 @@ public struct CalendarItemSpec: Sendable, Equatable {
         let raw = [target.rawValue, title, notes,
                    String(start.timeIntervalSince1970), String(end.timeIntervalSince1970),
                    String(isAllDay), alarmOffset.map { String($0) } ?? "-"].joined(separator: "\u{1F}")
-        return SHA256.hash(data: Data(raw.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        return Digest.sha256(Data(raw.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
     /// L'URL dell'evento porta id e firma: così la sync non ha bisogno di un database
