@@ -65,7 +65,16 @@ public enum TimetableParser {
         }
         return TimetableDocument(pages: pages)
     }
+    #else
+    /// Dove non c'è PDFKit (Android) si usa il lettore in Swift puro.
+    public static func read(url: URL) throws -> TimetableDocument { try readPortable(url: url) }
     #endif
+
+    /// Lettore in Swift puro (`PortablePDF`): lo stesso su ogni piattaforma; su Apple resta come confronto per PDFKit.
+    public static func readPortable(url: URL) throws -> TimetableDocument {
+        guard let data = try? Data(contentsOf: url), let pages = try? PortablePDF.pages(of: data) else { throw ParseError.unreadable }
+        return TimetableDocument(pages: pages)
+    }
 }
 
 /// Esito della ricerca della classe in un PDF d'orario.
@@ -150,15 +159,21 @@ struct TextRun: Sendable {
     /// Frammenti attaccati sulla stessa riga ("B", "_", "20") vengono riuniti.
     static func extract(from page: PDFPage) -> [TextRun] {
         guard let all = page.selection(for: page.bounds(for: .mediaBox)) else { return [] }
-        var pieces = all.selectionsByLine().compactMap { line -> TextRun? in
+        let pieces = all.selectionsByLine().compactMap { line -> TextRun? in
             let text = (line.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let rect = line.bounds(for: page)
             guard !text.isEmpty, !rect.isEmpty else { return nil }
             return TextRun(text: text, rect: rect)
         }
-        // Alcuni testi (es. il titolo) sono disegnati due volte.
+        return normalize(pieces)
+    }
+    #endif
+
+    /// Toglie i testi disegnati due volte (es. il titolo), ordina dall'alto in basso e da sinistra a destra, e riunisce i
+    /// frammenti attaccati sulla stessa riga ("B", "_", "20" → "B_20").
+    static func normalize(_ input: [TextRun]) -> [TextRun] {
         var seen = Set<String>()
-        pieces = pieces.filter { seen.insert("\($0.text)@\(Int($0.rect.minX)),\(Int($0.rect.minY))").inserted }
+        var pieces = input.filter { seen.insert("\($0.text)@\(Int($0.rect.minX)),\(Int($0.rect.minY))").inserted }
         pieces.sort { abs($0.midY - $1.midY) > 1 ? $0.midY > $1.midY : $0.rect.minX < $1.rect.minX }
 
         var runs: [TextRun] = []
@@ -174,7 +189,6 @@ struct TextRun: Sendable {
         }
         return runs
     }
-    #endif
 }
 
 // MARK: - Griglia
