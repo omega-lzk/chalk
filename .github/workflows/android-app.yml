@@ -6,7 +6,7 @@ name: Android app
 on:
   push:
     branches: ["code/android-*"]
-    paths: ["android/**", "ClasseVivaKit/**", "ClasseViva/DesignSystem/**", ".github/workflows/android-app.yml"]
+    paths: ["android/**", "ClasseVivaKit/**", "ClasseViva/**", "scripts/link-android-sources.sh", ".github/workflows/android-app.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -19,6 +19,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
+      - name: I file condivisi hanno tutti il loro link
+        run: scripts/link-android-sources.sh --check
 
       - name: Skip e SDK per Android
         shell: bash
