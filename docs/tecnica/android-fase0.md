@@ -1,6 +1,6 @@
 # Android, fase 0: rapporto della prova
 
-Stato: **in corso** (task 1 concluso; task 2–5 da fare). Piano: `docs/superpowers/plans/2026-12-02-android.md`.
+Stato: **in corso** (task 1 e 2 conclusi; task 3–5 da fare). Piano: `docs/superpowers/plans/2026-12-02-android.md`.
 Design: `docs/superpowers/specs/2026-12-01-android-design.md`.
 
 ## 1. `ClasseVivaKit` compila per Android (task 1)
@@ -42,7 +42,31 @@ compilano senza interventi.
 
 ## 2. Test del pacchetto su Android (task 2)
 
-_Da fare._
+**Esito: riuscito.** Il job `test` della stessa workflow costruisce i test per Android, li carica su un emulatore
+(API 28, x86_64, con KVM) ed esegue quelli di Swift Testing: **217 test in 36 suite passati, 0 falliti**. Su Apple i test
+sono 219: i 2 in più esistono solo su Apple (il confronto del SHA-256 con CryptoKit e il confronto delle cartelle con
+quelle di Foundation). Sono passati su Android anche i test che dipendono dalle fixture in `Bundle.module`, quelli sulle
+date (compreso `TimezoneTests`: il fuso italiano non dipende dal fuso del dispositivo), la sincronizzazione di Google
+Calendar con il Google finto, le notifiche, il widget, la lettura dell'orario da testo con posizioni e la Sintetica.
+
+### Come si fa in CI (Linux, `ubuntu-latest`)
+
+| Passo | Dettaglio verificato |
+|---|---|
+| KVM | Regola `udev` per aprire `/dev/kvm`, necessaria per un emulatore veloce |
+| Skip | `brew install skip` con Homebrew su Linux (`/home/linuxbrew/.linuxbrew/bin`) |
+| Dipendenze della toolchain | **`sudo apt-get update && sudo apt-get -y install binutils-gold libcurl4-openssl-dev`**: senza queste `swiftly` fallisce l'installazione della toolchain; senza `apt-get update` l'indice è vecchio e il download dei pacchetti dà 404 |
+| SDK | `swiftly init …` e `skip android sdk install` |
+| Test | `reactivecircus/android-emulator-runner@v2` (API 28, x86_64) con `skip android test --testing-library testing --package-path ClasseVivaKit --arch x86_64` |
+| Tempo | circa 8 minuti in tutto |
+
+**Attenzione a un falso positivo trovato lungo la strada**: con `… | tee file.log` come comando del passo dell'emulatore, un errore
+di compilazione dei test (due righe con `HTTPCookie` senza `import FoundationNetworking`) risultava "success", perché il
+passo non ha `pipefail` e vale l'uscita di `tee`. Va tolto il `tee`; lo si è fatto, e l'esito vero è quello sopra. Anche i test
+vogliono `import FoundationNetworking` dove usano `HTTPCookie` e `URLError`.
+
+Skip su Linux, per un pacchetto Swift che non è un progetto Skip, funziona: `skip android build/test` non richiede macOS.
+Questo semplifica la CI: potenzialmente tutto il lavoro sul pacchetto può girare su Linux (da verificare per l'app, task 3).
 
 ## 3. App di prova e screenshot (task 3)
 
