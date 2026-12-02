@@ -124,14 +124,25 @@ tipo di lavoro, fatto vista per vista.
 - `TimetableParser.read(url:)` resta con PDFKit su Apple e usa il lettore portabile altrove; `readPortable(url:)` lo espone
   su ogni piattaforma. La normalizzazione dei pezzi (`TextRun.normalize`) è condivisa: stessa regola dei frammenti ("B", "_", "20" → "B_20").
 - Il PDF di prova è sintetico (`scripts/make-orario-prova.swift` → `Tests/.../Fixtures/orario-prova.pdf`, solo "DOCA", nessun dato vero).
-- **Test**: 6 nuovi in `TimetablePDFTests`, tutti verdi sul Mac (226/226) e sull'emulatore Android (223/223, i 3 mancanti sono solo-Apple).
+- **Test**: nuovi in `TimetablePDFTests` (sintetico, cifrato, MD5, RC4, unione delle parole…), tutti verdi sul Mac (231/231); su Android la CI li riesegue.
 
 Cose da sapere:
 - **PDFKit fonde in una riga il testo sulla stessa linea di base** (sul PDF sintetico non trovava le etichette); il lettore
   portabile dà un pezzo per cella, ed è proprio quello che la griglia vuole. Quindi il PDF sintetico non è un riferimento per PDFKit.
-- **Non è provato su un orario vero** (non sta nel repository). Non sono coperti: oggetti compressi (`ObjStm`), cifratura, `/Differences`.
-  Controllo a mano su un PDF vero, solo in locale: `CLASSEVIVA_REAL_PDF=/percorso.pdf swift test --filter realPDF`
-  (confronta il lettore portabile con PDFKit su tutte le classi). Se i due non coincidono, si sistema il lettore prima della fase 3.
+### Prova su un orario vero (30 novembre 2026, 2 pagine, 43 classi)
+Fatta in locale sul PDF vero (non è nel repository). Cose scoperte, in ordine:
+1. **Il PDF vero è cifrato** (gestore Standard, RC4 a 40 bit, nessuna password per aprirlo, copia vietata): PDFKit lo decifra da
+   solo, il lettore portabile all'inizio vedeva zero pezzi. Ora decifra (`Timetable/PDFCrypto.swift`: MD5 e RC4 a mano,
+   V1/V2 e R2/R3). AES (V4/V5) non è coperto e viene segnalato come errore. Test con un PDF cifrato inventato
+   (`scripts/make-orario-cifrato.py`, cifratura scritta in Python, controllata da PDFKit) e con vettori noti di MD5 e RC4.
+2. **Il testo è spezzettato** in più operazioni (le sigle come "L CHIM" o "3A Inf." sono pezzi separati): PDFKit li unisce
+   guardando le lettere, il lettore portabile li unisce con soglie sulla distanza (0,4 volte il corpo; uno spazio se la distanza
+   supera 0,5 punti; nella colonna delle classi 0,7 volte il corpo), tarate sul PDF vero. La soglia è stretta: tra 0,3 e 0,5 il
+   risultato cambia molto. **Va ricontrollata ogni volta che esce un orario nuovo** con il test sotto.
+3. **Risultato**: 43/43 etichette uguali a PDFKit; **42 classi su 43 con le stesse lezioni** (giorno, ora, durata, sigla); su
+   1242 ore confrontate **11 differiscono** per docente e aula (le altre sono identiche in ogni campo). Il resto va guardato in fase 3.
+- Controllo a mano: `CLASSEVIVA_REAL_PDF=/percorso.pdf swift test --filter realPDF` da `ClasseVivaKit` (soglia: ≥ 97% di lezioni uguali).
+- Non coperti: oggetti compressi (`ObjStm`), AES, `/Differences` (il PDF vero ne ha uno: nessun effetto visibile finora).
 
 ## 5. Decisione (task 5)
 
@@ -144,7 +155,7 @@ principali, si passa a C. Non è scattato:
 |---|---|
 | (a) `ClasseVivaKit` compila e i test passano su Android in CI | Sì: 223/223 su emulatore Android (API 28) |
 | (b) Un APK con una schermata di prova gira su emulatore | Sì, in CI (x86_64) e in locale (ARM); schermata con carta, pillola, anelli e grafico |
-| (c) Testo del PDF con posizioni | Sì, in Swift puro; da confermare su un orario vero (vedi sezione 4) |
+| (c) Testo del PDF con posizioni | Sì, in Swift puro, provato anche su un orario vero (cifrato): 42 classi su 43 con le stesse lezioni di PDFKit (sezione 4) |
 | (d) Android minimo, costi, licenza di Skip | Android minimo 9 (API 28); Skip è gratuito per progetti come questo (da riverificare le condizioni di licenza prima della release) |
 | Riuso dei file di `ClasseViva/` dove stanno | Sì: link simbolico + flag `CHALK_SHARED`, iOS invariato |
 

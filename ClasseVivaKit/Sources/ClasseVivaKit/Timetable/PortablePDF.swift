@@ -17,7 +17,12 @@ enum PortablePDF {
                 var interpreter = TextInterpreter(fonts: fonts)
                 runs += interpreter.run(content)
             }
-            return TextRun.normalize(runs)
+            let joined = TextRun.normalize(runs, joinWords: true)
+            // Le etichette delle classi ("3I G.C.") stanno a sinistra della griglia, con una spaziatura più larga.
+            guard let grid = Grid(runs: joined), let edge = grid.columns.map(\.minX).min() else { return joined }
+            let left = joined.filter { $0.rect.maxX <= edge }
+            let rest = joined.filter { $0.rect.maxX > edge }
+            return TextRun.order(TextRun.normalize(left, joinWords: true, joinFactor: 0.7) + rest)
         }
     }
 }
@@ -189,6 +194,7 @@ struct PDFParser {
 struct PDFFile {
     let bytes: [UInt8]
     private(set) var objects: [Int: PDFValue] = [:]
+    private var generations: [Int: Int] = [:]
 
     /// Cerca "N G obj" in tutto il file, senza fidarsi della tabella xref (che può mancare o essere sbagliata).
     init(bytes: [UInt8]) throws {
@@ -200,26 +206,60 @@ struct PDFFile {
             guard bytes[i] == marker[0], bytes[i + 1] == marker[1], bytes[i + 2] == marker[2],
                   i > 0, PDFParser.isSpace(bytes[i - 1]),
                   i + 3 == bytes.count || !PDFParser.isRegular(bytes[i + 3]),
-                  let number = PDFFile.objectNumber(before: i, in: bytes) else { i += 1; continue }
+                  let (number, generation) = PDFFile.objectNumber(before: i, in: bytes) else { i += 1; continue }
             var parser = PDFParser(bytes: bytes, at: i + 3)
             guard let object = try? PDFFile.object(&parser) else { i += 3; continue }
             objects[number] = object
+            generations[number] = generation
             i = max(parser.i, i + 3)
         }
         guard !objects.isEmpty else { throw PortablePDF.Failure() }
+        try decryptStreamsIfNeeded()
     }
 
-    private static func objectNumber(before index: Int, in bytes: [UInt8]) -> Int? {
+    /// Se il file è cifrato (gestore Standard RC4, password vuota) decifra i flussi; altrimenti lo dichiara non leggibile.
+    private mutating func decryptStreamsIfNeeded() throws {
+        guard let trailer = PDFFile.trailer(in: bytes), let reference = trailer["Encrypt"] else { return }
+        var encryptNumber: Int?
+        var dictionary: [String: PDFValue]?
+        if case .ref(let number) = reference { encryptNumber = number; dictionary = objects[number]?.dict } else { dictionary = reference.dict }
+        guard let dictionary, case .array(let ids)? = trailer["ID"], case .string(let id)? = ids.first,
+              let decryptor = PDFCrypto.Decryptor(encrypt: dictionary, id: id) else { throw PortablePDF.Failure() }
+        for (number, value) in objects where number != encryptNumber {
+            guard case .stream(let dict, let raw) = value, dict["Type"]?.name != "XRef" else { continue }
+            objects[number] = .stream(dict, decryptor.decrypt(raw, object: number, generation: generations[number] ?? 0))
+        }
+    }
+
+    /// L'ultimo `trailer << … >>` del file.
+    private static func trailer(in bytes: [UInt8]) -> [String: PDFValue]? {
+        let word = Array("trailer".utf8)
+        var i = bytes.count - word.count
+        while i >= 0 {
+            if bytes[i] == word[0], Array(bytes[i..<i + word.count]) == word {
+                var parser = PDFParser(bytes: bytes, at: i + word.count)
+                return (try? parser.value())?.dict
+            }
+            i -= 1
+        }
+        return nil
+    }
+
+    private static func objectNumber(before index: Int, in bytes: [UInt8]) -> (Int, Int)? {
         var j = index - 1
         while j >= 0, PDFParser.isSpace(bytes[j]) { j -= 1 }
         let genEnd = j
+        let genStart: Int
         while j >= 0, bytes[j] >= 48, bytes[j] <= 57 { j -= 1 }
         guard j < genEnd else { return nil }
+        genStart = j + 1
         while j >= 0, PDFParser.isSpace(bytes[j]) { j -= 1 }
         let numEnd = j
         while j >= 0, bytes[j] >= 48, bytes[j] <= 57 { j -= 1 }
         guard j < numEnd else { return nil }
-        return Int(String(decoding: bytes[(j + 1)...numEnd], as: UTF8.self))
+        guard let number = Int(String(decoding: bytes[(j + 1)...numEnd], as: UTF8.self)),
+              let generation = Int(String(decoding: bytes[genStart...genEnd], as: UTF8.self)) else { return nil }
+        return (number, generation)
     }
 
     private static func object(_ parser: inout PDFParser) throws -> PDFValue {
@@ -537,12 +577,12 @@ struct TextInterpreter {
             default: break
             }
         }
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty, size != 0 {
+        // Gli spazi dei pezzi restano (contano per le sigle come "L CHIM"); li toglie `TextRun.normalize` a unione fatta.
+        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, size != 0 {
             let toPage = tm.then(ctm)
             let (x0, y0) = toPage.apply(0, rise - 0.2 * size)
             let (x1, y1) = toPage.apply(advance, rise + 0.8 * size)
-            runs.append(TextRun(text: trimmed, rect: CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0))))
+            runs.append(TextRun(text: text, rect: CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0))))
         }
         tm = Matrix(e: advance, f: 0).then(tm)
     }

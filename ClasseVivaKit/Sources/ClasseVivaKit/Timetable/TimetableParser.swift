@@ -169,24 +169,33 @@ struct TextRun: Sendable {
     }
     #endif
 
+    /// Dall'alto in basso e da sinistra a destra.
+    static func order(_ runs: [TextRun]) -> [TextRun] {
+        runs.sorted { abs($0.midY - $1.midY) > 1 ? $0.midY > $1.midY : $0.rect.minX < $1.rect.minX }
+    }
+
     /// Toglie i testi disegnati due volte (es. il titolo), ordina dall'alto in basso e da sinistra a destra, e riunisce i
     /// frammenti attaccati sulla stessa riga ("B", "_", "20" → "B_20").
-    static func normalize(_ input: [TextRun]) -> [TextRun] {
+    /// `joinWords`: unisce anche pezzi separati da uno spazio (fino a `joinFactor` volte il corpo; 0,4 e 0,5 punti per mettere uno
+    /// spazio sono valori tarati su un orario vero, vedi `docs/tecnica/android-fase0.md`), come fa PDFKit; serve al lettore portabile,
+    /// che dà un pezzo per ogni operazione di testo.
+    static func normalize(_ input: [TextRun], joinWords: Bool = false, joinFactor: CGFloat = 0.4) -> [TextRun] {
         var seen = Set<String>()
-        var pieces = input.filter { seen.insert("\($0.text)@\(Int($0.rect.minX)),\(Int($0.rect.minY))").inserted }
-        pieces.sort { abs($0.midY - $1.midY) > 1 ? $0.midY > $1.midY : $0.rect.minX < $1.rect.minX }
+        let pieces = order(input.filter { seen.insert("\($0.text)@\(Int($0.rect.minX)),\(Int($0.rect.minY))").inserted })
 
         var runs: [TextRun] = []
         for piece in pieces {
             if var last = runs.last, abs(last.midY - piece.midY) <= 1,
-               piece.rect.minX - last.rect.maxX < 1.5, piece.rect.minX >= last.rect.minX {
-                last.text += piece.text
+               piece.rect.minX - last.rect.maxX < (joinWords ? max(1.5, joinFactor * last.rect.height) : 1.5), piece.rect.minX >= last.rect.minX {
+                let spaced = joinWords && piece.rect.minX - last.rect.maxX > 0.5 && !last.text.hasSuffix(" ") && !piece.text.hasPrefix(" ")
+                last.text += spaced ? " " + piece.text : piece.text
                 last.rect = last.rect.union(piece.rect)
                 runs[runs.count - 1] = last
             } else {
                 runs.append(piece)
             }
         }
+        if joinWords { runs = runs.map { TextRun(text: $0.text.trimmingCharacters(in: .whitespacesAndNewlines), rect: $0.rect) } }
         return runs
     }
 }
