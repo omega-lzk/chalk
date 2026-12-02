@@ -16,6 +16,10 @@ struct GradesView: View {
     @State var periodPos: Int? = nil
     @State var selection: String?
     @Environment(\.isCompact) var isCompact
+    #if os(iOS)
+    /// La materia aperta dall'esterno (iPhone: pagina a tutto schermo).
+    @State var openedSubject: SubjectSummary?
+    #endif
 
     private var filtered: [Grade] {
         state.grades.filter { periodPos == nil || $0.periodPos == periodPos }
@@ -36,7 +40,21 @@ struct GradesView: View {
     }
 
     var body: some View {
-        if isCompact { compactBody } else { regularBody }
+        Group {
+            if isCompact { compactBody } else { regularBody }
+        }
+        #if os(iOS)
+        // Un voto in Agenda o in Oggi chiede di aprire la sua materia: sull'iPhone la pagina della materia, sull'iPad la si seleziona.
+        .onChange(of: state.pendingGradesSubject, initial: true) { _, name in
+            guard let name else { return }
+            state.pendingGradesSubject = nil
+            guard let summary = subjects.first(where: { $0.name == name }) else { return }
+            if isCompact { openedSubject = summary } else { selection = summary.name }
+        }
+        .navigationDestination(item: $openedSubject) { subject in
+            SubjectDetail(subject: subject).navigationTitle(subject.name)
+        }
+        #endif
     }
 
     private var header: some View {

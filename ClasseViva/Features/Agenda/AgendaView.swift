@@ -129,7 +129,7 @@ struct AgendaView: View {
             TabView(selection: $selectedDay) {
                 ForEach(days, id: \.self) { day in
                     ScrollView {
-                        DayPage(day: day, absences: state.absences(on: day), lessons: state.lessons(on: day), events: events(on: day), tasks: tasks(on: day))
+                        DayPage(day: day, absences: state.absences(on: day), grades: state.grades(on: day), lessons: state.lessons(on: day), events: events(on: day), tasks: tasks(on: day))
                             .padding(16)
                     }
                     .tag(day)
@@ -293,17 +293,25 @@ struct DayPage: View {
     @Environment(AppState.self) var state
     let day: Date
     let absences: [Absence]
+    let grades: [Grade]
     let lessons: [DayLesson]
     let events: [AgendaEvent]
     let tasks: [ClassroomTask]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if absences.isEmpty && lessons.isEmpty && events.isEmpty && tasks.isEmpty {
+            if absences.isEmpty && grades.isEmpty && lessons.isEmpty && events.isEmpty && tasks.isEmpty {
                 ContentUnavailableView("Niente in agenda", systemImage: "calendar")
                     .padding(.top, 60)
             }
             ForEach(absences) { AbsenceBanner(absence: $0, compact: false) }
+            // I voti del giorno: sotto assenze, ritardi e uscite, sopra le lezioni.
+            if !grades.isEmpty {
+                SectionLabel(title: grades.count == 1 ? "Voto" : "Voti")
+                DayGradesList(grades: grades)
+                    .padding(.horizontal, 12)
+                    .tileBackground()
+            }
             if !lessons.isEmpty {
                 SectionLabel(title: "Lezioni")
                 VStack(spacing: 0) {

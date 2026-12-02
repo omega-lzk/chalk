@@ -71,6 +71,14 @@ struct DayCards: View {
 
         if !tests.isEmpty { TestsBanner(day: day, tests: tests) }
 
+        #if os(iOS)
+        // I voti presi oggi: solo nella pagina Oggi, non in Domani.
+        if state.focusDay == .today {
+            let grades = state.grades(on: day)
+            if !grades.isEmpty { GradesTodayCard(grades: grades) }
+        }
+        #endif
+
         if isCompact {
             DeliveriesCard(tasks: tasks)
             ScheduleCard(day: day, tests: ownTests)
@@ -89,6 +97,21 @@ struct DayCards: View {
         }
     }
 }
+
+#if os(iOS)
+struct GradesTodayCard: View {
+    let grades: [Grade]
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 6) {
+                CardHeader(title: grades.count == 1 ? "Voto di oggi" : "Voti di oggi", symbol: "star.fill", tint: Palette.event)
+                DayGradesList(grades: grades)
+            }
+        }
+    }
+}
+#endif
 
 // MARK: - Verifiche
 
