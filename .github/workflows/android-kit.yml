@@ -95,7 +95,7 @@ jobs:
 
       - name: Dipendenze della toolchain Swift (Linux)
         shell: bash
-        run: sudo apt-get -y install binutils-gold libcurl4-openssl-dev
+        run: sudo apt-get update && sudo apt-get -y install binutils-gold libcurl4-openssl-dev
 
       - name: Swift SDK per Android
         id: sdk
