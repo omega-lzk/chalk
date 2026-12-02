@@ -3,12 +3,12 @@ import SwiftUI
 
 /// Account genitore solo per il libretto web: il resto dell'app resta con l'account dello studente.
 struct ParentLoginSheet: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.dismiss) private var dismiss
-    @State private var uid = ""
-    @State private var password = ""
-    @State private var isChecking = false
-    @State private var error: String?
+    @Environment(AppState.self) var state
+    @Environment(\.dismiss) var dismiss
+    @State var uid = ""
+    @State var password = ""
+    @State var isChecking = false
+    @State var error: String?
 
     var body: some View {
         NavigationStack {

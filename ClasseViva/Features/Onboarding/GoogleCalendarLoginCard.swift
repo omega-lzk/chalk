@@ -11,13 +11,13 @@ struct GoogleCalendarLoginCard: View {
     let features: Set<GoogleFeature>
     var onConnected: () -> Void = {}
 
-    @Environment(AppState.self) private var state
-    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
-    @AppStorage(Prefs.googleClientID) private var clientID = ""
-    @AppStorage(Prefs.googleClientSecret) private var clientSecret = ""
-    @State private var isConnecting = false
-    @State private var error: String?
-    @State private var showGuide = false
+    @Environment(AppState.self) var state
+    @Environment(\.webAuthenticationSession) var webAuthenticationSession
+    @AppStorage(Prefs.googleClientID) var clientID = ""
+    @AppStorage(Prefs.googleClientSecret) var clientSecret = ""
+    @State var isConnecting = false
+    @State var error: String?
+    @State var showGuide = false
 
     /// La funzione principale della scheda: il Calendario, oppure solo Classroom.
     private var isCalendar: Bool { features.contains(.calendar) }

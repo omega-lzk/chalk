@@ -32,13 +32,13 @@ extension Absence.Kind {
 }
 
 struct AbsencesView: View {
-    @Environment(AppState.self) private var state
-    @State private var justifying: Absence?
-    @State private var creating = false
-    @State private var cieLogin = false
-    @State private var parentLogin = false
-    @State private var withdrawing: LibrettoJustification?
-    @State private var withdrawError: String?
+    @Environment(AppState.self) var state
+    @State var justifying: Absence?
+    @State var creating = false
+    @State var cieLogin = false
+    @State var parentLogin = false
+    @State var withdrawing: LibrettoJustification?
+    @State var withdrawError: String?
 
     var body: some View {
         let absences = state.snapshot.absences
@@ -177,8 +177,8 @@ struct AbsencesView: View {
 
 /// Un evento (assenza, ritardo o uscita) con lo stato della giustificazione o il tasto Giustifica.
 struct AbsenceRow: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.isCompact) private var isCompact
+    @Environment(AppState.self) var state
+    @Environment(\.isCompact) var isCompact
     let absence: Absence
     let justify: (Absence) -> Void
 
@@ -237,9 +237,9 @@ extension Absence.Kind {
 }
 
 /// Da studente il libretto web non c'è: si entra con la CIE o con l'account del genitore.
-private struct LibrettoAccessCard: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.isCompact) private var isCompact
+struct LibrettoAccessCard: View {
+    @Environment(AppState.self) var state
+    @Environment(\.isCompact) var isCompact
     let cie: () -> Void
     let parent: () -> Void
 
@@ -272,8 +272,8 @@ private struct LibrettoAccessCard: View {
 }
 
 /// Con quale accesso si giustifica (CIE o genitore), con l'uscita.
-private struct LibrettoAccessLine: View {
-    @Environment(AppState.self) private var state
+struct LibrettoAccessLine: View {
+    @Environment(AppState.self) var state
 
     var body: some View {
         HStack(spacing: 8) {
@@ -300,8 +300,8 @@ private struct LibrettoAccessLine: View {
 }
 
 /// Le giustificazioni inviate dal libretto web (anche in anticipo): stato e annullamento.
-private struct JustificationsCard: View {
-    @Environment(AppState.self) private var state
+struct JustificationsCard: View {
+    @Environment(AppState.self) var state
     let withdraw: (LibrettoJustification) -> Void
 
     var body: some View {
@@ -375,9 +375,9 @@ private struct JustificationsCard: View {
 /// Ore di assenza ufficiali del registro e percentuale sul monte ore dell'utente (troncata al primo decimale).
 /// L'anello è pieno al 25%, il limite oltre il quale l'anno non è valido.
 /// Senza un valore letto: "Non disponibile", mai 0 né una stima.
-private struct HoursCard: View {
+struct HoursCard: View {
     let official: OfficialAbsenceSummary?
-    @Environment(\.isCompact) private var isCompact
+    @Environment(\.isCompact) var isCompact
 
     private var ratio: Double? { official?.ratio }
 

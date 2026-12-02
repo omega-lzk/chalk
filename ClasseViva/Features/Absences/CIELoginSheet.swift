@@ -5,10 +5,10 @@ import WebKit
 /// Accesso con CIE per il libretto web: la pagina di login vera di ClasseViva dentro l'app.
 /// Quando il sito ha aperto la sessione si tengono solo i suoi cookie (nel Portachiavi), mai credenziali.
 struct CIELoginSheet: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.dismiss) private var dismiss
-    @State private var isChecking = false
-    @State private var error: String?
+    @Environment(AppState.self) var state
+    @Environment(\.dismiss) var dismiss
+    @State var isChecking = false
+    @State var error: String?
 
     static let loginURL = URL(string: "https://web.spaggiari.eu/home/app/default/login.php")!
 

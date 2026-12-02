@@ -5,7 +5,7 @@ import UIKit
 
 /// In cima alle Impostazioni, solo se c'è una versione nuova.
 struct UpdateSection: View {
-    @Environment(UpdateModel.self) private var updates: UpdateModel?
+    @Environment(UpdateModel.self) var updates: UpdateModel?
 
     var body: some View {
         if let updates, let update = updates.available {
@@ -31,7 +31,7 @@ struct UpdateSection: View {
 
 /// "Segnala un problema", con la versione dell'app sotto.
 struct SupportSection: View {
-    @State private var showReport = false
+    @State var showReport = false
 
     var body: some View {
         Section {
@@ -51,7 +51,7 @@ struct SupportSection: View {
 
 /// L'ingranaggio delle Impostazioni, con il pallino quando c'è una versione nuova.
 struct SettingsLabel: View {
-    @Environment(UpdateModel.self) private var updates: UpdateModel?
+    @Environment(UpdateModel.self) var updates: UpdateModel?
 
     var body: some View {
         Label {
@@ -72,12 +72,12 @@ struct SettingsLabel: View {
 
 /// Il testo della diagnostica da mandare a chi segue l'app. Lo invia lo studente: niente invio automatico.
 struct ReportProblemView: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dismiss) private var dismiss
-    @State private var note = ""
-    @State private var report: DiagnosticReport?
-    @State private var copied = false
+    @Environment(AppState.self) var state
+    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.dismiss) var dismiss
+    @State var note = ""
+    @State var report: DiagnosticReport?
+    @State var copied = false
 
     private var message: String { report?.text(note: note) ?? note }
 

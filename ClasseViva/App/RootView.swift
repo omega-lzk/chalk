@@ -2,7 +2,7 @@ import ClasseVivaKit
 import SwiftUI
 
 struct RootView: View {
-    @Environment(AppState.self) private var state
+    @Environment(AppState.self) var state
 
     var body: some View {
         Group {
@@ -25,7 +25,7 @@ struct RootView: View {
 }
 
 struct MainView: View {
-    @Environment(AppState.self) private var state
+    @Environment(AppState.self) var state
 
     var body: some View {
         content
@@ -84,13 +84,13 @@ struct MainView: View {
     #else
     /// In basso c'è la barra delle schede.
     private static let bannerEdge = Edge.top
-    @Environment(\.isCompact) private var isCompact
-    @Environment(UpdateModel.self) private var updates: UpdateModel?
-    @State private var showSettings = false
-    @State private var phoneTab: PhoneTab = .section(.tomorrow)
-    @State private var morePath: [AppSection] = []
+    @Environment(\.isCompact) var isCompact
+    @Environment(UpdateModel.self) var updates: UpdateModel?
+    @State var showSettings = false
+    @State var phoneTab: PhoneTab = .section(.tomorrow)
+    @State var morePath: [AppSection] = []
 
-    private enum PhoneTab: Hashable {
+    enum PhoneTab: Hashable {
         case section(AppSection)
         case more
     }
@@ -202,7 +202,7 @@ struct MainView: View {
     }
 }
 
-private struct SectionView: View {
+struct SectionView: View {
     let section: AppSection
 
     var body: some View {
@@ -227,8 +227,8 @@ private extension Binding where Value == AppSection? {
     }
 }
 
-private struct SidebarFooter: View {
-    @Environment(AppState.self) private var state
+struct SidebarFooter: View {
+    @Environment(AppState.self) var state
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -261,7 +261,7 @@ private extension View {
 }
 #endif
 
-private struct ErrorBanner: View {
+struct ErrorBanner: View {
     let message: String
     let dismiss: () -> Void
 

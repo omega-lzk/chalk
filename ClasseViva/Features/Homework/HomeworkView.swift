@@ -4,8 +4,8 @@ import SwiftUI
 
 /// Compiti da Google Classroom: scadenze, stato della consegna, link al compito.
 struct HomeworkView: View {
-    @Environment(AppState.self) private var state
-    @State private var scope: Scope = .upcoming
+    @Environment(AppState.self) var state
+    @State var scope: Scope = .upcoming
 
     enum Scope: String, CaseIterable { case upcoming = "Da consegnare", done = "Consegnati", all = "Tutti" }
 
@@ -99,13 +99,13 @@ struct HomeworkView: View {
 
 /// Collegamento a Google Classroom: Client ID + accesso con Google.
 struct ClassroomSetupCard: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
-    @AppStorage(Prefs.googleClientID) private var clientID = ""
-    @AppStorage(Prefs.googleClientSecret) private var clientSecret = ""
-    @State private var isConnecting = false
-    @State private var error: String?
-    @State private var showGuide = false
+    @Environment(AppState.self) var state
+    @Environment(\.webAuthenticationSession) var webAuthenticationSession
+    @AppStorage(Prefs.googleClientID) var clientID = ""
+    @AppStorage(Prefs.googleClientSecret) var clientSecret = ""
+    @State var isConnecting = false
+    @State var error: String?
+    @State var showGuide = false
 
     var body: some View {
         Card(tint: Palette.homework) {

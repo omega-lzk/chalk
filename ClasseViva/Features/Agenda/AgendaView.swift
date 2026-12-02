@@ -4,11 +4,11 @@ import SwiftUI
 /// Mac: settimana scolastica a colonne, come un diario aperto.
 /// iOS: un giorno per pagina, si scorre di lato; in alto i cinque giorni della settimana.
 struct AgendaView: View {
-    @Environment(AppState.self) private var state
-    @State private var weekStart = CVDate.calendar.dateInterval(of: .weekOfYear, for: .now)!.start
-    @State private var filter: Filter = .all
+    @Environment(AppState.self) var state
+    @State var weekStart = CVDate.calendar.dateInterval(of: .weekOfYear, for: .now)!.start
+    @State var filter: Filter = .all
     #if os(iOS)
-    @State private var selectedDay = AgendaView.defaultDay()
+    @State var selectedDay = AgendaView.defaultDay()
     #endif
 
     enum Filter: String, CaseIterable, Identifiable {
@@ -195,8 +195,8 @@ struct AgendaView: View {
     }
 }
 
-private struct DayColumn: View {
-    @Environment(AppState.self) private var state
+struct DayColumn: View {
+    @Environment(AppState.self) var state
     let day: Date
     let lessons: [DayLesson]
     let events: [AgendaEvent]
@@ -254,7 +254,7 @@ private struct DayColumn: View {
 
 #if os(iOS)
 /// La riga in alto: "Lun 29" … "Ven 3", il giorno scelto evidenziato.
-private struct WeekStrip: View {
+struct WeekStrip: View {
     let days: [Date]
     @Binding var selection: Date
     let available: Set<Date>
@@ -289,8 +289,8 @@ private struct WeekStrip: View {
 }
 
 /// Il contenuto di un giorno, a tutta larghezza: prima le ore di lezione, poi i compiti.
-private struct DayPage: View {
-    @Environment(AppState.self) private var state
+struct DayPage: View {
+    @Environment(AppState.self) var state
     let day: Date
     let absences: [Absence]
     let lessons: [DayLesson]
@@ -334,7 +334,7 @@ private struct DayPage: View {
 }
 
 /// Titolo piccolo di una parte della pagina ("Lezioni", "Compiti").
-private struct SectionLabel: View {
+struct SectionLabel: View {
     let title: String
     var body: some View {
         Text(title)
@@ -348,11 +348,11 @@ private struct SectionLabel: View {
 
 /// Assenza, ritardo o uscita del giorno, sopra le ore di lezione: per i ritardi l'ora di entrata,
 /// per le uscite quella di uscita, più lo stato della giustificazione.
-private struct AbsenceBanner: View {
-    @Environment(AppState.self) private var state
+struct AbsenceBanner: View {
+    @Environment(AppState.self) var state
     let absence: Absence
     let compact: Bool
-    @State private var justifying = false
+    @State var justifying = false
 
     private var title: String {
         let hour = absence.evtHPos.map { "\($0)ª ora" }
@@ -409,11 +409,11 @@ private struct AbsenceBanner: View {
 }
 
 /// Un'ora di lezione: ora e orario, materia, argomento, docenti. Grigia se è solo prevista dall'orario.
-private struct LessonRow: View {
+struct LessonRow: View {
     let lesson: DayLesson
     /// Colonna stretta del Mac: ora e materia sulla stessa riga.
     let compact: Bool
-    @State private var expanded = false
+    @State var expanded = false
 
     private var tint: Color { lesson.isPlanned ? .secondary : Palette.subject(lesson.subject) }
     private var topic: String { lesson.topics.joined(separator: "\n") }
@@ -472,12 +472,12 @@ private struct LessonRow: View {
     }
 }
 
-private struct EventTile: View {
+struct EventTile: View {
     let event: AgendaEvent
     let subject: String?
     /// "da sabato" quando l'evento è mostrato in un giorno diverso dal suo.
     var from: String? = nil
-    @State private var expanded = false
+    @State var expanded = false
 
     /// Oltre questa lunghezza il testo parte chiuso e si espande con un clic.
     private var isLong: Bool { event.text.count > 160 || event.text.filter(\.isNewline).count > 3 }
@@ -530,9 +530,9 @@ private struct EventTile: View {
     }
 }
 
-private struct TaskTile: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.openURL) private var openURL
+struct TaskTile: View {
+    @Environment(AppState.self) var state
+    @Environment(\.openURL) var openURL
     let task: ClassroomTask
 
     var body: some View {

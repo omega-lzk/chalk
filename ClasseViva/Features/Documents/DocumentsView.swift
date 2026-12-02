@@ -5,11 +5,11 @@ import SwiftUI
 /// Pagelle e documenti dello scrutinio: quelli scaricabili si aprono nell'app, gli esiti pubblicati
 /// sul sito si aprono nel browser.
 struct DocumentsView: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.openURL) private var openURL
-    @State private var opening: String?
-    @State private var preview: URL?
-    @State private var error: String?
+    @Environment(AppState.self) var state
+    @Environment(\.openURL) var openURL
+    @State var opening: String?
+    @State var preview: URL?
+    @State var error: String?
 
     var body: some View {
         let documents = state.snapshot.documents

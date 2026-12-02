@@ -3,17 +3,17 @@ import QuickLook
 import SwiftUI
 
 struct NoticeboardView: View {
-    @Environment(AppState.self) private var state
-    @State private var query = ""
-    @State private var category: String? = nil
-    @State private var opening: Int?
-    @State private var error: String?
-    @State private var preview: URL?
-    @State private var onlyToConfirm = false
-    @State private var answering: Int?
+    @Environment(AppState.self) var state
+    @State var query = ""
+    @State var category: String? = nil
+    @State var opening: Int?
+    @State var error: String?
+    @State var preview: URL?
+    @State var onlyToConfirm = false
+    @State var answering: Int?
     /// Circolare di cui si sta confermando l'adesione.
-    @State private var joining: Notice?
-    @Environment(\.isCompact) private var isCompact
+    @State var joining: Notice?
+    @Environment(\.isCompact) var isCompact
 
     private var categories: [String] {
         Array(Set(state.snapshot.notices.compactMap { $0.cntCategory?.capitalizedFirst })).sorted()

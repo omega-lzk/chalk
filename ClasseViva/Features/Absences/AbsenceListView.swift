@@ -7,8 +7,8 @@ import SwiftUI
 struct AbsenceListView: View {
     let kinds: [Absence.Kind]
     let title: String
-    @Environment(AppState.self) private var state
-    @State private var justifying: Absence?
+    @Environment(AppState.self) var state
+    @State var justifying: Absence?
 
     var body: some View {
         let items = state.snapshot.absences.filter { kinds.contains($0.kind) }

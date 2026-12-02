@@ -25,14 +25,14 @@ struct OnboardingBackground: View {
 }
 
 struct LoginView: View {
-    @Environment(AppState.self) private var state
-    @State private var uid = ""
-    @State private var password = ""
-    @State private var isLoading = false
-    @State private var error: String?
-    @FocusState private var focused: Field?
+    @Environment(AppState.self) var state
+    @State var uid = ""
+    @State var password = ""
+    @State var isLoading = false
+    @State var error: String?
+    @FocusState var focused: Field?
 
-    private enum Field { case uid, password }
+    enum Field { case uid, password }
 
     #if os(macOS)
     private static let tagline = "Il registro, finalmente a casa sul Mac."
@@ -126,19 +126,19 @@ struct LoginView: View {
 }
 
 struct CalendarOnboardingView: View {
-    @Environment(AppState.self) private var state
-    @State private var sources: [CalendarSourceOption] = []
-    @State private var granted = false
-    @State private var denied = false
-    @AppStorage(Prefs.calendarSourceID) private var sourceID = ""
-    @AppStorage(Prefs.includeHomework) private var includeHomework = true
+    @Environment(AppState.self) var state
+    @State var sources: [CalendarSourceOption] = []
+    @State var granted = false
+    @State var denied = false
+    @AppStorage(Prefs.calendarSourceID) var sourceID = ""
+    @AppStorage(Prefs.includeHomework) var includeHomework = true
     /// Domanda sulla religione: solo se non è già stata fatta (`ReligionQuestion`). Non si può saltare:
     /// finché non c'è una risposta i pulsanti per proseguire restano spenti.
-    @State private var asksLeavesReligion = false
-    @State private var leavesReligion: Bool?
+    @State var asksLeavesReligion = false
+    @State var leavesReligion: Bool?
     private var mustAnswerReligion: Bool { asksLeavesReligion && leavesReligion == nil }
     #if os(iOS)
-    @AppStorage(Prefs.calendarDestination) private var destination: CalendarDestination = .apple
+    @AppStorage(Prefs.calendarDestination) var destination: CalendarDestination = .apple
     #endif
 
     private var headline: String {
@@ -299,7 +299,7 @@ struct CalendarOnboardingView: View {
     #endif
 }
 
-private struct FeatureRow: View {
+struct FeatureRow: View {
     let symbol: String
     let tint: Color
     let title: String

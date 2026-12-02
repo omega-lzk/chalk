@@ -13,7 +13,7 @@ struct SettingsView: View {
         .scenePadding()
     }
     #else
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) var dismiss
 
     var body: some View {
         NavigationStack {
@@ -54,7 +54,7 @@ struct SettingsView: View {
 
 /// Due pulsanti ai lati su Mac; su iOS righe separate, perché in un Form
 /// una riga con due pulsanti li attiverebbe entrambi.
-private struct ButtonRow<Leading: View, Trailing: View>: View {
+struct ButtonRow<Leading: View, Trailing: View>: View {
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
 
@@ -72,22 +72,22 @@ private struct ButtonRow<Leading: View, Trailing: View>: View {
     }
 }
 
-private struct CalendarSettings: View {
-    @Environment(AppState.self) private var state
-    @AppStorage(Prefs.calendarSyncEnabled) private var enabled = true
-    @AppStorage(Prefs.includeHomework) private var includeHomework = true
-    @AppStorage(Prefs.homeworkReminderHour) private var homeworkHour = 18
-    @AppStorage(Prefs.eventReminderMinutes) private var eventMinutes = 60
-    @AppStorage(Prefs.calendarSourceID) private var sourceID = ""
-    @State private var sources: [CalendarSourceOption] = []
-    @State private var confirmRemove = false
-    @Environment(\.openURL) private var openURL
+struct CalendarSettings: View {
+    @Environment(AppState.self) var state
+    @AppStorage(Prefs.calendarSyncEnabled) var enabled = true
+    @AppStorage(Prefs.includeHomework) var includeHomework = true
+    @AppStorage(Prefs.homeworkReminderHour) var homeworkHour = 18
+    @AppStorage(Prefs.eventReminderMinutes) var eventMinutes = 60
+    @AppStorage(Prefs.calendarSourceID) var sourceID = ""
+    @State var sources: [CalendarSourceOption] = []
+    @State var confirmRemove = false
+    @Environment(\.openURL) var openURL
     #if os(iOS)
-    @AppStorage(Prefs.calendarDestination) private var destination: CalendarDestination = .apple
+    @AppStorage(Prefs.calendarDestination) var destination: CalendarDestination = .apple
     /// Google scelto ma non ancora collegato: si mostra la scheda di accesso, il cambio vero si fa dopo.
-    @State private var wantsGoogle = false
+    @State var wantsGoogle = false
     /// Il posto scelto, in attesa della risposta a "Togliere i calendari Chalk dal posto precedente?".
-    @State private var pendingDestination: CalendarDestination?
+    @State var pendingDestination: CalendarDestination?
     #endif
 
     #if os(macOS)
@@ -286,14 +286,14 @@ private struct CalendarSettings: View {
 }
 
 #if os(iOS)
-private struct NotificationSettings: View {
-    @Environment(AppState.self) private var state
-    @AppStorage(Prefs.notifyGrades) private var grades = true
-    @AppStorage(Prefs.notifyNotes) private var notes = true
-    @AppStorage(Prefs.notifyNotices) private var notices = true
-    @AppStorage(Prefs.notifyTests) private var tests = true
-    @State private var denied = false
-    @Environment(\.openURL) private var openURL
+struct NotificationSettings: View {
+    @Environment(AppState.self) var state
+    @AppStorage(Prefs.notifyGrades) var grades = true
+    @AppStorage(Prefs.notifyNotes) var notes = true
+    @AppStorage(Prefs.notifyNotices) var notices = true
+    @AppStorage(Prefs.notifyTests) var tests = true
+    @State var denied = false
+    @Environment(\.openURL) var openURL
 
     var body: some View {
         Form {
@@ -323,10 +323,10 @@ private struct NotificationSettings: View {
 }
 #endif
 
-private struct ClassroomSettings: View {
-    @Environment(AppState.self) private var state
-    @AppStorage(Prefs.googleClientID) private var clientID = ""
-    @AppStorage(Prefs.googleClientSecret) private var clientSecret = ""
+struct ClassroomSettings: View {
+    @Environment(AppState.self) var state
+    @AppStorage(Prefs.googleClientID) var clientID = ""
+    @AppStorage(Prefs.googleClientSecret) var clientSecret = ""
 
     /// Client ID e secret non si cambiano mentre un accesso Google è in uso: il token è uno solo,
     /// per Classroom e (su iPhone e iPad) per il Calendario.
@@ -391,10 +391,10 @@ private struct ClassroomSettings: View {
     }
 }
 
-private struct AccountSettings: View {
-    @Environment(AppState.self) private var state
-    @State private var opensAtLogin = false
-    @State private var confirmLogout = false
+struct AccountSettings: View {
+    @Environment(AppState.self) var state
+    @State var opensAtLogin = false
+    @State var confirmLogout = false
 
     #if os(iOS)
     /// Classe dell'orario da scegliere (non trovata o ambigua) o già scelta a mano, con le classi del PDF note.

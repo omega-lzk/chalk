@@ -22,9 +22,9 @@ extension DisciplinaryNote.Kind {
 
 /// Note del registro: annotazioni dei docenti, note disciplinari, richiami e sanzioni.
 struct NotesView: View {
-    @Environment(AppState.self) private var state
-    @State private var reading: Int?
-    @State private var error: String?
+    @Environment(AppState.self) var state
+    @State var reading: Int?
+    @State var error: String?
 
     var body: some View {
         let notes = state.snapshot.notes

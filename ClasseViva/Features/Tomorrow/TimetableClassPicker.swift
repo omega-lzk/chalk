@@ -18,8 +18,8 @@ extension TimetableStatus {
 /// Elenco delle classi del PDF d'orario, per scegliere la propria quando quella del registro non si trova
 /// o corrisponde a più righe. Va dentro una `NavigationStack` (foglio da Oggi) o vi si arriva da Impostazioni.
 struct TimetableClassList: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.dismiss) private var dismiss
+    @Environment(AppState.self) var state
+    @Environment(\.dismiss) var dismiss
 
     /// Prima le etichette possibili (se ambigua), poi tutte quelle del PDF.
     private var labels: [String] {
@@ -71,7 +71,7 @@ struct TimetableClassList: View {
 
 /// Foglio aperto dalla scheda Orario di Oggi.
 struct TimetableClassSheet: View {
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) var dismiss
 
     var body: some View {
         NavigationStack {

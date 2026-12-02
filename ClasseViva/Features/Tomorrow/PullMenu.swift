@@ -18,17 +18,17 @@ private struct PullMenuModifier: ViewModifier {
     let onSwitch: () -> Void
     let onReload: () -> Void
 
-    @State private var tracker = PullMenuTracker()
+    @State var tracker = PullMenuTracker()
     /// Quanto la pagina è tirata oltre la cima, anche durante il rimbalzo (per far sparire la barra).
-    @State private var pull: Double = 0
-    @State private var horizontalOffset: Double = 0
+    @State var pull: Double = 0
+    @State var horizontalOffset: Double = 0
     /// Il dito è sulla pagina: solo in questo caso il tracker segue il trascinamento.
-    @State private var isInteracting = false
+    @State var isInteracting = false
     /// Durante questo trascinamento è arrivato un tocco del dito (non trackpad o mouse).
-    @State private var hasTouch = false
+    @State var hasTouch = false
     /// Trascinamento partito dalla striscia in alto: funziona anche a metà pagina, dove lo scroll non tira oltre la cima.
-    @State private var stripPull: Double = 0
-    @State private var isStripDragging = false
+    @State var stripPull: Double = 0
+    @State var isStripDragging = false
 
     /// Altezza della striscia in cima alla pagina da cui si apre il menu da qualunque punto.
     private static let stripHeight: CGFloat = 56

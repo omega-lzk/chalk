@@ -9,10 +9,10 @@ struct ClasseVivaApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     #else
     @UIApplicationDelegateAdaptor(PhoneAppDelegate.self) private var appDelegate
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var updates = UpdateModel()
+    @Environment(\.scenePhase) var scenePhase
+    @State var updates = UpdateModel()
     #endif
-    @State private var state = AppState()
+    @State var state = AppState()
 
     var body: some Scene {
         #if os(macOS)

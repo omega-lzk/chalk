@@ -12,10 +12,10 @@ struct SubjectSummary: Identifiable, Hashable {
 
 /// Voti: riepilogo in alto, materie a sinistra, dettaglio della materia a destra.
 struct GradesView: View {
-    @Environment(AppState.self) private var state
-    @State private var periodPos: Int? = nil
-    @State private var selection: String?
-    @Environment(\.isCompact) private var isCompact
+    @Environment(AppState.self) var state
+    @State var periodPos: Int? = nil
+    @State var selection: String?
+    @Environment(\.isCompact) var isCompact
 
     private var filtered: [Grade] {
         state.grades.filter { periodPos == nil || $0.periodPos == periodPos }
@@ -130,7 +130,7 @@ struct GradesView: View {
 
 // MARK: - Riepilogo
 
-private struct SummaryStrip: View {
+struct SummaryStrip: View {
     let grades: [Grade]
     let subjects: [SubjectSummary]
 
@@ -189,11 +189,11 @@ private struct OverallTrendPoint: Identifiable {
     var id: Int { index }
 }
 
-private struct GeneralGradesChart: View {
+struct GeneralGradesChart: View {
     let grades: [Grade]
     let subjects: [SubjectSummary]
-    @Environment(\.isCompact) private var isCompact
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isCompact) var isCompact
+    @Environment(\.colorScheme) var colorScheme
 
     private var points: [GradePlotPoint] {
         grades
@@ -299,7 +299,7 @@ private struct GeneralGradesChart: View {
 
 // MARK: - Materie
 
-private struct SubjectList: View {
+struct SubjectList: View {
     let subjects: [SubjectSummary]
     let selection: String?
     let select: (String) -> Void
@@ -320,10 +320,10 @@ private struct SubjectList: View {
     }
 }
 
-private struct SubjectRow: View {
+struct SubjectRow: View {
     let subject: SubjectSummary
     let isSelected: Bool
-    @State private var hovering = false
+    @State var hovering = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -354,9 +354,9 @@ private struct SubjectRow: View {
 
 // MARK: - Dettaglio
 
-private struct SubjectDetail: View {
+struct SubjectDetail: View {
     let subject: SubjectSummary
-    @Environment(\.isCompact) private var isCompact
+    @Environment(\.isCompact) var isCompact
 
     var body: some View {
         let chronological = Array(subject.grades.filter { $0.countsTowardAverage && $0.date != nil }.reversed())
@@ -439,7 +439,7 @@ private struct SubjectDetail: View {
     }
 }
 
-private struct GradeLine: View {
+struct GradeLine: View {
     let grade: Grade
 
     var body: some View {

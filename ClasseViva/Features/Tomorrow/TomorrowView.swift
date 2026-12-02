@@ -4,7 +4,7 @@ import SwiftUI
 /// "Cosa mi serve per domani?": verifiche, consegne di Classroom, annotazioni del registro, orario.
 /// Su iPhone e iPad mostra Oggi oppure il prossimo giorno di scuola (`AppState.focusDay`); su Mac sempre il secondo.
 struct TomorrowView: View {
-    @Environment(AppState.self) private var state
+    @Environment(AppState.self) var state
 
     var body: some View {
         let day = state.shownDay
@@ -56,10 +56,10 @@ struct TomorrowView: View {
 }
 
 /// Verifiche, consegne, orario e annotazioni di un giorno.
-private struct DayCards: View {
+struct DayCards: View {
     let day: Date
-    @Environment(AppState.self) private var state
-    @Environment(\.isCompact) private var isCompact
+    @Environment(AppState.self) var state
+    @Environment(\.isCompact) var isCompact
 
     var body: some View {
         let events = state.focusItems(on: day)
@@ -92,8 +92,8 @@ private struct DayCards: View {
 
 // MARK: - Verifiche
 
-private struct TestsBanner: View {
-    @Environment(AppState.self) private var state
+struct TestsBanner: View {
+    @Environment(AppState.self) var state
     let day: Date
     let tests: [AgendaEvent]
 
@@ -119,8 +119,8 @@ private struct TestsBanner: View {
 
 // MARK: - Consegne (Classroom)
 
-private struct DeliveriesCard: View {
-    @Environment(AppState.self) private var state
+struct DeliveriesCard: View {
+    @Environment(AppState.self) var state
     let tasks: [ClassroomTask]
 
     var body: some View {
@@ -156,7 +156,7 @@ private struct DeliveriesCard: View {
 }
 
 struct ConnectClassroomHint: View {
-    @Environment(AppState.self) private var state
+    @Environment(AppState.self) var state
 
     var body: some View {
         HStack(spacing: 12) {
@@ -169,7 +169,7 @@ struct ConnectClassroomHint: View {
     }
 }
 
-private struct ProgressRing: View {
+struct ProgressRing: View {
     let done: Int
     let total: Int
 
@@ -195,8 +195,8 @@ private struct ProgressRing: View {
 
 // MARK: - Registro
 
-private struct RegisterCard: View {
-    @Environment(AppState.self) private var state
+struct RegisterCard: View {
+    @Environment(AppState.self) var state
     let day: Date
     let events: [AgendaEvent]
 
@@ -216,12 +216,12 @@ private struct RegisterCard: View {
 
 // MARK: - Orario
 
-private struct ScheduleCard: View {
-    @Environment(AppState.self) private var state
+struct ScheduleCard: View {
+    @Environment(AppState.self) var state
     let day: Date
     let tests: [AgendaEvent]
     #if os(iOS)
-    @State private var choosingClass = false
+    @State var choosingClass = false
     #endif
 
     /// Perché la scheda è vuota: giorno senza lezioni, oppure orario che manca e il motivo.
@@ -263,7 +263,7 @@ private struct ScheduleCard: View {
     }
 }
 
-private struct SlotRow: View {
+struct SlotRow: View {
     let slot: TimetableSlot
     let hasTest: Bool
 
@@ -298,8 +298,8 @@ private struct SlotRow: View {
 // MARK: - Prossimi giorni
 
 /// I giorni di scuola dopo domani, con quello che c'è davvero: verifiche, consegne, annotazioni.
-private struct UpcomingDaysCard: View {
-    @Environment(AppState.self) private var state
+struct UpcomingDaysCard: View {
+    @Environment(AppState.self) var state
     let after: Date
 
     private var days: [Date] {
@@ -326,8 +326,8 @@ private struct UpcomingDaysCard: View {
     }
 }
 
-private struct DayLine: View {
-    @Environment(AppState.self) private var state
+struct DayLine: View {
+    @Environment(AppState.self) var state
     let day: Date
 
     var body: some View {
@@ -367,7 +367,7 @@ private struct DayLine: View {
     }
 }
 
-private struct UpcomingItem: View {
+struct UpcomingItem: View {
     let symbol: String
     let tint: Color
     let kind: String
@@ -405,8 +405,8 @@ extension AgendaEvent.Category {
 // MARK: - Riepilogo
 
 /// Numeri chiave in una fila di pillole di vetro.
-private struct StatsStrip: View {
-    @Environment(AppState.self) private var state
+struct StatsStrip: View {
+    @Environment(AppState.self) var state
 
     var body: some View {
         let average = state.grades.generalAverage
@@ -428,7 +428,7 @@ private struct StatsStrip: View {
         }
     }
 
-    private struct Stat: View {
+    struct Stat: View {
         let value: String
         let label: String
         let tint: Color

@@ -24,18 +24,18 @@ extension JustificationKind {
 struct JustifySheet: View {
     /// L'evento da giustificare; nil per una giustificazione nuova, anche in anticipo.
     let absence: Absence?
-    @Environment(AppState.self) private var state
-    @Environment(\.dismiss) private var dismiss
-    @State private var kind: JustificationKind = .absence
-    @State private var day = CVDate.calendar.startOfDay(for: .now)
-    @State private var causal = ""
-    @State private var reason = ""
-    @State private var endDate = Date.now
-    @State private var time = Date.now
-    @State private var pickup = ""
-    @State private var otherInfo: Set<Int> = []
-    @State private var isSending = false
-    @State private var error: String?
+    @Environment(AppState.self) var state
+    @Environment(\.dismiss) var dismiss
+    @State var kind: JustificationKind = .absence
+    @State var day = CVDate.calendar.startOfDay(for: .now)
+    @State var causal = ""
+    @State var reason = ""
+    @State var endDate = Date.now
+    @State var time = Date.now
+    @State var pickup = ""
+    @State var otherInfo: Set<Int> = []
+    @State var isSending = false
+    @State var error: String?
 
     private let cal = CVDate.calendar
     private var config: LibrettoConfig { state.librettoConfig ?? LibrettoConfig(causals: []) }
