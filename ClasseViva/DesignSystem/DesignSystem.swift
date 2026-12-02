@@ -203,7 +203,7 @@ enum Clipboard {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         #elseif os(Android)
-        break // da fare nella fase 1 (ClipboardManager)
+        _ = text // da fare nella fase 1 (ClipboardManager)
         #else
         UIPasteboard.general.string = text
         #endif
@@ -225,7 +225,7 @@ extension View {
     /// vetro fondeva i riquadri vicini e in modalità scura ne copriva il testo.
     func tileBackground() -> some View {
         background(.background.secondary, in: .rect(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.separator.opacity(0.6), lineWidth: 0.5))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).chalkSeparatorBorder())
     }
 
     /// Codici, email e Client ID: niente maiuscola automatica né correttore.
@@ -277,7 +277,7 @@ struct Card<Content: View>: View {
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(.separator.opacity(0.6), lineWidth: 0.5)
+                    .chalkSeparatorBorder()
             }
     }
 }
@@ -298,7 +298,7 @@ struct CardHeader: View {
             Text(title).font(.headline)
             Spacer()
             if let trailing {
-                Text(trailing).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                Text(trailing).font(.subheadline).foregroundStyle(.secondary).chalkMonospacedDigit()
             }
         }
     }
@@ -342,14 +342,14 @@ struct GradeRing: View {
                     .rotationEffect(.degrees(-90))
             }
             Text(rounded.map(Fmt.halfGrade) ?? "–")
-                .font(.system(size: size * 0.34, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(rounded == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(color))
+                .font(.system(size: size * 0.34, weight: .bold, design: .rounded).chalkMonospacedDigit())
+                .foregroundStyle(rounded == nil ? Palette.tertiary : AnyShapeStyle(color))
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
                 .padding(line)
         }
         .frame(width: size, height: size)
-        .accessibilityElement(children: .ignore)
+        .chalkIgnoreChildren()
         .accessibilityLabel(rounded.map { "Media \(Fmt.halfGrade($0))" } ?? "Nessun voto")
     }
 }
@@ -427,12 +427,12 @@ struct AnnotationRow: View {
                     if showDate, let begin = event.begin {
                         Text(Fmt.relativeDay(begin)).font(.caption).foregroundStyle(.secondary)
                     } else if event.hasTime, let begin = event.begin {
-                        Text(Fmt.time(begin)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text(Fmt.time(begin)).font(Font.caption.chalkMonospacedDigit()).foregroundStyle(.secondary)
                     }
                 }
                 Text(event.text)
                     .font(.body)
-                    .textSelection(.enabled)
+                    .chalkSelectable()
                     .fixedSize(horizontal: false, vertical: true)
                 if let teacher = event.teacherName {
                     Label(teacher, systemImage: "person.fill")
@@ -485,7 +485,7 @@ struct ClassroomTaskRow: View {
                     if showDate, let due = task.due {
                         Text(Fmt.relativeDay(due)).font(.caption).foregroundStyle(.secondary)
                     } else if task.hasDueTime, let due = task.due {
-                        Label(Fmt.time(due), systemImage: "clock").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Label(Fmt.time(due), systemImage: "clock").font(Font.caption.chalkMonospacedDigit()).foregroundStyle(.secondary)
                     }
                 }
                 Text(task.title)
@@ -499,7 +499,7 @@ struct ClassroomTaskRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(expanded ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                        .chalkSelectable()
                         .onTapGesture { withAnimation(.smooth(duration: 0.2)) { expanded.toggle() } }
                 }
                 HStack(spacing: 10) {
@@ -524,11 +524,11 @@ struct DoneToggle: View {
         Button(action: action) {
             Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                 .font(.title3)
-                .foregroundStyle(isOn ? AnyShapeStyle(Palette.positive) : AnyShapeStyle(.tertiary))
-                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(isOn ? AnyShapeStyle(Palette.positive) : Palette.tertiary)
+                .chalkSymbolReplace()
         }
         .buttonStyle(.plain)
-        .help(isOn ? "Segna come da fare" : "Segna come fatto")
+        .chalkHelp(isOn ? "Segna come da fare" : "Segna come fatto")
     }
 }
 
@@ -613,3 +613,81 @@ extension View {
     }
 }
 #endif
+
+// MARK: - Compatibilità con Android (Skip): su Apple chiamano le API di sempre
+
+extension Palette {
+    static var tertiary: AnyShapeStyle {
+        #if os(Android)
+        AnyShapeStyle(Color.gray)
+        #else
+        AnyShapeStyle(.tertiary)
+        #endif
+    }
+}
+
+extension Font {
+    /// Cifre a larghezza fissa (su Android per ora normali).
+    func chalkMonospacedDigit() -> Font {
+        #if os(Android)
+        self
+        #else
+        monospacedDigit()
+        #endif
+    }
+}
+
+extension Text {
+    func chalkMonospacedDigit() -> Text {
+        #if os(Android)
+        self
+        #else
+        monospacedDigit()
+        #endif
+    }
+}
+
+extension View {
+    func chalkIgnoreChildren() -> some View {
+        #if os(Android)
+        self
+        #else
+        accessibilityElement(children: .ignore)
+        #endif
+    }
+
+    func chalkSelectable() -> some View {
+        #if os(Android)
+        self
+        #else
+        textSelection(.enabled)
+        #endif
+    }
+
+    func chalkSymbolReplace() -> some View {
+        #if os(Android)
+        self
+        #else
+        contentTransition(.symbolEffect(.replace))
+        #endif
+    }
+
+    func chalkHelp(_ text: String) -> some View {
+        #if os(Android)
+        self
+        #else
+        help(text)
+        #endif
+    }
+}
+
+extension InsettableShape {
+    /// Il bordo sottile con il colore dei separatori di sistema.
+    func chalkSeparatorBorder() -> some View {
+        #if os(Android)
+        strokeBorder(Color.gray.opacity(0.3), lineWidth: 0.5)
+        #else
+        strokeBorder(.separator.opacity(0.6), lineWidth: 0.5)
+        #endif
+    }
+}
