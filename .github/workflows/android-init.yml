@@ -1,0 +1,36 @@
+name: Android init (una tantum)
+
+# Genera lo scheletro del progetto Skip (skip init) e lo carica come artifact, perché in locale Skip non è installato.
+# Si toglie dal ramo appena lo scheletro è stato scaricato e committato in android/.
+on:
+  push:
+    branches: ["code/android-*"]
+    paths: [".github/workflows/android-init.yml"]
+
+jobs:
+  init:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip
+        shell: bash
+        run: |
+          brew install skip
+          skip version
+          skip init --help || true
+
+      - name: Scheletro del progetto
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/gen"
+          cd "$RUNNER_TEMP/gen"
+          skip init --native-app --appid=me.eurus.newreg chalk-android ChalkProbe
+          find chalk-android -not -path '*/.build*' -not -path '*/.git/*' | sort | head -120
+          tar -czf "$RUNNER_TEMP/chalk-android-skeleton.tgz" chalk-android
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-skeleton
+          path: ${{ runner.temp }}/chalk-android-skeleton.tgz

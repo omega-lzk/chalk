@@ -58,7 +58,7 @@ Calendar con il Google finto, le notifiche, il widget, la lettura dell'orario da
 | Dipendenze della toolchain | **`sudo apt-get update && sudo apt-get -y install binutils-gold libcurl4-openssl-dev`**: senza queste `swiftly` fallisce l'installazione della toolchain; senza `apt-get update` l'indice è vecchio e il download dei pacchetti dà 404 |
 | SDK | `swiftly init …` e `skip android sdk install` |
 | Test | `reactivecircus/android-emulator-runner@v2` (API 28, x86_64) con `skip android test --testing-library testing --package-path ClasseVivaKit --arch x86_64` |
-| Tempo | circa 8 minuti in tutto |
+| Tempo | circa 4 minuti e mezzo (job completo, emulatore compreso) |
 
 **Attenzione a un falso positivo trovato lungo la strada**: con `… | tee file.log` come comando del passo dell'emulatore, un errore
 di compilazione dei test (due righe con `HTTPCookie` senza `import FoundationNetworking`) risultava "success", perché il
