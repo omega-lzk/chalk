@@ -45,12 +45,17 @@ public struct DiagnosticReport: Sendable, Equatable {
         /// Identificativo del modello da `uname` (sul simulatore quello del dispositivo simulato).
         public static func modelIdentifier() -> String {
             if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return simulated }
+            #if canImport(Darwin)
             var info = utsname()
             uname(&info)
             let machine = withUnsafeBytes(of: info.machine) { buffer in
                 String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self)
             }
             return machine.isEmpty ? "—" : machine
+            #else
+            // shortcut: su Android il modello (Build.MODEL) arriva con la fase 3 del piano.
+            return "—"
+            #endif
         }
 
         /// "26.1" o "26.1.2".
