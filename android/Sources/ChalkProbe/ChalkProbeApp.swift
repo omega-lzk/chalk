@@ -1,3 +1,4 @@
+import ClasseVivaKit
 import Foundation
 import SkipFuse
 import SwiftUI
@@ -31,6 +32,9 @@ let logger: Logger = Logger(subsystem: "me.eurus.newreg", category: "ChalkProbe"
 
     /* SKIP @bridge */public func onInit() {
         logger.debug("onInit")
+        #if !canImport(Security)
+        AndroidSecrets.install()
+        #endif
     }
 
     /* SKIP @bridge */public func onLaunch() {

@@ -5,12 +5,15 @@ import SwiftUI
 /// dell'app (condiviso con un link simbolico); il grafico è disegnato a mano con `Path`.
 struct ProbeView: View {
     @State var state = AppState(demo: true)
+    @State var secretsWork: Bool?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Chalk").font(.largeTitle.bold()).foregroundStyle(Color.white)
                 Text("Demo: \(state.snapshot.studentName ?? "—") · \(state.snapshot.grades.count) voti · \(state.snapshot.agenda.count) eventi")
+                    .font(.footnote).foregroundStyle(Color.gray)
+                Text("Archivio sicuro: \(secretsWork.map { $0 ? "ok" : "non funziona" } ?? "…")")
                     .font(.footnote).foregroundStyle(Color.gray)
                 Card {
                     VStack(alignment: .leading, spacing: 8) {
@@ -32,7 +35,10 @@ struct ProbeView: View {
         }
         .background(Color.black)
         .preferredColorScheme(.dark)
-        .task { state.loadDemo() }
+        .task {
+            state.loadDemo()
+            secretsWork = checkSecrets()
+        }
     }
 
     private var chart: some View {
@@ -46,5 +52,17 @@ struct ProbeView: View {
         .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
         .frame(width: 300, height: 120)
         .padding(14)
+    }
+
+    /// Salva, rilegge e cancella una credenziale di prova nell'archivio sicuro.
+    private func checkSecrets() -> Bool {
+        do {
+            try KeychainStore.save(Credentials(uid: "prova", password: "segreto"))
+            let ok = KeychainStore.load()?.password == "segreto"
+            KeychainStore.delete()
+            return ok && KeychainStore.load() == nil
+        } catch {
+            return false
+        }
     }
 }
