@@ -2,7 +2,7 @@ name: Android app
 
 # Prova per Android (docs/superpowers/plans/2026-12-02-android.md, task 3): l'app di prova in android/ si compila in
 # un APK su macOS (Skip richiede Xcode) e si avvia su un emulatore su Linux, da cui esce uno screenshot.
-# Parte da sola sui rami code/android-*.
+# Parte da sola sui rami code/android-* (anche cambiando solo android/, ClasseVivaKit/ o il DesignSystem).
 on:
   push:
     branches: ["code/android-*"]
