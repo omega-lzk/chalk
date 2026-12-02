@@ -1,0 +1,41 @@
+#if os(iOS)
+import ClasseVivaKit
+import SwiftUI
+
+/// I voti presi in un giorno: voto, materia, tipo di prova e nota. Per l'Agenda e per Oggi.
+struct DayGradesList: View {
+    let grades: [Grade]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(grades) { grade in
+                row(grade)
+                if grade.id != grades.last?.id { Divider().padding(.leading, 52) }
+            }
+        }
+    }
+
+    private func row(_ grade: Grade) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            GradeBadge(grade: grade, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(grade.subject)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Palette.subject(grade.subject))
+                        .lineLimit(1)
+                    if !grade.countsTowardAverage { Pill(text: "Non fa media", tint: Palette.info) }
+                }
+                if let kind = grade.componentDesc, !kind.isEmpty {
+                    Text(kind.capitalizedFirst).font(.caption).foregroundStyle(.secondary)
+                }
+                if let notes = grade.notesForFamily, !notes.isEmpty {
+                    Text(notes).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 8)
+    }
+}
+#endif
