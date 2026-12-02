@@ -1,4 +1,4 @@
-// swift-tools-version: 6.1
+// swift-tools-version: 6.2
 // This is a Skip (https://skip.dev) package.
 import PackageDescription
 
