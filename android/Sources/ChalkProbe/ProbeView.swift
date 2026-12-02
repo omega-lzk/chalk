@@ -4,10 +4,14 @@ import SwiftUI
 /// Schermata di prova della fase 0: carta, intestazione, pillola e anelli sono i componenti veri del DesignSystem
 /// dell'app (condiviso con un link simbolico); il grafico è disegnato a mano con `Path`.
 struct ProbeView: View {
+    @State var state = AppState(demo: true)
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Chalk").font(.largeTitle.bold()).foregroundStyle(Color.white)
+                Text("Demo: \(state.snapshot.studentName ?? "—") · \(state.snapshot.grades.count) voti · \(state.snapshot.agenda.count) eventi")
+                    .font(.footnote).foregroundStyle(Color.gray)
                 Card {
                     VStack(alignment: .leading, spacing: 8) {
                         CardHeader(title: "Scienze motorie", symbol: "figure.run", tint: Palette.positive, trailing: "10:00")
@@ -28,6 +32,7 @@ struct ProbeView: View {
         }
         .background(Color.black)
         .preferredColorScheme(.dark)
+        .task { state.loadDemo() }
     }
 
     private var chart: some View {

@@ -3,7 +3,7 @@ import Foundation
 import Observation
 #if os(macOS)
 import ServiceManagement
-#else
+#elseif os(iOS)
 import BackgroundTasks
 import WidgetKit
 #endif
@@ -275,7 +275,7 @@ final class AppState {
            let classDesc = defaults.string(forKey: Prefs.timetableClassOverrideClass) {
             timetableChoice = TimetableClassChoice(label: label, classDesc: classDesc)
         }
-        doneTasks = Set(defaults.stringArray(forKey: Prefs.doneHomework) ?? [])
+        doneTasks = Set((defaults.object(forKey: Prefs.doneHomework) as? [String]) ?? [])
         // Solo le funzioni in uso e permesse dal token (un token di solo Calendario non collega Classroom).
         if let tokens = GoogleOAuth.storedTokens(), let clientID = googleClientID {
             useGoogleTokens(tokens, clientID: clientID, features: savedGoogleFeatures)
@@ -813,7 +813,7 @@ final class AppState {
         scheduler?.invalidate()
         scheduler = nil
     }
-    #else
+    #elseif os(iOS)
     /// Deve coincidere con `BGTaskSchedulerPermittedIdentifiers` in Info.plist.
     static let backgroundRefreshID = "local.classeviva.refresh"
 
@@ -906,6 +906,10 @@ final class AppState {
         // Il ritorno in primo piano non deve rimettere il giorno di prima.
         backgroundedAt = nil
     }
+    #else
+    // Android: l'aggiornamento in background (WorkManager) è della fase 3 del piano.
+    private func startScheduler() {}
+    private func stopScheduler() {}
     #endif
 
     // MARK: Google Classroom
@@ -964,7 +968,7 @@ final class AppState {
     /// con ancora i suoi permessi. Senza valore (versioni precedenti) valgono tutte quelle permesse dal token.
     private var savedGoogleFeatures: Set<GoogleFeature> {
         get {
-            guard let raw = defaults.stringArray(forKey: Prefs.googleFeatures) else { return Set(GoogleFeature.allCases) }
+            guard let raw = (defaults.object(forKey: Prefs.googleFeatures) as? [String]) else { return Set(GoogleFeature.allCases) }
             return Set(raw.compactMap(GoogleFeature.init(rawValue:)))
         }
         set { defaults.set(newValue.map(\.rawValue).sorted(), forKey: Prefs.googleFeatures) }

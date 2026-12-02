@@ -2,3 +2,5 @@
 # `scripts/link-android-sources.sh` crea un link simbolico per ognuno in android/Sources/ChalkProbe/Shared/.
 # Skip non segue i link a cartelle: serve un link per file. Ogni task della fase 1 aggiunge qui i file che diventano portabili.
 DesignSystem/DesignSystem.swift
+App/AppState.swift
+Features/Notifications/NotificationService.swift
