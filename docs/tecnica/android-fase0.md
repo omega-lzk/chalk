@@ -70,7 +70,21 @@ Questo semplifica la CI: potenzialmente tutto il lavoro sul pacchetto può girar
 
 ## 3. App di prova e screenshot (task 3)
 
-_Da fare._
+**Esito: la catena funziona.** `android/` contiene un'app Skip Fuse (`ChalkProbe`, scheletro di `skip init --native-app`
+senza la parte `Darwin/`) con una schermata nei colori di Chalk: carta, pillola, tre anelli (`Circle().trim`), grafico a
+linee disegnato con `Path`, barra di avanzamento, tema scuro. La workflow `android-app.yml` compila l'APK su macOS e lo
+avvia su un emulatore su Linux (API 34, x86_64); lo screenshot mostra la schermata disegnata correttamente.
+
+Cose imparate:
+- **`skip export` non va** senza il progetto Xcode (`Darwin/`): si usa `gradle -p Android assembleDebug`.
+- **Architettura**: Gradle chiama `skip android build --arch automatic`, che sul runner Mac (ARM) produce solo `arm64-v8a`;
+  l'emulatore su Linux è x86_64 e l'app si chiudeva con `UnsatisfiedLinkError`. La workflow sostituisce `automatic` con
+  `x86_64` (un piccolo script davanti a `skip`). Per l'APK vero serviranno tutte le architetture.
+- **Tempi**: la build Gradle su CI dura circa 23-25 minuti (da zero, senza cache); l'APK debug pesa circa 235 MB.
+  Va ridotta con la cache prima delle fasi successive, o compilando sul Mac dello sviluppatore.
+- Skip: gratuito, Android minimo API 28 (verificato in sezione 1).
+
+Da fare ancora in questo task: l'esperimento sul riuso dei file di `ClasseViva/DesignSystem` senza spostarli.
 
 ## 4. Testo del PDF con le posizioni (task 4)
 
