@@ -1,6 +1,6 @@
 # Chalk per Android: design
 
-Stato: **da approvare**. Il lavoro è un progetto grande, a fasi. Scritto il 1° dicembre 2026.
+Stato: **approvato**. Fase 0 conclusa il 2 dicembre 2026 con raccomandazione A (Skip Fuse): vedi `docs/tecnica/android-fase0.md`. Il lavoro è un progetto grande, a fasi. Scritto il 1° dicembre 2026.
 
 ## 1. Intento e perché
 

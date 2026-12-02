@@ -84,12 +84,78 @@ Cose imparate:
   Va ridotta con la cache prima delle fasi successive, o compilando sul Mac dello sviluppatore.
 - Skip: gratuito, Android minimo API 28 (verificato in sezione 1).
 
-Da fare ancora in questo task: l'esperimento sul riuso dei file di `ClasseViva/DesignSystem` senza spostarli.
+### Riuso del DesignSystem e di ClasseVivaKit dentro l'app Skip
+
+**Esito: si può, con un link simbolico e piccoli accorgimenti, senza spostare file né cambiare l'iOS.**
+`android/Sources/ChalkProbe/Shared/DesignSystem.swift` è un link simbolico a `ClasseViva/DesignSystem/DesignSystem.swift`;
+il pacchetto `android/` dipende da `ClasseVivaKit` (`.package(path: "../ClasseVivaKit")`) e definisce il flag `CHALK_SHARED`.
+La schermata di prova usa `Card`, `CardHeader`, `Pill`, `GradeRing` e `Palette` veri, e girano sull'emulatore.
+
+Cosa è servito nel file condiviso (tutto con `#if`, su Apple il codice resta lo stesso; l'iOS compila sul simulatore):
+- `@Entry` non è supportato → chiave d'ambiente scritta a mano (`IsCompactKey`).
+- `@State`/`@Environment` `private` nelle viste → non `private` (Skip non li può collegare).
+- Parti legate a `AppState`/`AppSection` (riga dei compiti Classroom, anteprime, `AppSection.label`) → dentro `#if !CHALK_SHARED`.
+- API di SwiftUI mancanti in Skip, con un piccolo helper ciascuna (`chalkMonospacedDigit`, `chalkSelectable`, `chalkHelp`,
+  `chalkIgnoreChildren`, `chalkSymbolReplace`, `chalkSeparatorBorder`, `Palette.tertiary`): `monospacedDigit`, `textSelection`,
+  `help`, `accessibilityElement(children:)`, `contentTransition(.symbolEffect)`, `.separator`, `.tertiary`.
+- Colore dinamico chiaro/scuro (`UIColor`/`NSColor`) → su Android per ora solo la variante scura.
+- Appunti (`UIPasteboard`) → ramo Android vuoto, da fare in fase 1.
+
+Resta noto: **i simboli SF non esistono su Android** (`Image(systemName:)` mostra un triangolo di avviso): serve la mappa
+verso icone Material (già prevista dal design). Il file `DesignSystem.swift` è lungo ~660 righe: una sola pagina di errori
+del compilatore ha mostrato in blocco tutto quello che mancava, quindi per il resto dell'app ci si aspetta lo stesso
+tipo di lavoro, fatto vista per vista.
+
+### Ciclo di sviluppo sul Mac (importante per le fasi successive)
+- In **CI** ogni giro costa 6-25 minuti. In **locale** (Mac con chip Apple, emulatore ARM) l'app si ricompila in
+  circa **1 minuto** dopo la prima build (12 minuti) e si installa sull'emulatore in pochi secondi.
+- L'ambiente sta in `~/Developer/Android` (`env.sh`, `uninstall.sh`; la toolchain Swift e l'SDK Android per Swift stanno in
+  `~/Library`, circa 16 GB in tutto con l'emulatore). Passi: `source ~/Developer/Android/env.sh`,
+  poi `gradle -p Android assembleDebug` da `android/`.
+- Trappole incontrate: SwiftPM scarica il binario di Skip e può restare fermo su un blocco col PIN (Portachiavi); un APK
+  firmato dalla CI e uno firmato dal Mac non si aggiornano a vicenda (`adb uninstall` prima); l'APK di prova pesa ~240 MB in debug.
 
 ## 4. Testo del PDF con le posizioni (task 4)
 
-_Da fare._
+**Esito: funziona su Android**, con un lettore scritto in Swift puro (nessuna libreria Android né ponte con Kotlin).
+- `Timetable/PortablePDF.swift`: legge gli oggetti del PDF senza fidarsi della tabella xref, decomprime i flussi Flate con
+  `Timetable/Inflate.swift` (deflate scritto a mano, nessuna dipendenza), interpreta gli operatori di testo (`Tf`, `Tm`, `Td`,
+  `Tj`, `TJ`…) e restituisce `TextRun` con il rettangolo. Font semplici (MacRoman, WinAnsi) e Type0 con `ToUnicode`.
+- `TimetableParser.read(url:)` resta con PDFKit su Apple e usa il lettore portabile altrove; `readPortable(url:)` lo espone
+  su ogni piattaforma. La normalizzazione dei pezzi (`TextRun.normalize`) è condivisa: stessa regola dei frammenti ("B", "_", "20" → "B_20").
+- Il PDF di prova è sintetico (`scripts/make-orario-prova.swift` → `Tests/.../Fixtures/orario-prova.pdf`, solo "DOCA", nessun dato vero).
+- **Test**: 6 nuovi in `TimetablePDFTests`, tutti verdi sul Mac (226/226) e sull'emulatore Android (223/223, i 3 mancanti sono solo-Apple).
+
+Cose da sapere:
+- **PDFKit fonde in una riga il testo sulla stessa linea di base** (sul PDF sintetico non trovava le etichette); il lettore
+  portabile dà un pezzo per cella, ed è proprio quello che la griglia vuole. Quindi il PDF sintetico non è un riferimento per PDFKit.
+- **Non è provato su un orario vero** (non sta nel repository). Non sono coperti: oggetti compressi (`ObjStm`), cifratura, `/Differences`.
+  Controllo a mano su un PDF vero, solo in locale: `CLASSEVIVA_REAL_PDF=/percorso.pdf swift test --filter realPDF`
+  (confronta il lettore portabile con PDFKit su tutte le classi). Se i due non coincidono, si sistema il lettore prima della fase 3.
 
 ## 5. Decisione (task 5)
 
-_Da fare._
+**Raccomandazione: approccio A (Swift su Android con Skip Fuse). Non serve passare a C.**
+
+Il criterio di uscita del design era: se il pacchetto non compila o non gira su Android, o se Skip non regge le schermate
+principali, si passa a C. Non è scattato:
+
+| Domanda della fase 0 | Esito |
+|---|---|
+| (a) `ClasseVivaKit` compila e i test passano su Android in CI | Sì: 223/223 su emulatore Android (API 28) |
+| (b) Un APK con una schermata di prova gira su emulatore | Sì, in CI (x86_64) e in locale (ARM); schermata con carta, pillola, anelli e grafico |
+| (c) Testo del PDF con posizioni | Sì, in Swift puro; da confermare su un orario vero (vedi sezione 4) |
+| (d) Android minimo, costi, licenza di Skip | Android minimo 9 (API 28); Skip è gratuito per progetti come questo (da riverificare le condizioni di licenza prima della release) |
+| Riuso dei file di `ClasseViva/` dove stanno | Sì: link simbolico + flag `CHALK_SHARED`, iOS invariato |
+
+**Rischi che restano** (vanno nel piano delle fasi 1-4):
+1. Le API di SwiftUI mancanti in Skip emergono vista per vista (11 nel DesignSystem): ogni schermata costa un giro di aggiustamenti.
+2. I simboli SF vanno mappati su icone Material; il colore dinamico chiaro/scuro va fatto per Android.
+3. **Non provati**: accesso vero a ClasseViva, Portachiavi/archivio cifrato, notifiche, Calendario, login Google, CIE, `WebView`. Solo i tester possono verificarli.
+4. APK debug di ~240 MB: da misurare in release (con `minify` e tutte le architetture) prima di distribuire.
+5. Ecosistema Skip giovane: gli aggiornamenti possono rompere la build (si fissa la versione).
+6. La build in CI è lenta (6-25 minuti); lo sviluppo vero si fa in locale (sezione 3).
+
+**Proposta per le fasi successive**: lasciare invariato il piano; nella fase 1 portare per prime le sezioni che usano
+`AppState` (separando le parti legate all'app dal DesignSystem), partendo da accesso, Oggi/Domani e Voti, e controllare ogni schermata
+con screenshot dall'emulatore locale.
