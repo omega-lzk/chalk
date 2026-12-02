@@ -11,6 +11,9 @@ extension Color {
         let d = Color(red: dark.0, green: dark.1, blue: dark.2)
         #if os(iOS)
         self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(d) : UIColor(l) })
+        #elseif os(Android)
+        // Su Android, per ora, solo la variante scura (il tema principale).
+        self = d
         #else
         self.init(nsColor: NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(d) : NSColor(l)
@@ -198,7 +201,7 @@ enum Clipboard {
 
 /// Margini della pagina: ampi su Mac e iPad, più stretti su iPhone.
 struct PagePadding: ViewModifier {
-    @Environment(\.isCompact) private var isCompact
+    @Environment(\.isCompact) var isCompact
     func body(content: Content) -> some View {
         content.padding(isCompact ? 16 : 28)
     }
@@ -228,7 +231,7 @@ extension View {
 struct TileRow<Content: View>: View {
     var spacing: CGFloat = 12
     @ViewBuilder var content: Content
-    @Environment(\.isCompact) private var isCompact
+    @Environment(\.isCompact) var isCompact
 
     var body: some View {
         if isCompact {
@@ -449,12 +452,13 @@ extension ClassroomTask {
     }
 }
 
+#if !os(Android)
 /// Un compito di Classroom: materia, titolo, scadenza, stato e link.
 struct ClassroomTaskRow: View {
     @Environment(AppState.self) private var state
     let task: ClassroomTask
     var showDate = false
-    @State private var expanded = false
+    @State var expanded = false
 
     var body: some View {
         let done = state.isDone(task)
@@ -499,6 +503,7 @@ struct ClassroomTaskRow: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 }
+#endif
 
 struct DoneToggle: View {
     let isOn: Bool
@@ -538,7 +543,7 @@ struct PageHeader<Accessory: View>: View {
     let title: String
     var subtitle: String?
     @ViewBuilder var accessory: Accessory
-    @Environment(\.isCompact) private var isCompact
+    @Environment(\.isCompact) var isCompact
 
     var body: some View {
         if isCompact {
@@ -574,7 +579,7 @@ extension PageHeader where Accessory == EmptyView {
 
 // MARK: - Anteprime
 
-#if DEBUG
+#if DEBUG && !os(Android)
 extension AppState {
     /// Stato con i dati demo, per le anteprime di Xcode: niente login, rete o Calendario.
     static func preview(section: AppSection = .tomorrow) -> AppState {
