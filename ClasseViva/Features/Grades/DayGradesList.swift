@@ -3,13 +3,16 @@ import ClasseVivaKit
 import SwiftUI
 
 /// I voti presi in un giorno: voto, materia, tipo di prova e nota. Per l'Agenda e per Oggi.
+/// Toccando una riga si apre la materia nella pagina Voti.
 struct DayGradesList: View {
+    @Environment(AppState.self) private var state
     let grades: [Grade]
 
     var body: some View {
         VStack(spacing: 0) {
             ForEach(grades) { grade in
-                row(grade)
+                Button { state.openSubjectInGrades(grade.subject) } label: { row(grade).contentShape(.rect) }
+                    .buttonStyle(.plain)
                 if grade.id != grades.last?.id { Divider().padding(.leading, 52) }
             }
         }
@@ -22,7 +25,6 @@ struct DayGradesList: View {
                 HStack(spacing: 6) {
                     Text(grade.subject)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Palette.subject(grade.subject))
                         .lineLimit(1)
                     if !grade.countsTowardAverage { Pill(text: "Non fa media", tint: Palette.info) }
                 }
