@@ -79,6 +79,7 @@ extension Image {
     }
 }
 
+#if !CHALK_SHARED
 extension AppSection {
     var icon: Image { .symbol(symbol) }
 
@@ -90,6 +91,7 @@ extension AppSection {
         Label { Text(title(focus: focus)) } icon: { Image.symbol(symbol(focus: focus)) }
     }
 }
+#endif
 
 // MARK: - Formattazione
 
@@ -173,7 +175,14 @@ extension String {
 extension EnvironmentValues {
     /// Larghezza stretta (iPhone, iPad affiancato): colonne impilate e riquadri su due righe.
     /// Su Mac è sempre falso.
-    @Entry var isCompact = false
+    var isCompact: Bool {
+        get { self[IsCompactKey.self] }
+        set { self[IsCompactKey.self] = newValue }
+    }
+}
+
+private struct IsCompactKey: EnvironmentKey {
+    static let defaultValue = false
 }
 
 /// Imposta `isCompact` dalla size class orizzontale; su Mac non fa nulla.
@@ -193,6 +202,8 @@ enum Clipboard {
         #if os(macOS)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+        #elseif os(Android)
+        break // da fare nella fase 1 (ClipboardManager)
         #else
         UIPasteboard.general.string = text
         #endif
@@ -452,7 +463,7 @@ extension ClassroomTask {
     }
 }
 
-#if !os(Android)
+#if !CHALK_SHARED
 /// Un compito di Classroom: materia, titolo, scadenza, stato e link.
 struct ClassroomTaskRow: View {
     @Environment(AppState.self) private var state
@@ -579,7 +590,7 @@ extension PageHeader where Accessory == EmptyView {
 
 // MARK: - Anteprime
 
-#if DEBUG && !os(Android)
+#if DEBUG && !CHALK_SHARED
 extension AppState {
     /// Stato con i dati demo, per le anteprime di Xcode: niente login, rete o Calendario.
     static func preview(section: AppSection = .tomorrow) -> AppState {

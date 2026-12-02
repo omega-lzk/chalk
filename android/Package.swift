@@ -18,6 +18,6 @@ let package = Package(
         .target(name: "ChalkProbe", dependencies: [
             .product(name: "SkipFuseUI", package: "skip-fuse-ui"),
             .product(name: "ClasseVivaKit", package: "ClasseVivaKit")
-        ], resources: [.process("Resources")], plugins: [.plugin(name: "skipstone", package: "skip")]),
+        ], resources: [.process("Resources")], swiftSettings: [.define("CHALK_SHARED")], plugins: [.plugin(name: "skipstone", package: "skip")]),
     ]
 )
