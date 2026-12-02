@@ -221,6 +221,10 @@ final class AppState {
     private var signedByDay: [Date: [Lesson]] = [:]
     private var lessonsByDay: [Date: [DayLesson]] = [:]
     private var absencesByDay: [Date: [Absence]] = [:]
+    /// I voti per giorno (senza annullati né Religione), per Agenda e Oggi.
+    private var gradesByDay: [Date: [Grade]] = [:]
+    /// La materia che la pagina Voti deve aprire appena compare (si azzera quando l'ha aperta).
+    var pendingGradesSubject: String?
     @ObservationIgnored private var subjectCache: [Int: String] = [:]
 
     let client = ClasseVivaClient()
@@ -653,6 +657,7 @@ final class AppState {
             cal.startOfDay(for: $0.date!)
         }
         absencesByDay = Dictionary(grouping: snapshot.absences.filter { $0.date != nil }) { cal.startOfDay(for: $0.date!) }
+        gradesByDay = GradeDays.group(grades)
         lessonsByDay = Dictionary(uniqueKeysWithValues: signedByDay.map { day, lessons in
             (day, DayLessons.build(signed: lessons, timetable: timetable, weekday: cal.component(.weekday, from: day)))
         })
@@ -1606,6 +1611,17 @@ final class AppState {
     /// Assenze, ritardi e uscite di un giorno.
     func absences(on day: Date) -> [Absence] {
         absencesByDay[CVDate.calendar.startOfDay(for: day)] ?? []
+    }
+
+    /// I voti presi in un giorno.
+    func grades(on day: Date) -> [Grade] {
+        gradesByDay[CVDate.calendar.startOfDay(for: day)] ?? []
+    }
+
+    /// Da un voto in Agenda o in Oggi alla pagina della sua materia nei Voti.
+    func openSubjectInGrades(_ subject: String) {
+        pendingGradesSubject = SubjectNames.base(subject)
+        section = .grades
     }
 
     /// Le ore di lezione di un giorno: quelle firmate e, da oggi in poi, quelle che l'orario prevede ancora.
