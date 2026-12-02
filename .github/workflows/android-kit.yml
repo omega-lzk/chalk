@@ -49,6 +49,15 @@ jobs:
         shell: bash
         run: cat /tmp/skip-install-*.txt || true
 
+      - name: Opzioni di build, test ed emulatore
+        shell: bash
+        run: |
+          skip android build --help || true
+          skip android test --help || true
+          skip android emulator --help || true
+          skip android emulator launch --help || true
+          skip android run --help || true
+
       - name: Compila ClasseVivaKit per Android
         shell: bash
         working-directory: ClasseVivaKit
