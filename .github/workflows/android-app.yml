@@ -28,6 +28,27 @@ jobs:
           swiftly init --assume-yes --skip-install --quiet-shell-followup
           skip android sdk install
 
+      - name: skip con l'architettura dell'emulatore
+        # Gradle chiama `skip android build --arch automatic`, che sul runner ARM compila solo arm64: l'emulatore su
+        # Linux è x86_64 e l'app andrebbe in crash (UnsatisfiedLinkError). Per la prova si sostituisce con x86_64.
+        shell: bash
+        run: |
+          REAL="$(command -v skip)"
+          mkdir -p "$RUNNER_TEMP/shim"
+          cat > "$RUNNER_TEMP/shim/skip" <<SHIM
+          #!/bin/bash
+          args=()
+          prev=""
+          for a in "\$@"; do
+            if [ "\$prev" = "--arch" ] && [ "\$a" = "automatic" ]; then a="x86_64"; fi
+            args+=("\$a")
+            prev="\$a"
+          done
+          exec "$REAL" "\${args[@]}"
+          SHIM
+          chmod +x "$RUNNER_TEMP/shim/skip"
+          echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
+
       - name: Compila l'APK (debug)
         shell: bash
         working-directory: android
