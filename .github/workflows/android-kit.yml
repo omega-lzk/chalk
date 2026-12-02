@@ -26,9 +26,24 @@ jobs:
           brew install skip
           skip version
 
+      - name: Opzioni dei comandi Android di Skip
+        shell: bash
+        run: |
+          skip android --help || true
+          skip android sdk --help || true
+          skip android sdk install --help || true
+          swift --version || true
+          xcode-select -p
+
       - name: Swift SDK per Android
+        id: sdk
         shell: bash
         run: skip android sdk install
+
+      - name: Log dell'installazione dell'SDK
+        if: always() && steps.sdk.outcome == 'failure'
+        shell: bash
+        run: cat /tmp/skip-install-*.txt || true
 
       - name: Compila ClasseVivaKit per Android
         shell: bash
