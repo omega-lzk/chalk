@@ -28,10 +28,10 @@ jobs:
           swiftly init --assume-yes --skip-install --quiet-shell-followup
           skip android sdk install
 
-      - name: Esporta l'APK
+      - name: Compila l'APK (debug)
         shell: bash
         working-directory: android
-        run: skip export --debug -v
+        run: gradle -p Android assembleDebug
 
       - name: Dove sono gli APK
         if: always()
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: android/.build/skip-export/*.apk
+          path: android/.build/Android/app/outputs/apk/debug/*.apk
           if-no-files-found: error
 
   screens:
@@ -68,7 +68,7 @@ jobs:
           arch: x86_64
           target: google_apis
           script: |
-            adb install -r apk/ChalkProbe-debug.apk
+            adb install -r apk/app-debug.apk
             adb shell monkey -p me.eurus.newreg -c android.intent.category.LAUNCHER 1
             sleep 20
             adb exec-out screencap -p > probe.png
