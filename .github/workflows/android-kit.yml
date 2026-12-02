@@ -35,6 +35,10 @@ jobs:
           swift --version || true
           xcode-select -p
 
+      - name: swiftly (la toolchain di Swift per Android)
+        shell: bash
+        run: swiftly init --assume-yes --skip-install --quiet-shell-followup
+
       - name: Swift SDK per Android
         id: sdk
         shell: bash
