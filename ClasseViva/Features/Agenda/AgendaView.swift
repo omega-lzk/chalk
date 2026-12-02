@@ -7,7 +7,7 @@ struct AgendaView: View {
     @Environment(AppState.self) var state
     @State var weekStart = CVDate.calendar.dateInterval(of: .weekOfYear, for: .now)!.start
     @State var filter: Filter = .all
-    #if os(iOS)
+    #if os(iOS) || os(Android)
     @State var selectedDay = AgendaView.defaultDay()
     #endif
 
@@ -25,7 +25,7 @@ struct AgendaView: View {
     }
 
     var body: some View {
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         pager
         #else
         columns
@@ -82,7 +82,7 @@ struct AgendaView: View {
         .task { if state.librettoConfig == nil { await state.loadLibretto() } }
     }
 
-    #if os(iOS)
+    #if os(iOS) || os(Android)
     /// Lunedì–venerdì dell'anno scolastico (dai 30 giorni scorsi in poi), una pagina ciascuno.
     private static let pageWeekdays = 2...6
 
@@ -173,7 +173,7 @@ struct AgendaView: View {
 
     private func events(on day: Date) -> [AgendaEvent] {
         // Su iOS le pagine sono lun–ven: il lunedì raccoglie anche gli eventi del weekend.
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         let items = state.items(on: day, shownWeekdays: Array(Self.pageWeekdays))
         #else
         let items = state.items(on: day)
@@ -187,7 +187,10 @@ struct AgendaView: View {
                 case .notes: $0.category == .note
                 }
             }
-            .sorted { ($0.category.order, $0.begin ?? .distantPast) < ($1.category.order, $1.begin ?? .distantPast) }
+            .sorted { first, second in
+                if first.category.order != second.category.order { return first.category.order < second.category.order }
+                return (first.begin ?? .distantPast) < (second.begin ?? .distantPast)
+            }
     }
 
     private func tasks(on day: Date) -> [ClassroomTask] {
@@ -242,7 +245,7 @@ struct DayColumn: View {
         .padding(12)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(isToday ? AnyShapeStyle(Color.accentColor.opacity(0.07)) : AnyShapeStyle(.background.secondary))
+                .fill(isToday ? AnyShapeStyle(Color.accentColor.opacity(0.07)) : Palette.surface)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -256,7 +259,7 @@ struct DayColumn: View {
     }
 }
 
-#if os(iOS)
+#if os(iOS) || os(Android)
 /// La riga in alto: "Lun 29" … "Ven 3", il giorno scelto evidenziato.
 struct WeekStrip: View {
     let days: [Date]
@@ -281,14 +284,14 @@ struct WeekStrip: View {
                         .background {
                             if isSelected { Capsule().fill(Color.accentColor.gradient) }
                         }
-                        .contentShape(.capsule)
+                        .chalkTapArea()
                 }
                 .buttonStyle(.plain)
                 .disabled(!available.contains(day))
             }
         }
         .padding(4)
-        .glassEffect(.regular, in: .capsule)
+        .chalkGlassCapsule()
     }
 }
 
@@ -464,7 +467,7 @@ struct LessonRow: View {
                         .font(.callout)
                         .foregroundStyle(lesson.isPlanned ? .secondary : .primary)
                         .lineLimit(expanded ? nil : 2)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .chalkWrapText()
                         .chalkSelectable()
                 }
                 if !lesson.teachers.isEmpty {
@@ -475,7 +478,7 @@ struct LessonRow: View {
                 }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .chalkWrapText()
         .chalkTapArea()
         .onTapGesture { if isLong { withAnimation(.smooth(duration: 0.25)) { expanded.toggle() } } }
         .contextMenu {
@@ -518,13 +521,13 @@ struct EventTile: View {
             Text(event.text)
                 .font(.body)
                 .lineLimit(expanded || !isLong ? nil : 5)
-                .fixedSize(horizontal: false, vertical: true)
+                .chalkWrapText()
                 .chalkSelectable()
 
             HStack(spacing: 4) {
                 if let teacher = event.teacherName {
                     Label(teacher, systemImage: "person.fill")
-                        .fixedSize(horizontal: false, vertical: true)
+                        .chalkWrapText()
                 }
                 Spacer(minLength: 0)
                 if isLong {
@@ -561,7 +564,7 @@ struct TaskTile: View {
             Text(task.title)
                 .font(.body)
                 .strikethrough(state.isDone(task))
-                .fixedSize(horizontal: false, vertical: true)
+                .chalkWrapText()
             Pill(text: task.statusTitle, tint: task.statusTint)
         }
         .padding(10)

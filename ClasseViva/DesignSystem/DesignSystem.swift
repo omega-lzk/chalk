@@ -248,12 +248,16 @@ struct TileRow<Content: View>: View {
     @Environment(\.isCompact) var isCompact
 
     var body: some View {
+        #if os(Android)
+        VStack(spacing: spacing) { content }
+        #else
         if isCompact {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: spacing), GridItem(.flexible(), spacing: spacing)],
                       spacing: spacing) { content }
         } else {
             HStack(spacing: spacing) { content }
         }
+        #endif
     }
 }
 
@@ -270,11 +274,16 @@ struct Card<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(.background.secondary)
+                    .fill(Palette.surface)
                     .overlay {
                         if let tint {
+                            #if os(Android)
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .fill(tint.opacity(0.08) as Color)
+                            #else
                             RoundedRectangle(cornerRadius: 20, style: .continuous)
                                 .fill(tint.gradient.opacity(0.08))
+                            #endif
                         }
                     }
             }
@@ -436,16 +445,16 @@ struct AnnotationRow: View {
                 Text(event.text)
                     .font(.body)
                     .chalkSelectable()
-                    .fixedSize(horizontal: false, vertical: true)
+                    .chalkWrapText()
                 if let teacher = event.teacherName {
                     Label(teacher, systemImage: "person.fill")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .chalkWrapText()
                 }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .chalkWrapText()
     }
 }
 
@@ -494,13 +503,13 @@ struct ClassroomTaskRow: View {
                     .font(.body.weight(.medium))
                     .strikethrough(done && !task.isDone)
                     .foregroundStyle(done ? .secondary : .primary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .chalkWrapText()
                 if let details = task.details, !details.isEmpty {
                     Text(details)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(expanded ? nil : 2)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .chalkWrapText()
                         .chalkSelectable()
                         .onTapGesture { withAnimation(.smooth(duration: 0.2)) { expanded.toggle() } }
                 }
@@ -513,7 +522,7 @@ struct ClassroomTaskRow: View {
                 }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .chalkWrapText()
     }
 }
 
@@ -623,6 +632,15 @@ extension Palette {
         AnyShapeStyle(Color.gray.opacity(opacity * 0.6))
         #else
         AnyShapeStyle(.separator.opacity(opacity))
+        #endif
+    }
+
+    /// Fondo delle carte: `.background.secondary` su Apple; su Android, dove quel colore esce chiaro, un grigio scuro fisso.
+    static var surface: AnyShapeStyle {
+        #if os(Android)
+        AnyShapeStyle(Color(red: 0.11, green: 0.11, blue: 0.13))
+        #else
+        AnyShapeStyle(.background.secondary)
         #endif
     }
 
@@ -927,6 +945,17 @@ extension View {
         background(Capsule().fill(Color.white.opacity(0.14)))
         #else
         glassEffect(.regular, in: .capsule)
+        #endif
+    }
+}
+
+extension View {
+    /// Il testo va a capo e l'altezza segue il contenuto (`fixedSize` verticale su Apple; su Android è già così).
+    func chalkWrapText() -> some View {
+        #if os(Android)
+        self
+        #else
+        fixedSize(horizontal: false, vertical: true)
         #endif
     }
 }

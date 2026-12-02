@@ -25,7 +25,7 @@ struct ParentLoginSheet: View {
                     Section {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(Palette.negative)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .chalkWrapText()
                     }
                 }
             }

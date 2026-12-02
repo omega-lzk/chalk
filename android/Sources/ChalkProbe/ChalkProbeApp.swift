@@ -14,7 +14,7 @@ let logger: Logger = Logger(subsystem: "me.eurus.newreg", category: "ChalkProbe"
     }
 
     public var body: some View {
-        ProbeView()
+        AppRootView()
             .task {
                 logger.info("Skip app logs are viewable in the Xcode console for iOS; Android logs can be viewed in Studio or using adb logcat")
             }

@@ -14,7 +14,7 @@ extension TimetableStatus {
     }
 }
 
-#if os(iOS)
+#if os(iOS) || os(Android)
 /// Elenco delle classi del PDF d'orario, per scegliere la propria quando quella del registro non si trova
 /// o corrisponde a più righe. Va dentro una `NavigationStack` (foglio da Oggi) o vi si arriva da Impostazioni.
 struct TimetableClassList: View {

@@ -151,7 +151,7 @@ struct ClassroomSetupCard: View {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
                         .foregroundStyle(Palette.warning)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .chalkWrapText()
                 }
 
                 Button {
@@ -171,7 +171,7 @@ struct ClassroomSetupCard: View {
             Text("\(n)").font(.caption.weight(.bold)).foregroundStyle(.white)
                 .frame(width: 18, height: 18)
                 .background(Palette.homework, in: .circle)
-            Text(text).fixedSize(horizontal: false, vertical: true)
+            Text(text).chalkWrapText()
         }
     }
 

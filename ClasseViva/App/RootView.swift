@@ -139,6 +139,7 @@ struct MainView: View {
                 }
             }
             .navigationTitle("Altro")
+            .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: AppSection.self) { section in
                 SectionView(section: section)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -149,7 +150,7 @@ struct MainView: View {
     private func stack(@ViewBuilder _ content: () -> some View) -> some View {
         NavigationStack {
             content()
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { showSettings = true } label: { Label("Impostazioni", systemImage: "gearshape") }

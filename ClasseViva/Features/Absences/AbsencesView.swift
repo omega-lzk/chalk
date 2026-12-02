@@ -157,7 +157,7 @@ struct AbsencesView: View {
                 Text(label).font(.caption).foregroundStyle(.secondary)
             }
         }
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         // Su iPhone e iPad il riquadro apre l'elenco di quel tipo di evento, con lo stato e il tasto Giustifica.
         return NavigationLink {
             AbsenceListView(kinds: kind == .delay ? [.delay, .shortDelay] : [kind], title: kind.listTitle)
@@ -248,7 +248,7 @@ struct LibrettoAccessCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 CardHeader(title: "Giustificazioni", symbol: "signature", tint: Palette.warning)
                 if let error = state.librettoError, state.librettoAccess != .student {
-                    Text(error).font(.callout).foregroundStyle(Palette.negative).fixedSize(horizontal: false, vertical: true)
+                    Text(error).font(.callout).foregroundStyle(Palette.negative).chalkWrapText()
                 }
                 ChalkAdaptiveStack(vertical: isCompact, verticalSpacing: 8, horizontalSpacing: 10) {
                     Button(action: cie) {

@@ -69,7 +69,7 @@ struct NotesView: View {
                         Text(note.text)
                             .font(.body)
                             .chalkSelectable()
-                            .fixedSize(horizontal: false, vertical: true)
+                            .chalkWrapText()
                     }
                     if !note.isRead {
                         // Il registro mostra la nota come letta solo dopo averla aperta: si fa solo su richiesta.
@@ -91,7 +91,7 @@ struct NotesView: View {
                     }
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
+            .chalkWrapText()
         }
     }
 

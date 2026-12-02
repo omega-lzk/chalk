@@ -16,20 +16,16 @@ struct TomorrowView: View {
                 // Al cambio di giorno la pagina scorre di lato: Oggi sta a sinistra, Domani a destra.
                 // Nello ZStack i due giorni si sovrappongono durante l'animazione invece di impilarsi;
                 // la direzione dipende solo da quale giorno è la vista, così entrata e uscita vanno d'accordo.
+                #if os(Android)
+                dayContent(day)
+                #else
                 ZStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 22) {
-                        if state.focusDay == .today && !state.isSchoolDayToday {
-                            ChalkEmptyState("Oggi niente lezioni", systemImage: "sun.max")
-                        } else {
-                            DayCards(day: day)
-                        }
-
-                        UpcomingDaysCard(after: day)
-                    }
-                    .id(state.focusDay)
-                    .transition(.move(edge: state.focusDay == .today ? .leading : .trailing).combined(with: .opacity))
+                    dayContent(day)
+                        .id(state.focusDay)
+                        .transition(.move(edge: state.focusDay == .today ? .leading : .trailing).combined(with: .opacity))
                 }
                 .clipped()
+                #endif
 
                 StatsStrip()
             }
@@ -53,6 +49,18 @@ struct TomorrowView: View {
         }
         #endif
     }
+
+    @ViewBuilder private func dayContent(_ day: Date) -> some View {
+        VStack(alignment: .leading, spacing: 22) {
+            if state.focusDay == .today && !state.isSchoolDayToday {
+                ChalkEmptyState("Oggi niente lezioni", systemImage: "sun.max")
+            } else {
+                DayCards(day: day)
+            }
+
+            UpcomingDaysCard(after: day)
+        }
+    }
 }
 
 /// Verifiche, consegne, orario e annotazioni di un giorno.
@@ -71,7 +79,7 @@ struct DayCards: View {
 
         if !tests.isEmpty { TestsBanner(day: day, tests: tests) }
 
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         // I voti presi oggi: solo nella pagina Oggi, non in Domani.
         if state.focusDay == .today {
             let grades = state.grades(on: day)
@@ -98,7 +106,7 @@ struct DayCards: View {
     }
 }
 
-#if os(iOS)
+#if os(iOS) || os(Android)
 struct GradesTodayCard: View {
     let grades: [Grade]
 
@@ -243,7 +251,7 @@ struct ScheduleCard: View {
     @Environment(AppState.self) var state
     let day: Date
     let tests: [AgendaEvent]
-    #if os(iOS)
+    #if os(iOS) || os(Android)
     @State var choosingClass = false
     #endif
 
@@ -263,7 +271,7 @@ struct ScheduleCard: View {
                            trailing: slots.isEmpty ? nil : "\(slots.reduce(0) { $0 + $1.span }) ore")
                 if slots.isEmpty {
                     EmptyHint(text: emptyText, symbol: "questionmark.circle")
-                    #if os(iOS)
+                    #if os(iOS) || os(Android)
                     if state.snapshot.timetable == nil, state.snapshot.timetableStatus?.needsChoice == true {
                         Button("Scegli la classe") { choosingClass = true }
                             .buttonStyle(.bordered)
@@ -278,7 +286,7 @@ struct ScheduleCard: View {
                 }
             }
         }
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         .sheet(isPresented: $choosingClass) {
             TimetableClassSheet()
         }

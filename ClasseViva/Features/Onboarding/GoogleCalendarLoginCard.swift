@@ -48,7 +48,7 @@ struct GoogleCalendarLoginCard: View {
                     Label(connectedTitle, systemImage: "checkmark.circle.fill")
                         .font(.callout)
                         .foregroundStyle(Palette.positive)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .chalkWrapText()
                 } else {
                     clientFields
                 }
@@ -57,7 +57,7 @@ struct GoogleCalendarLoginCard: View {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
                         .foregroundStyle(Palette.warning)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .chalkWrapText()
                 }
 
                 if !isConnected {
@@ -116,7 +116,7 @@ struct GoogleCalendarLoginCard: View {
             Text("\(n)").font(.caption.weight(.bold)).foregroundStyle(.white)
                 .frame(width: 18, height: 18)
                 .background(tint, in: .circle)
-            Text(text).fixedSize(horizontal: false, vertical: true)
+            Text(text).chalkWrapText()
         }
     }
 

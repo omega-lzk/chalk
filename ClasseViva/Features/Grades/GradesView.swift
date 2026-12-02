@@ -18,7 +18,7 @@ struct GradesView: View {
     @State var periodPos: Int? = nil
     @State var selection: String?
     @Environment(\.isCompact) var isCompact
-    #if os(iOS)
+    #if os(iOS) || os(Android)
     /// La materia aperta dall'esterno (iPhone: pagina a tutto schermo).
     @State var openedSubject: SubjectSummary?
     #endif
@@ -45,7 +45,7 @@ struct GradesView: View {
         Group {
             if isCompact { compactBody } else { regularBody }
         }
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         // Un voto in Agenda o in Oggi chiede di aprire la sua materia: sull'iPhone la pagina della materia, sull'iPad la si seleziona.
         .onChange(of: state.pendingGradesSubject, initial: true) { _, name in
             guard let name else { return }
@@ -157,7 +157,7 @@ struct SummaryStrip: View {
     var body: some View {
         let overall = grades.generalAverage
         let graded = subjects.filter { $0.average != nil }
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         // Solo le materie con almeno 3 voti: un solo 10 non basta per essere la migliore.
         let best = BestSubject.index(in: graded.map(\.grades)).map { graded[$0] }
         #else
@@ -480,7 +480,7 @@ struct SubjectDetail: View {
                     }
                 }
 
-                #if os(iOS)
+                #if os(iOS) || os(Android)
                 if let target = subject.grades.targetGrade {
                     Text(target.text)
                         .font(.footnote)
@@ -514,7 +514,7 @@ struct GradeLine: View {
                     Text(notes)
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .chalkWrapText()
                         .chalkSelectable()
                 }
             }

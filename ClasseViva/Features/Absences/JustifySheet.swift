@@ -102,14 +102,14 @@ struct JustifySheet: View {
                     Section {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(Palette.negative)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .chalkWrapText()
                     }
                 }
             }
             .chalkGroupedForm()
             .environment(\.timeZone, CVDate.timeZone)
             .navigationTitle(absence == nil ? "Nuova giustificazione" : "Giustifica")
-            #if os(iOS)
+            #if os(iOS) || os(Android)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
