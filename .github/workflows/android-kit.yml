@@ -70,3 +70,39 @@ jobs:
           name: android-kit-build-log
           path: ${{ runner.temp }}/android-kit-build.log
           if-no-files-found: ignore
+
+  test:
+    # Costruisce i test per Android, li carica su un emulatore (API 28) ed esegue quelli di Swift Testing.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: KVM per l'emulatore
+        shell: bash
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Skip
+        shell: bash
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install skip
+          echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+          skip version
+
+      - name: Swift SDK per Android
+        shell: bash
+        run: |
+          swiftly init --assume-yes --skip-install --quiet-shell-followup || true
+          skip android sdk install
+
+      - name: Test di ClasseVivaKit sull'emulatore
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          arch: x86_64
+          target: default
+          script: skip android test --testing-library testing --package-path ClasseVivaKit --arch x86_64 --android-connect-timeout 60 -v 2>&1 | tee android-kit-test.log
