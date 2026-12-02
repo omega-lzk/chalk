@@ -1,68 +1,33 @@
+import ClasseVivaKit
 import SwiftUI
 
-/// Schermata di prova della fase 0 (docs/superpowers/plans/2026-12-02-android.md, task 3): una carta, una pillola,
-/// un anello dei voti, un grafico a linee disegnato a mano e una barra di avanzamento, nei colori di Chalk, tema scuro.
+/// Schermata di prova della fase 0: carta, intestazione, pillola e anelli sono i componenti veri del DesignSystem
+/// dell'app (condiviso con un link simbolico); il grafico è disegnato a mano con `Path`.
 struct ProbeView: View {
-    private let indigo = Color(red: 0.53, green: 0.60, blue: 1.0)
-    private let green = Color(red: 0.36, green: 0.85, blue: 0.52)
-    private let red = Color(red: 1.0, green: 0.47, blue: 0.56)
-    private let surface = Color(red: 0.11, green: 0.11, blue: 0.12)
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Chalk").font(.largeTitle.bold()).foregroundStyle(Color.white)
-                card
+                Card {
+                    VStack(alignment: .leading, spacing: 8) {
+                        CardHeader(title: "Scienze motorie", symbol: "figure.run", tint: Palette.positive, trailing: "10:00")
+                        Pill(text: "Verifica", tint: Palette.test)
+                        Text("Verifica teorica scritta: la resistenza, formula fct, muscoli addominali")
+                            .font(.body)
+                    }
+                }
                 HStack(spacing: 16) {
-                    ring(value: 0.75, label: "7,5", tint: green)
-                    ring(value: 0.55, label: "5,5", tint: Color(red: 1.0, green: 0.8, blue: 0.27))
-                    ring(value: 0.40, label: "4", tint: red)
+                    GradeRing(average: 7.5, size: 84)
+                    GradeRing(average: 5.5, size: 84)
+                    GradeRing(average: 4, size: 84)
                 }
                 chart
-                ProgressView(value: 0.4).tint(indigo)
+                ProgressView(value: 0.4).tint(Palette.event)
             }
             .padding(20)
         }
         .background(Color.black)
         .preferredColorScheme(.dark)
-    }
-
-    private var card: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Scienze motorie").font(.subheadline.weight(.semibold)).foregroundStyle(green)
-                Spacer()
-                Text("10:00").font(.caption).foregroundStyle(Color.gray)
-            }
-            pill("Verifica", tint: red)
-            Text("Verifica teorica scritta: la resistenza, formula fct, muscoli addominali")
-                .font(.body)
-                .foregroundStyle(Color.white)
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20).fill(surface))
-    }
-
-    private func pill(_ text: String, tint: Color) -> some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(tint.opacity(0.13)))
-    }
-
-    private func ring(value: Double, label: String, tint: Color) -> some View {
-        ZStack {
-            Circle().stroke(tint.opacity(0.2), lineWidth: 8)
-            Circle()
-                .trim(from: 0, to: value)
-                .stroke(tint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Text(label).font(.title3.bold()).foregroundStyle(tint)
-        }
-        .frame(width: 84, height: 84)
     }
 
     private var chart: some View {
@@ -76,6 +41,5 @@ struct ProbeView: View {
         .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
         .frame(width: 300, height: 120)
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 20).fill(surface))
     }
 }
