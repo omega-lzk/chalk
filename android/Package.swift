@@ -14,14 +14,16 @@ let package = Package(
         .package(url: "https://github.com/skiptools/skip-fuse-ui.git", from: "1.0.0"),
         .package(path: "../ClasseVivaKit"),
         .package(url: "https://github.com/skiptools/skip-keychain.git", "0.0.0"..<"2.0.0"),
-        .package(url: "https://github.com/skiptools/skip-kit.git", "0.0.0"..<"2.0.0")
+        .package(url: "https://github.com/skiptools/skip-kit.git", "0.0.0"..<"2.0.0"),
+        .package(url: "https://github.com/skiptools/skip-calendar.git", "0.0.0"..<"2.0.0")
     ],
     targets: [
         .target(name: "ChalkProbe", dependencies: [
             .product(name: "SkipFuseUI", package: "skip-fuse-ui"),
             .product(name: "ClasseVivaKit", package: "ClasseVivaKit"),
             .product(name: "SkipKeychain", package: "skip-keychain"),
-            .product(name: "SkipKit", package: "skip-kit")
+            .product(name: "SkipKit", package: "skip-kit"),
+            .product(name: "SkipCalendar", package: "skip-calendar")
         ], resources: [.process("Resources")], plugins: [.plugin(name: "skipstone", package: "skip")]),
     ]
 )

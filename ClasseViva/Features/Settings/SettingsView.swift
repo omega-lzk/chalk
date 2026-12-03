@@ -22,7 +22,7 @@ struct SettingsView: View {
                 #if os(Android)
                 // Calendario, notifiche e login Google su Android arrivano con la fase 3 del piano.
                 NavigationLink {
-                    SettingUnavailable(feature: "Il Calendario del telefono").navigationTitle("Calendario")
+                    CalendarSettings().navigationTitle("Calendario")
                 } label: {
                     chalkLabel("Calendario", "calendar")
                 }
@@ -111,6 +111,8 @@ struct CalendarSettings: View {
 
     #if os(macOS)
     private static let privacySettingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"
+    #elseif os(Android)
+    private static let privacySettingsURL = UIApplication.openSettingsURLString
     #else
     private static let privacySettingsURL = "app-settings:" // UIApplication.openSettingsURLString
     #endif
@@ -133,11 +135,33 @@ struct CalendarSettings: View {
         #endif
     }
 
+    private var isAndroid: Bool {
+        #if os(Android)
+        true
+        #else
+        false
+        #endif
+    }
+
+    private func grantAccess() async {
+        if await state.calendar.requestAccess() {
+            sources = await state.calendar.availableSources()
+            await state.syncCalendar()
+        } else if let url = URL(string: Self.privacySettingsURL) {
+            openURL(url)
+        }
+    }
+
     var body: some View {
         Form {
             Section {
                 Toggle("Sincronizza l'agenda con Calendario", isOn: $enabled)
                 if enabled && !usesGoogle && !state.calendar.hasAccess {
+                    #if os(Android)
+                    chalkLabel("Accesso al Calendario non concesso", "exclamationmark.triangle.fill")
+                        .foregroundStyle(Palette.warning)
+                    Button("Concedi accesso") { Task { await grantAccess() } }
+                    #else
                     HStack {
                         chalkLabel("Accesso al Calendario non concesso", "exclamationmark.triangle.fill")
                             .foregroundStyle(Palette.warning)
@@ -153,6 +177,7 @@ struct CalendarSettings: View {
                             }
                         }
                     }
+                    #endif
                 }
             } footer: {
                 #if os(iOS)
@@ -194,8 +219,9 @@ struct CalendarSettings: View {
             }
             .disabled(!enabled)
 
-            Section(usesGoogle ? "Calendari" : "Account calendario") {
+            Section(usesGoogle || isAndroid ? "Calendari" : "Account calendario") {
                 // Con Google l'account è nella sezione "Dove salvare".
+                #if !os(Android) // su Android i calendari sono locali al telefono: non c'è nessun account da scegliere
                 if !usesGoogle {
                     Picker("Crea i calendari in", selection: $sourceID) {
                         Text("Automatico (iCloud se disponibile)").tag("")
@@ -204,6 +230,7 @@ struct CalendarSettings: View {
                     Text("Vale per i calendari nuovi. Per spostarli, rimuovili e sincronizza di nuovo.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                #endif
                 ButtonRow {
                     Button("Sincronizza ora") { Task { await state.syncCalendar() } }
                 } trailing: {

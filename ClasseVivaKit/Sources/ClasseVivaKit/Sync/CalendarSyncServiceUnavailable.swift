@@ -1,8 +1,7 @@
 #if !canImport(EventKit)
 import Foundation
 
-// Dove non c'è EventKit (Android) il Calendario di sistema non è ancora disponibile: stessa interfaccia di
-// `CalendarSyncService`, ma senza accesso. Il Calendario Android (`CalendarContract`) è della fase 3 del piano.
+// Stessa interfaccia di `CalendarSyncService` (EventKit) per i sistemi senza EventKit.
 
 public struct CalendarSourceOption: Identifiable, Hashable, Sendable {
     public let id: String
@@ -15,24 +14,38 @@ public enum CalendarSyncError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .accessDenied: "Il Calendario del telefono non è ancora disponibile in questa versione."
+        case .accessDenied: "Chalk non ha il permesso di usare il Calendario. Concedilo dalle impostazioni del telefono, in Autorizzazioni."
         case .noSource: "Nessun account calendario disponibile per creare i calendari Chalk."
         }
     }
 }
 
+/// Dove non c'è EventKit il calendario lo fornisce l'app con `CalendarBackendRegistry.current` (Android: CalendarContract);
+/// finché non c'è, il Calendario non è disponibile.
+public enum CalendarBackendRegistry {
+    nonisolated(unsafe) public static var current: CalendarBackend?
+}
+
 public actor CalendarSyncService {
     public init() {}
 
-    public nonisolated var hasAccess: Bool { false }
-    public nonisolated var accessWasDenied: Bool { false }
+    private nonisolated var backend: CalendarBackend? { CalendarBackendRegistry.current }
 
-    public func requestAccess() async -> Bool { false }
+    public nonisolated var hasAccess: Bool { backend?.hasAccess ?? false }
+    public nonisolated var accessWasDenied: Bool { backend?.accessWasDenied ?? false }
+
+    public func requestAccess() async -> Bool { await backend?.requestAccess() ?? false }
+    /// Su Android i calendari Chalk sono locali al telefono: non si sceglie nessun account.
     public func availableSources() -> [CalendarSourceOption] { [] }
-    public func removeCalendars() throws {}
+
+    public func removeCalendars() throws {
+        guard let backend else { return }
+        try CalendarSyncEngine(backend: backend).removeCalendars()
+    }
 
     public func sync(_ specs: [CalendarItemSpec], window: DateInterval, options: SyncOptions, sourceID: String?) throws -> SyncReport {
-        throw CalendarSyncError.accessDenied
+        guard let backend else { throw CalendarSyncError.accessDenied }
+        return try CalendarSyncEngine(backend: backend).sync(specs, window: window, options: options)
     }
 }
 #endif

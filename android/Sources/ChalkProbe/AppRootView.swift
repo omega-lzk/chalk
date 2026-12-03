@@ -15,6 +15,9 @@ struct AppRootView: View {
             // Tema scuro prima del chiaro (regola del progetto): per ora solo scuro, perché le varianti chiare dei colori mancano.
             .preferredColorScheme(.dark)
             .onAppear {
+                #if os(Android)
+                CalendarBackendRegistry.current = AndroidCalendarBackend()
+                #endif
                 Task {
                     await state.bootstrap()
                     await updates.checkIfDue()

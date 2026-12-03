@@ -17,6 +17,18 @@ public struct CalendarItemSpec: Sendable, Equatable {
     /// Secondi rispetto all'inizio dell'evento (negativo = prima).
     public let alarmOffset: TimeInterval?
 
+    public init(key: String, target: CalendarTarget, title: String, notes: String,
+                start: Date, end: Date, isAllDay: Bool, alarmOffset: TimeInterval?) {
+        self.key = key
+        self.target = target
+        self.title = title
+        self.notes = notes
+        self.start = start
+        self.end = end
+        self.isAllDay = isAllDay
+        self.alarmOffset = alarmOffset
+    }
+
     /// Firma del contenuto: se cambia, l'evento va aggiornato.
     public var contentHash: String {
         let raw = [target.rawValue, title, notes,
