@@ -90,6 +90,11 @@ jobs:
             -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
+      - name: Numero di build uguale al run, come su iOS
+        shell: bash
+        working-directory: android
+        run: sed -i '' "s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = ${{ github.run_number }}/" Skip.env
+
       - name: APK per i telefoni (arm64, ridotto)
         shell: bash
         working-directory: android
