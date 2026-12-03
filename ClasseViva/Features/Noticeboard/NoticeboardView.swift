@@ -57,7 +57,7 @@ struct NoticeboardView: View {
                 }
             }
             .pagePadding()
-            .frame(maxWidth: 900, alignment: .leading)
+            .chalkReadableWidth(900)
             .frame(maxWidth: .infinity)
         }
         .searchable(text: $query, prompt: "Cerca nelle comunicazioni")

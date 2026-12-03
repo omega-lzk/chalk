@@ -998,3 +998,14 @@ typealias ChalkIconView = Image
 
 func chalkIcon(_ name: String) -> Image { Image.symbol(name) }
 #endif
+
+extension View {
+    /// Colonna di lettura larga al massimo `width` su schermi grandi; su Android (telefono) occupa tutta la larghezza.
+    func chalkReadableWidth(_ width: CGFloat) -> some View {
+        #if os(Android)
+        self
+        #else
+        frame(maxWidth: width, alignment: .leading)
+        #endif
+    }
+}

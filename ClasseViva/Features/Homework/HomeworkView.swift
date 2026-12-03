@@ -71,7 +71,7 @@ struct HomeworkView: View {
                 }
             }
             .pagePadding()
-            .frame(maxWidth: 860, alignment: .leading)
+            .chalkReadableWidth(860)
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Classroom")

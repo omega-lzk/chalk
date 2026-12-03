@@ -89,7 +89,7 @@ struct AbsencesView: View {
                 }
             }
             .pagePadding()
-            .frame(maxWidth: 900, alignment: .leading)
+            .chalkReadableWidth(900)
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Assenze")
