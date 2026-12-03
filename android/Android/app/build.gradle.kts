@@ -27,12 +27,17 @@ android {
             keepDebugSymbols.add("**/*.so")
             pickFirsts.add("**/*.so")
             // this option would compress JNI .so files and reduce overall size for Skip Fuse apps, but cost more at install time
-            //useLegacyPackaging = true
+            // Librerie native compresse nell'APK: il file scende molto, l'installazione occupa un po' di più.
+            useLegacyPackaging = true
         }
     }
 
     defaultConfig {
         minSdk = libs.versions.android.sdk.min.get().toInt()
+        // Solo le architetture che servono: di norma arm64-v8a (i telefoni); la CI dell'emulatore passa -PchalkAbis=x86_64.
+        ndk {
+            abiFilters.addAll(((project.findProperty("chalkAbis") as String?) ?: "arm64-v8a").split(","))
+        }
         targetSdk = libs.versions.android.sdk.compile.get().toInt()
         // skip.tools.skip-build-plugin will automatically use Skip.env properties for:
         // applicationId = ANDROID_APPLICATION_ID ?? PRODUCT_BUNDLE_IDENTIFIER

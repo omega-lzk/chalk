@@ -55,7 +55,7 @@ jobs:
       - name: Compila l'APK (debug)
         shell: bash
         working-directory: android
-        run: gradle -p Android assembleDebug
+        run: gradle -p Android assembleDebug -PchalkAbis=x86_64
 
       - name: Dove sono gli APK
         if: always()
@@ -66,6 +66,32 @@ jobs:
         with:
           name: android-apk
           path: android/.build/Android/app/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  release:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip e SDK per Android
+        shell: bash
+        run: |
+          brew install skip
+          skip version
+          swiftly init --assume-yes --skip-install --quiet-shell-followup
+          skip android sdk install
+
+      - name: APK per i telefoni (arm64, ridotto)
+        shell: bash
+        working-directory: android
+        # Senza keystore.properties firma con la chiave di debug: va bene per le prove con i tester, non per la distribuzione.
+        run: gradle -p Android assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chalk-android-arm64
+          path: android/.build/Android/app/outputs/apk/release/*.apk
           if-no-files-found: error
 
   screens:
