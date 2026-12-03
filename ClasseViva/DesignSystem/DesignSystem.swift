@@ -206,7 +206,7 @@ enum Clipboard {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         #elseif os(Android)
-        _ = text // da fare nella fase 1 (ClipboardManager)
+        UIPasteboard.general.string = text
         #else
         UIPasteboard.general.string = text
         #endif

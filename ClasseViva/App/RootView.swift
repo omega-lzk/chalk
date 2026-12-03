@@ -153,10 +153,15 @@ struct MainView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
+                        Button { Task { await state.refresh() } } label: { chalkLabel("Aggiorna", "arrow.clockwise") }
+                            .disabled(state.isRefreshing)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button { showSettings = true } label: { chalkLabel("Impostazioni", "gearshape") }
                     }
                 }
         }
+        .refreshable { await state.refresh() }
     }
     #else
     /// In basso c'è la barra delle schede.

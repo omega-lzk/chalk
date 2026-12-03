@@ -23,12 +23,12 @@ body:
     id: dispositivo
     attributes:
       label: Dispositivo
-      options: [iPhone, iPad, Mac]
+      options: [iPhone, iPad, Mac, Android]
     validations:
       required: true
   - type: textarea
     id: diagnostica
     attributes:
       label: Diagnostica
-      description: Su iPhone e iPad apri Impostazioni › Segnala un problema, tocca Copia e incolla qui. Su Mac scrivi la versione dell'app.
+      description: Su iPhone, iPad e Android apri Impostazioni › Segnala un problema e tocca «Apri su GitHub»: questo modulo si compila da solo. Se il registro è lungo è già negli appunti, incollalo qui. Su Mac scrivi la versione dell'app.
       render: text

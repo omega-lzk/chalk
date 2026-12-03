@@ -1,7 +1,9 @@
-#if os(iOS)
+#if os(iOS) || os(Android)
 import ClasseVivaKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// In cima alle Impostazioni, solo se c'è una versione nuova.
 struct UpdateSection: View {
@@ -20,7 +22,11 @@ struct UpdateSection: View {
                     }
                 }
                 Link(destination: update.downloadURL) {
+                    #if os(Android)
+                    chalkLabel("Scarica APK", "safari")
+                    #else
                     chalkLabel("Scarica IPA", "safari")
+                    #endif
                 }
                 Button("Ignora questa versione") { updates.ignoreAvailable() }
                     .foregroundStyle(.secondary)
@@ -38,13 +44,13 @@ struct SupportSection: View {
             Button { showReport = true } label: {
                 chalkLabel("Segnala un problema", "ladybug")
             }
+            .sheet(isPresented: $showReport) {
+                ReportProblemView()
+            }
         } footer: {
             Text(UpdateModel.versionText)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
-        }
-        .sheet(isPresented: $showReport) {
-            ReportProblemView()
         }
     }
 }
@@ -70,11 +76,13 @@ struct SettingsLabel: View {
     }
 }
 
-/// Il testo della diagnostica da mandare a chi segue l'app. Lo invia lo studente: niente invio automatico.
+/// La segnalazione di un problema: nessun server, la manda lo studente da GitHub. Il modulo "Bug report" si apre già compilato
+/// con la nota e la diagnostica (versione, dispositivo, stato, ultime righe del registro, già ripulite da dati personali).
 struct ReportProblemView: View {
     @Environment(AppState.self) var state
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.dismiss) var dismiss
+    @Environment(\.openURL) var openURL
     @State var note = ""
     @State var report: DiagnosticReport?
     @State var copied = false
@@ -86,17 +94,23 @@ struct ReportProblemView: View {
             Form {
                 Section {
                     TextField("Cosa è successo?", text: $note, axis: .vertical)
+                        #if os(Android)
+                        .lineLimit(8)
+                        #else
                         .lineLimit(3...8)
+                        #endif
+                } footer: {
+                    Text("Non scrivere password, voti o nomi. Si apre GitHub: lì puoi rivedere tutto prima di inviare.")
                 }
                 Section {
-                    ShareLink(item: message) {
-                        chalkLabel("Invia", "square.and.arrow.up")
+                    Button { openIssue() } label: {
+                        chalkLabel("Apri su GitHub", "arrow.up.right.square")
                     }
                     Button {
-                        UIPasteboard.general.string = message
+                        Clipboard.copy(message)
                         copied = true
                     } label: {
-                        chalkLabel(copied ? "Copiato" : "Copia", copied ? "checkmark" : "doc.on.doc")
+                        chalkLabel(copied ? "Copiato" : "Copia il testo", copied ? "checkmark" : "doc.on.doc")
                     }
                 }
                 .disabled(report == nil)
@@ -118,19 +132,24 @@ struct ReportProblemView: View {
                     Button("Chiudi") { dismiss() }
                 }
             }
-            .onChange(of: note) { copied = false }
+            .onChange(of: note) { _, _ in copied = false }
             .task { report = await makeReport() }
         }
     }
 
+    /// Apre il modulo di GitHub già compilato; se il registro non entra nell'indirizzo, lo copia negli appunti.
+    private func openIssue() {
+        guard let report else { return }
+        let draft = report.issueDraft(note: note)
+        if !draft.includesFullReport {
+            Clipboard.copy(report.text(note: note))
+            copied = true
+        }
+        openURL(draft.url)
+    }
+
     private func makeReport() async -> DiagnosticReport {
-        let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        let device = DiagnosticReport.DeviceInfo(
-            model: DiagnosticReport.DeviceInfo.modelIdentifier(),
-            system: "\(isPad ? "iPadOS" : "iOS") \(DiagnosticReport.DeviceInfo.systemVersion())",
-            kind: isPad ? "iPad" : "iPhone",
-            language: Locale.preferredLanguages.first ?? Locale.current.identifier,
-            theme: colorScheme == .dark ? "scuro" : "chiaro")
+        let device = deviceInfo()
         let status = DiagnosticReport.Status(
             snapshot: state.snapshot,
             loggedIn: state.phase == .ready || state.phase == .calendarOnboarding,
@@ -138,6 +157,24 @@ struct ReportProblemView: View {
             calendarAuthorized: state.calendar.hasAccess)
         let lines = await DiagnosticLog.shared.lines(last: DiagnosticReport.maxLogLines)
         return DiagnosticReport(app: .init(info: Bundle.main.infoDictionary), device: device, status: status, logLines: lines)
+    }
+
+    private func deviceInfo() -> DiagnosticReport.DeviceInfo {
+        let language = Locale.preferredLanguages.first ?? Locale.current.identifier
+        let theme = colorScheme == .dark ? "scuro" : "chiaro"
+        #if os(Android)
+        return DiagnosticReport.DeviceInfo(
+            model: DiagnosticReport.DeviceInfo.modelIdentifier(),
+            system: ProcessInfo.processInfo.operatingSystemVersionString.contains(where: \.isNumber)
+                ? "Android \(ProcessInfo.processInfo.operatingSystemVersionString)" : "Android",
+            kind: "Android", language: language, theme: theme)
+        #else
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        return DiagnosticReport.DeviceInfo(
+            model: DiagnosticReport.DeviceInfo.modelIdentifier(),
+            system: "\(isPad ? "iPadOS" : "iOS") \(DiagnosticReport.DeviceInfo.systemVersion())",
+            kind: isPad ? "iPad" : "iPhone", language: language, theme: theme)
+        #endif
     }
 
     private var librettoDescription: String {

@@ -1,19 +1,3 @@
-#if os(Android)
-import SwiftUI
-
-/// Android: le impostazioni complete (account, Calendario, notifiche, Classroom, segnalazione) sono della fase 2 del piano.
-struct SettingsView: View {
-    @Environment(\.dismiss) var dismiss
-
-    var body: some View {
-        NavigationStack {
-            Text("Impostazioni: in arrivo su Android.")
-                .foregroundStyle(.secondary)
-                .navigationTitle("Impostazioni")
-        }
-    }
-}
-#else
 import ClasseVivaKit
 import SwiftUI
 
@@ -35,6 +19,24 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 UpdateSection()
+                #if os(Android)
+                // Calendario, notifiche e login Google su Android arrivano con la fase 3 del piano.
+                NavigationLink {
+                    SettingUnavailable(feature: "Il Calendario del telefono").navigationTitle("Calendario")
+                } label: {
+                    chalkLabel("Calendario", "calendar")
+                }
+                NavigationLink {
+                    SettingUnavailable(feature: "Le notifiche").navigationTitle("Notifiche")
+                } label: {
+                    chalkLabel("Notifiche", "bell")
+                }
+                NavigationLink {
+                    SettingUnavailable(feature: "L'accesso con Google").navigationTitle("Classroom")
+                } label: {
+                    chalkLabel("Classroom", "graduationcap")
+                }
+                #else
                 NavigationLink {
                     CalendarSettings().navigationTitle("Calendario")
                 } label: {
@@ -50,6 +52,7 @@ struct SettingsView: View {
                 } label: {
                     chalkLabel("Classroom", "graduationcap")
                 }
+                #endif
                 NavigationLink {
                     AccountSettings().navigationTitle("Account")
                 } label: {
@@ -493,4 +496,15 @@ struct AccountSettings: View {
     SettingsView().previewEnvironment()
 }
 #endif
+
+#if os(Android)
+/// Segnaposto per le impostazioni che su Android non ci sono ancora.
+struct SettingUnavailable: View {
+    let feature: String
+
+    var body: some View {
+        ChalkEmptyState("Non ancora disponibile", systemImage: "questionmark.circle",
+                        description: Text("\(feature) arriva con una versione successiva di Chalk per Android."))
+    }
+}
 #endif

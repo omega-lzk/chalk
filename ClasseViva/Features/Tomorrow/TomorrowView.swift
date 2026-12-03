@@ -33,6 +33,14 @@ struct TomorrowView: View {
         }
         .redacted(reason: state.snapshot.updatedAt == nil && state.isRefreshing ? .placeholder : [])
         .navigationTitle(state.focusTitle)
+        #if os(Android)
+        // Su Android il passaggio Oggi ↔ Domani è un pulsante in alto (su iPhone è il menu a tendina).
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(state.focusDay == .today ? state.nextSchoolDayTitle : "Oggi") { state.toggleFocusDay() }
+            }
+        }
+        #endif
         #if os(iOS)
         .pullMenu(centerTitle: state.focusDay == .today ? state.nextSchoolDayTitle : "Oggi",
                   centerSymbol: state.focusDay == .today ? "sunrise" : "sun.max",
