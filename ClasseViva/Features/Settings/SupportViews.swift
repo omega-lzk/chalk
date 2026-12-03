@@ -99,8 +99,6 @@ struct ReportProblemView: View {
                         #else
                         .lineLimit(3...8)
                         #endif
-                } footer: {
-                    Text("Non scrivere password, voti o nomi. Si apre GitHub: lì puoi rivedere tutto prima di inviare.")
                 }
                 Section {
                     Button { openIssue() } label: {

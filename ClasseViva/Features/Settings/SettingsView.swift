@@ -503,8 +503,7 @@ struct SettingUnavailable: View {
     let feature: String
 
     var body: some View {
-        ChalkEmptyState("Non ancora disponibile", systemImage: "questionmark.circle",
-                        description: Text("\(feature) arriva con una versione successiva di Chalk per Android."))
+        ChalkEmptyState("\(feature): non ancora disponibile", systemImage: "questionmark.circle")
     }
 }
 #endif
