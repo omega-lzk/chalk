@@ -82,6 +82,14 @@ jobs:
           swiftly init --assume-yes --skip-install --quiet-shell-followup
           skip android sdk install
 
+      - name: Chiave di debug per la firma
+        shell: bash
+        run: |
+          mkdir -p ~/.android
+          "$(brew --prefix openjdk)/bin/keytool" -genkeypair -keystore ~/.android/debug.keystore -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
       - name: APK per i telefoni (arm64, ridotto)
         shell: bash
         working-directory: android
