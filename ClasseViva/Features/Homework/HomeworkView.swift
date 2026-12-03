@@ -116,11 +116,19 @@ struct ClassroomSetupCard: View {
     @State var error: String?
     @State var showGuide = false
 
+    @ViewBuilder private var classroomSymbol: some View {
+        #if os(Android)
+        chalkIcon("classroom")
+        #else
+        Image("classroom")
+        #endif
+    }
+
     var body: some View {
         Card(tint: Palette.homework) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
-                    Image("classroom")
+                    classroomSymbol
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 48, height: 48)

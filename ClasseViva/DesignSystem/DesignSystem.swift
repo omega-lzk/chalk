@@ -249,6 +249,7 @@ struct TileRow<Content: View>: View {
 
     var body: some View {
         #if os(Android)
+        // Una colonna: la griglia pigra dentro la pagina che scorre non si può misurare su Android.
         VStack(spacing: spacing) { content }
         #else
         if isCompact {
