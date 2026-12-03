@@ -32,7 +32,7 @@ struct SettingsView: View {
                     chalkLabel("Notifiche", "bell")
                 }
                 NavigationLink {
-                    SettingUnavailable(feature: "L'accesso con Google").navigationTitle("Classroom")
+                    ClassroomSettings().navigationTitle("Classroom")
                 } label: {
                     chalkLabel("Classroom", "graduationcap")
                 }

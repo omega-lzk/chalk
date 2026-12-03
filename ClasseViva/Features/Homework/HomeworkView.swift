@@ -1,5 +1,7 @@
 #if canImport(AuthenticationServices)
 import AuthenticationServices
+#elseif os(Android)
+import SkipAuthenticationServices
 #endif
 import ClasseVivaKit
 import SwiftUI
@@ -104,6 +106,9 @@ struct ClassroomSetupCard: View {
     @Environment(AppState.self) var state
     #if canImport(AuthenticationServices)
     @Environment(\.webAuthenticationSession) var webAuthenticationSession
+    #elseif os(Android)
+    // Skip Fuse non espone l'ambiente: si crea la sessione direttamente.
+    let webAuthenticationSession = WebAuthenticationSession()
     #endif
     @AppStorage(Prefs.googleClientID) var clientID = ""
     @AppStorage(Prefs.googleClientSecret) var clientSecret = ""
@@ -179,7 +184,7 @@ struct ClassroomSetupCard: View {
         error = nil
         isConnecting = true
         defer { isConnecting = false }
-        #if canImport(AuthenticationServices)
+        #if canImport(AuthenticationServices) || os(Android)
         do {
             let request = try state.classroomRequest()
             let callback = try await webAuthenticationSession.authenticate(
@@ -190,7 +195,12 @@ struct ClassroomSetupCard: View {
         } catch let authError as ASWebAuthenticationSessionError where authError.code == .canceledLogin {
             // L'utente ha chiuso la finestra: niente da segnalare.
         } catch {
+            #if os(Android)
+            // Su Android la chiusura della finestra arriva come errore generico di Skip.
+            self.error = "Accesso con Google non completato."
+            #else
             self.error = error.localizedDescription
+            #endif
         }
         #else
         // Android: il login Google (Custom Tabs) è della fase 3 del piano.

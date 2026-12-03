@@ -15,7 +15,8 @@ let package = Package(
         .package(path: "../ClasseVivaKit"),
         .package(url: "https://github.com/skiptools/skip-keychain.git", "0.0.0"..<"2.0.0"),
         .package(url: "https://github.com/skiptools/skip-kit.git", "0.0.0"..<"2.0.0"),
-        .package(url: "https://github.com/skiptools/skip-calendar.git", "0.0.0"..<"2.0.0")
+        .package(url: "https://github.com/skiptools/skip-calendar.git", "0.0.0"..<"2.0.0"),
+        .package(url: "https://github.com/skiptools/skip-authentication-services.git", "0.0.0"..<"2.0.0")
     ],
     targets: [
         .target(name: "ChalkProbe", dependencies: [
@@ -23,7 +24,8 @@ let package = Package(
             .product(name: "ClasseVivaKit", package: "ClasseVivaKit"),
             .product(name: "SkipKeychain", package: "skip-keychain"),
             .product(name: "SkipKit", package: "skip-kit"),
-            .product(name: "SkipCalendar", package: "skip-calendar")
+            .product(name: "SkipCalendar", package: "skip-calendar"),
+            .product(name: "SkipAuthenticationServices", package: "skip-authentication-services")
         ], resources: [.process("Resources")], plugins: [.plugin(name: "skipstone", package: "skip")]),
     ]
 )
