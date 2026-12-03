@@ -5,8 +5,8 @@ set -euo pipefail
 source "$HOME/Developer/Android/env.sh"
 out="${1:-/tmp/chalk-screens}"
 mkdir -p "$out"
-adb shell am force-stop me.eurus.newreg
-adb shell am start -n me.eurus.newreg/chalk.probe.MainActivity > /dev/null
+adb shell am force-stop me.massimoconte.chalk
+adb shell am start -n me.massimoconte.chalk/chalk.probe.MainActivity > /dev/null
 sleep "${WAIT:-10}"
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
 tap() { adb shell input tap "$1" "$2"; sleep "${TAPWAIT:-4}"; }

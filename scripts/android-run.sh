@@ -15,8 +15,8 @@ if ! adb devices | grep -q emulator; then
 fi
 adb install -r .build/Android/app/outputs/apk/debug/app-debug.apk > /dev/null
 adb logcat -c
-adb shell am force-stop me.eurus.newreg
-adb shell am start -n me.eurus.newreg/chalk.probe.MainActivity > /dev/null
+adb shell am force-stop me.massimoconte.chalk
+adb shell am start -n me.massimoconte.chalk/chalk.probe.MainActivity > /dev/null
 sleep "${WAIT:-12}"
 adb exec-out screencap -p > "$out"
 adb logcat -d -s AndroidRuntime:E | head -8

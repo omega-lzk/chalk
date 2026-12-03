@@ -4,7 +4,7 @@ import SkipFuse
 import SwiftUI
 
 /// A logger for the ChalkProbe module.
-let logger: Logger = Logger(subsystem: "me.eurus.newreg", category: "ChalkProbe")
+let logger: Logger = Logger(subsystem: "me.massimoconte.chalk", category: "ChalkProbe")
 
 /// The shared top-level view for the app, loaded from the platform-specific App delegates below.
 ///
