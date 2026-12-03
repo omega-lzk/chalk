@@ -26,3 +26,4 @@ Features/Tomorrow/PullMenu.swift
 Features/Tomorrow/TimetableClassPicker.swift
 Features/Tomorrow/TomorrowView.swift
 DesignSystem/LineChart.swift
+Features/Absences/AbsenceStatsView.swift

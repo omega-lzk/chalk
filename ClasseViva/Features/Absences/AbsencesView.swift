@@ -104,6 +104,16 @@ struct AbsencesView: View {
             }
         }
         #else
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink {
+                    AbsenceStatsView()
+                } label: {
+                    chalkIcon("chart.line.uptrend.xyaxis")
+                }
+                .chalkAccessibilityLabel("Statistiche")
+            }
+        }
         // Su iPhone e iPad il pulsante sta in basso al centro, sopra la barra delle schede.
         .chalkBottomInset {
             if state.canCreateJustifications {
