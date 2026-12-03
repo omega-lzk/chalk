@@ -6,6 +6,7 @@ import SwiftUI
 struct AppRootView: View {
     @State var state = AppState()
     @State var updates = UpdateModel()
+    @Environment(\.scenePhase) var scenePhase
 
     var body: some View {
         AppSwitch()
@@ -17,10 +18,24 @@ struct AppRootView: View {
             .onAppear {
                 #if os(Android)
                 CalendarBackendRegistry.current = AndroidCalendarBackend()
+                NotificationRouter.shared.activate()
                 #endif
                 Task {
                     await state.bootstrap()
                     await updates.checkIfDue()
+                }
+            }
+            .onChange(of: state.phase, initial: true) { _, phase in
+                if phase == .ready { Task { await state.requestNotificationPermission() } }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .active:
+                    state.resetFocusDayIfStale()
+                    Task { await state.refreshIfStale() }
+                case .background:
+                    state.backgroundedAt = .now
+                default: break
                 }
             }
     }

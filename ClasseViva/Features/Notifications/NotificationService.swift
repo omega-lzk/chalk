@@ -1,7 +1,10 @@
-#if os(iOS)
+#if os(iOS) || os(Android)
 import ClasseVivaKit
 import Foundation
+#if !os(Android) // su Android i tipi delle notifiche arrivano da SwiftUI (Skip)
 import UserNotifications
+#endif
+import SwiftUI
 
 /// Notifiche locali: le novità dopo un aggiornamento e i promemoria delle verifiche.
 /// Funzioni non isolate che ricevono solo valori `Sendable`: il centro notifiche e le richieste
@@ -49,7 +52,7 @@ enum LocalNotifications {
         let wanted = Set(reminders.map(\.id))
         // Quelli che restano si sostituiscono aggiungendoli di nuovo con lo stesso identificatore.
         let stale = await center.pendingNotificationRequests()
-            .map(\.identifier)
+            .compactMap { ($0 as? UNNotificationRequest)?.identifier } // su Android l'elenco è [Any]
             .filter { $0.hasPrefix(NotificationPlanner.testIDPrefix) && !wanted.contains($0) }
         if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: stale) }
         for reminder in reminders {

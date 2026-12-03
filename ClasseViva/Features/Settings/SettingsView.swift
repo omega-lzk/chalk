@@ -27,7 +27,7 @@ struct SettingsView: View {
                     chalkLabel("Calendario", "calendar")
                 }
                 NavigationLink {
-                    SettingUnavailable(feature: "Le notifiche").navigationTitle("Notifiche")
+                    NotificationSettings().navigationTitle("Notifiche")
                 } label: {
                     chalkLabel("Notifiche", "bell")
                 }
@@ -331,7 +331,7 @@ struct CalendarSettings: View {
     #endif
 }
 
-#if os(iOS)
+#if os(iOS) || os(Android)
 struct NotificationSettings: View {
     @Environment(AppState.self) var state
     @AppStorage(Prefs.notifyGrades) var grades = true
@@ -350,7 +350,11 @@ struct NotificationSettings: View {
                             .foregroundStyle(Palette.warning)
                         Spacer()
                         Button("Apri") {
+                            #if os(Android)
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                            #else
                             if let url = URL(string: "app-settings:") { openURL(url) } // UIApplication.openSettingsURLString
+                            #endif
                         }
                     }
                 }

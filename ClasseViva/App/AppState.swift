@@ -149,6 +149,8 @@ final class AppState {
     /// Dove è riuscita l'ultima sincronizzazione: cambiando posto, da quello vecchio si tolgono i calendari
     /// solo dopo una sincronizzazione riuscita nel nuovo (vedi `setCalendarDestination`).
     @ObservationIgnored private var lastSyncedDestination: CalendarDestination?
+    #endif
+    #if os(iOS) || os(Android)
     /// Durante l'uscita nessuna sincronizzazione (vedi `logout`).
     @ObservationIgnored private var isLoggingOut = false
     #endif
@@ -306,7 +308,7 @@ final class AppState {
         defer { isBootstrapping = false }
         snapshot = await Task.detached(priority: .userInitiated) { SnapshotStore.load() }.value
         resetFocusDay()
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         // Dopo `resetFocusDay`: un tocco su una notifica arrivato prima sceglie la pagina da aprire.
         NotificationRouter.shared.attach(self)
         #endif
@@ -340,7 +342,7 @@ final class AppState {
     /// Salva la cache su disco, tranne in demo (non deve sovrascrivere i dati veri).
     private func persist(_ snapshot: Snapshot) {
         guard !isDemo || isAutotest else { return }
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         // Durante l'uscita (che può aspettare la sincronizzazione e Google) un aggiornamento ancora in corso
         // non deve riscrivere su disco e nel widget i dati di chi esce, già cancellati.
         if isLoggingOut { return }
@@ -407,7 +409,7 @@ final class AppState {
             loadDemo()
             return
         }
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         // Una seconda uscita mentre la prima è in corso non fa niente: il suo `defer` azzererebbe il flag della prima.
         guard !isLoggingOut else { return }
         // Da qui nessuna sincronizzazione: mentre si tolgono i calendari li ricreerebbe con i dati di chi esce.
@@ -425,7 +427,7 @@ final class AppState {
         justifications = []
         KeychainStore.delete()
         SnapshotStore.clear()
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         NotificationLedgerStore.clear()
         LocalNotifications.removeAll()
         #endif
@@ -516,7 +518,7 @@ final class AppState {
             next.updatedAt = now
             snapshot = next
             persist(next)
-            #if os(iOS)
+            #if os(iOS) || os(Android)
             await deliverNotifications(for: next)
             #endif
             lastError = nil
@@ -540,7 +542,7 @@ final class AppState {
     /// fallisce resta l'agenda com'era): così compaiono in Oggi/Domani e in Agenda.
     private func fetchAgenda(from start: Date, to end: Date) async throws -> [AgendaEvent] {
         let events = try await client.agenda(from: start, to: end)
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         guard let extra = try? await client.homework(from: start, to: end) else { return events }
         let known = Set(events.map(\.evtId))
         return events + extra.filter { !known.contains($0.evtId) }
@@ -852,6 +854,13 @@ final class AppState {
         scheduleBackgroundRefresh()
     }
 
+    #else
+    // Android: l'aggiornamento in background (WorkManager) è della fase 3 del piano.
+    private func startScheduler() {}
+    private func stopScheduler() {}
+    #endif
+
+    #if os(iOS) || os(Android)
     /// Tornando all'app: aggiorna se i dati hanno più di 10 minuti.
     func refreshIfStale() async {
         guard phase == .ready else { return }
@@ -911,10 +920,6 @@ final class AppState {
         // Il ritorno in primo piano non deve rimettere il giorno di prima.
         backgroundedAt = nil
     }
-    #else
-    // Android: l'aggiornamento in background (WorkManager) è della fase 3 del piano.
-    private func startScheduler() {}
-    private func stopScheduler() {}
     #endif
 
     // MARK: Google Classroom
