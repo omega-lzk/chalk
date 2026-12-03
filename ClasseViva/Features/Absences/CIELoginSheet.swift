@@ -142,14 +142,54 @@ extension WebLoginView: NSViewRepresentable {
 }
 #endif
 #else
+import ClasseVivaKit
 import SwiftUI
 
-/// Android: l'accesso con la CIE (WebView e cookie) è della fase 3 del piano.
+/// Accesso con CIE per il libretto web (Android): la pagina di login vera di ClasseViva in una WebView.
 struct CIELoginSheet: View {
+    @Environment(AppState.self) var state
+    @Environment(\.dismiss) var dismiss
+    @State var isChecking = false
+    @State var error: String?
+
+    static let loginURL = URL(string: "https://web.spaggiari.eu/home/app/default/login.php")!
+
     var body: some View {
-        Text("L'accesso con la CIE non è ancora disponibile su Android.")
-            .multilineTextAlignment(.center)
-            .padding(24)
+        NavigationStack {
+            VStack(spacing: 0) {
+                AndroidCIELoginView(url: Self.loginURL) { session in
+                    Task { await finish(session) }
+                }
+                if isChecking { ProgressView().padding(12) }
+                if let error {
+                    chalkLabel(error, "exclamationmark.triangle.fill")
+                        .font(.callout)
+                        .foregroundStyle(Palette.negative)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .navigationTitle("Accedi con CIE")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annulla") { dismiss() }
+                }
+            }
+        }
+    }
+
+    /// Il sito ha una sessione: la si prova sul libretto. Se risponde, fatto.
+    private func finish(_ session: [WebSessionCookie]) async {
+        guard !isChecking else { return }
+        isChecking = true
+        error = nil
+        await state.useCIESession(session)
+        isChecking = false
+        if state.librettoConfig != nil {
+            dismiss()
+        } else {
+            error = state.librettoError ?? "Accesso riuscito, ma il libretto web non risponde."
+        }
     }
 }
 #endif
