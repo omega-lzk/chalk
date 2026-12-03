@@ -2,6 +2,9 @@
 import ClasseVivaKit
 import Foundation
 import Observation
+#if canImport(SkipFuse)
+import SkipFuse
+#endif
 
 /// Versione nuova pubblicata nel repository pubblico: si controlla all'apertura e al ritorno nell'app,
 /// al massimo una volta ogni 24 ore. Gli errori si ignorano.

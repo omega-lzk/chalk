@@ -1,6 +1,9 @@
 import ClasseVivaKit
 import Foundation
 import Observation
+#if canImport(SkipFuse)
+import SkipFuse
+#endif
 #if os(macOS)
 import ServiceManagement
 #elseif os(iOS)
@@ -237,6 +240,8 @@ final class AppState {
 
     /// Modalità demo (`-demo` all'avvio, anteprime di Xcode, screenshot della CI): dati inventati,
     /// niente rete, niente Calendario, niente cache su disco né Portachiavi.
+    /// Su Android la schermata di accesso chiede di passare ai dati di esempio; chi ospita l'app crea uno stato demo nuovo.
+    var wantsDemo = false
     let isDemo: Bool
     /// Test automatico della CI (`-autotest`, solo sul simulatore): dati demo di un anno intero, ma con
     /// salvataggio su disco e sincronizzazione del Calendario veri, per trovare i blocchi dell'interfaccia.

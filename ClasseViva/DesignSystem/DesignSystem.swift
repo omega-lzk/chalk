@@ -986,6 +986,7 @@ struct ChalkIcon: View {
                 .frame(width: size, height: size)
         } else {
             Image(systemName: name)
+                .frame(width: size, height: size)
         }
     }
 }

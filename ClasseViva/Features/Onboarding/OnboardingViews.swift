@@ -107,6 +107,13 @@ struct LoginView: View {
                 chalkLabel(Self.keychainNote, "lock.fill")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.8))
+                #if os(Android)
+                Button("Prova con dati di esempio") {
+                    state.wantsDemo = true
+                }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.white)
+                #endif
             }
             .animation(.smooth, value: error)
             .padding(.horizontal, 20)
