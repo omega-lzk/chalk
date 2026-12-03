@@ -162,7 +162,7 @@ struct ReportProblemView: View {
         let theme = colorScheme == .dark ? "scuro" : "chiaro"
         #if os(Android)
         return DiagnosticReport.DeviceInfo(
-            model: DiagnosticReport.DeviceInfo.modelIdentifier(),
+            model: androidDeviceModel(),
             system: ProcessInfo.processInfo.operatingSystemVersionString.contains(where: \.isNumber)
                 ? "Android \(ProcessInfo.processInfo.operatingSystemVersionString)" : "Android",
             kind: "Android", language: language, theme: theme)

@@ -772,7 +772,7 @@ extension View {
     /// Anteprima del file (QuickLook su Apple); su Android si apre in un visualizzatore esterno, nella fase 2 del piano.
     func chalkQuickLook(_ url: Binding<URL?>) -> some View {
         #if os(Android)
-        self
+        androidDocumentPreview(self, url)
         #else
         quickLookPreview(url)
         #endif
