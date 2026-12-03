@@ -843,17 +843,6 @@ final class AppState {
         }
     }
 
-    func backgroundRefresh() async {
-        if phase == .launching {
-            await bootstrap()
-        } else {
-            await refresh()
-        }
-        // iOS sospende l'app appena il compito finisce: lo snapshot deve essere già scritto.
-        await waitForPendingSave()
-        scheduleBackgroundRefresh()
-    }
-
     #else
     // Android: l'aggiornamento in background (WorkManager) è della fase 3 del piano.
     private func startScheduler() {}
@@ -861,6 +850,19 @@ final class AppState {
     #endif
 
     #if os(iOS) || os(Android)
+    func backgroundRefresh() async {
+        if phase == .launching {
+            await bootstrap()
+        } else {
+            await refresh()
+        }
+        // Il sistema sospende l'app appena il compito finisce: lo snapshot deve essere già scritto.
+        await waitForPendingSave()
+        #if os(iOS)
+        scheduleBackgroundRefresh()
+        #endif
+    }
+
     /// Tornando all'app: aggiorna se i dati hanno più di 10 minuti.
     func refreshIfStale() async {
         guard phase == .ready else { return }

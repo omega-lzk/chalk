@@ -42,6 +42,7 @@ open class AndroidAppMain: Application {
         logger.info("starting app")
         ProcessInfo.launch(applicationContext)
         AppDelegate.shared.onInit()
+        RefreshWorker.schedule(applicationContext)
     }
 
     companion object {

@@ -9,3 +9,6 @@
 -keep class * implements skip.bridge.** { *; }
 -keep class **._ModuleBundleAccessor_* { *; }
 -keep class chalk.probe.** { *; }
+
+# WorkManager crea il worker dal nome della classe
+-keep class chalk.probe.RefreshWorker { *; }
