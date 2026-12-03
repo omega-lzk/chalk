@@ -35,3 +35,5 @@ Per pubblicare: **Actions → Android app → Run workflow**, spunta la pubblica
 lo stesso della release iOS). Il numero di build dell'APK diventa quello del tag, così "Versione disponibile" funziona come su
 iOS, e `Chalk.apk` viene allegato a quella release (la crea se non esiste). Senza i secret la workflow firma con la chiave di
 debug e rifiuta di pubblicare.
+
+Nelle note della release Android scrivi il link alla guida per i tester: `docs/test-android.md` (cosa provare, limiti noti, come segnalare).
