@@ -1,17 +1,19 @@
-#if os(iOS)
+#if os(iOS) || os(Android)
 import ClasseVivaKit
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// In cima alle Impostazioni, solo se c'è una versione nuova.
 struct UpdateSection: View {
-    @Environment(UpdateModel.self) private var updates: UpdateModel?
+    @Environment(UpdateModel.self) var updates: UpdateModel?
 
     var body: some View {
         if let updates, let update = updates.available {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("Versione \(update.version) (\(update.build)) disponibile", systemImage: "arrow.down.circle.fill")
+                    chalkLabel("Versione \(update.version) (\(update.build)) disponibile", "arrow.down.circle.fill")
                         .foregroundStyle(Palette.warning)
                     if let notes = update.notes {
                         Text(notes)
@@ -20,7 +22,11 @@ struct UpdateSection: View {
                     }
                 }
                 Link(destination: update.downloadURL) {
-                    Label("Scarica IPA", systemImage: "safari")
+                    #if os(Android)
+                    chalkLabel("Scarica APK", "safari")
+                    #else
+                    chalkLabel("Scarica IPA", "safari")
+                    #endif
                 }
                 Button("Ignora questa versione") { updates.ignoreAvailable() }
                     .foregroundStyle(.secondary)
@@ -31,33 +37,33 @@ struct UpdateSection: View {
 
 /// "Segnala un problema", con la versione dell'app sotto.
 struct SupportSection: View {
-    @State private var showReport = false
+    @State var showReport = false
 
     var body: some View {
         Section {
             Button { showReport = true } label: {
-                Label("Segnala un problema", systemImage: "ladybug")
+                chalkLabel("Segnala un problema", "ladybug")
+            }
+            .sheet(isPresented: $showReport) {
+                ReportProblemView()
             }
         } footer: {
             Text(UpdateModel.versionText)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
         }
-        .sheet(isPresented: $showReport) {
-            ReportProblemView()
-        }
     }
 }
 
 /// L'ingranaggio delle Impostazioni, con il pallino quando c'è una versione nuova.
 struct SettingsLabel: View {
-    @Environment(UpdateModel.self) private var updates: UpdateModel?
+    @Environment(UpdateModel.self) var updates: UpdateModel?
 
     var body: some View {
         Label {
             Text("Impostazioni")
         } icon: {
-            Image(systemName: "gearshape")
+            chalkIcon("gearshape")
                 .overlay(alignment: .topTrailing) {
                     if updates?.available != nil {
                         Circle()
@@ -70,14 +76,16 @@ struct SettingsLabel: View {
     }
 }
 
-/// Il testo della diagnostica da mandare a chi segue l'app. Lo invia lo studente: niente invio automatico.
+/// La segnalazione di un problema: nessun server, la manda lo studente da GitHub. Il modulo "Bug report" si apre già compilato
+/// con la nota e la diagnostica (versione, dispositivo, stato, ultime righe del registro, già ripulite da dati personali).
 struct ReportProblemView: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dismiss) private var dismiss
-    @State private var note = ""
-    @State private var report: DiagnosticReport?
-    @State private var copied = false
+    @Environment(AppState.self) var state
+    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.dismiss) var dismiss
+    @Environment(\.openURL) var openURL
+    @State var note = ""
+    @State var report: DiagnosticReport?
+    @State var copied = false
 
     private var message: String { report?.text(note: note) ?? note }
 
@@ -86,17 +94,21 @@ struct ReportProblemView: View {
             Form {
                 Section {
                     TextField("Cosa è successo?", text: $note, axis: .vertical)
+                        #if os(Android)
+                        .lineLimit(8)
+                        #else
                         .lineLimit(3...8)
+                        #endif
                 }
                 Section {
-                    ShareLink(item: message) {
-                        Label("Invia", systemImage: "square.and.arrow.up")
+                    Button { openIssue() } label: {
+                        chalkLabel("Apri su GitHub", "arrow.up.right.square")
                     }
                     Button {
-                        UIPasteboard.general.string = message
+                        Clipboard.copy(message)
                         copied = true
                     } label: {
-                        Label(copied ? "Copiato" : "Copia", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        chalkLabel(copied ? "Copiato" : "Copia il testo", copied ? "checkmark" : "doc.on.doc")
                     }
                 }
                 .disabled(report == nil)
@@ -105,7 +117,7 @@ struct ReportProblemView: View {
                         Text(report.text())
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
+                            .chalkSelectable()
                     } else {
                         ProgressView()
                     }
@@ -118,19 +130,24 @@ struct ReportProblemView: View {
                     Button("Chiudi") { dismiss() }
                 }
             }
-            .onChange(of: note) { copied = false }
+            .onChange(of: note) { _, _ in copied = false }
             .task { report = await makeReport() }
         }
     }
 
+    /// Apre il modulo di GitHub già compilato; se il registro non entra nell'indirizzo, lo copia negli appunti.
+    private func openIssue() {
+        guard let report else { return }
+        let draft = report.issueDraft(note: note)
+        if !draft.includesFullReport {
+            Clipboard.copy(report.text(note: note))
+            copied = true
+        }
+        openURL(draft.url)
+    }
+
     private func makeReport() async -> DiagnosticReport {
-        let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        let device = DiagnosticReport.DeviceInfo(
-            model: DiagnosticReport.DeviceInfo.modelIdentifier(),
-            system: "\(isPad ? "iPadOS" : "iOS") \(DiagnosticReport.DeviceInfo.systemVersion())",
-            kind: isPad ? "iPad" : "iPhone",
-            language: Locale.preferredLanguages.first ?? Locale.current.identifier,
-            theme: colorScheme == .dark ? "scuro" : "chiaro")
+        let device = deviceInfo()
         let status = DiagnosticReport.Status(
             snapshot: state.snapshot,
             loggedIn: state.phase == .ready || state.phase == .calendarOnboarding,
@@ -138,6 +155,24 @@ struct ReportProblemView: View {
             calendarAuthorized: state.calendar.hasAccess)
         let lines = await DiagnosticLog.shared.lines(last: DiagnosticReport.maxLogLines)
         return DiagnosticReport(app: .init(info: Bundle.main.infoDictionary), device: device, status: status, logLines: lines)
+    }
+
+    private func deviceInfo() -> DiagnosticReport.DeviceInfo {
+        let language = Locale.preferredLanguages.first ?? Locale.current.identifier
+        let theme = colorScheme == .dark ? "scuro" : "chiaro"
+        #if os(Android)
+        return DiagnosticReport.DeviceInfo(
+            model: androidDeviceModel(),
+            system: ProcessInfo.processInfo.operatingSystemVersionString.contains(where: \.isNumber)
+                ? "Android \(ProcessInfo.processInfo.operatingSystemVersionString)" : "Android",
+            kind: "Android", language: language, theme: theme)
+        #else
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        return DiagnosticReport.DeviceInfo(
+            model: DiagnosticReport.DeviceInfo.modelIdentifier(),
+            system: "\(isPad ? "iPadOS" : "iOS") \(DiagnosticReport.DeviceInfo.systemVersion())",
+            kind: isPad ? "iPad" : "iPhone", language: language, theme: theme)
+        #endif
     }
 
     private var librettoDescription: String {

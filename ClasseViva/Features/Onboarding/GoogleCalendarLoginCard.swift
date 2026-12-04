@@ -1,5 +1,7 @@
 #if os(iOS)
+#if canImport(AuthenticationServices)
 import AuthenticationServices
+#endif
 import ClasseVivaKit
 import SwiftUI
 
@@ -11,13 +13,15 @@ struct GoogleCalendarLoginCard: View {
     let features: Set<GoogleFeature>
     var onConnected: () -> Void = {}
 
-    @Environment(AppState.self) private var state
-    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
-    @AppStorage(Prefs.googleClientID) private var clientID = ""
-    @AppStorage(Prefs.googleClientSecret) private var clientSecret = ""
-    @State private var isConnecting = false
-    @State private var error: String?
-    @State private var showGuide = false
+    @Environment(AppState.self) var state
+    #if canImport(AuthenticationServices)
+    @Environment(\.webAuthenticationSession) var webAuthenticationSession
+    #endif
+    @AppStorage(Prefs.googleClientID) var clientID = ""
+    @AppStorage(Prefs.googleClientSecret) var clientSecret = ""
+    @State var isConnecting = false
+    @State var error: String?
+    @State var showGuide = false
 
     /// La funzione principale della scheda: il Calendario, oppure solo Classroom.
     private var isCalendar: Bool { features.contains(.calendar) }
@@ -31,7 +35,7 @@ struct GoogleCalendarLoginCard: View {
         Card(tint: tint) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
-                    Image.symbol(isCalendar ? "calendar" : "classroom")
+                    chalkIcon(isCalendar ? "calendar" : "classroom")
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 48, height: 48)
@@ -41,29 +45,29 @@ struct GoogleCalendarLoginCard: View {
                 }
 
                 if isConnected {
-                    Label(connectedTitle, systemImage: "checkmark.circle.fill")
+                    chalkLabel(connectedTitle, "checkmark.circle.fill")
                         .font(.callout)
                         .foregroundStyle(Palette.positive)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .chalkWrapText()
                 } else {
                     clientFields
                 }
 
                 if let message = error ?? state.googleError ?? (isCalendar ? nil : state.classroomError) {
-                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                    chalkLabel(message, "exclamationmark.triangle.fill")
                         .font(.callout)
                         .foregroundStyle(Palette.warning)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .chalkWrapText()
                 }
 
                 if !isConnected {
                     Button {
                         Task { await connect() }
                     } label: {
-                        if isConnecting { ProgressView().controlSize(.small) } else { Text("Accedi con Google") }
+                        if isConnecting { ProgressView().chalkControlSize(.small) } else { Text("Accedi con Google") }
                     }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
+                    .chalkProminentButton()
+                    .chalkControlSize(.large)
                     .disabled(clientID.trimmingCharacters(in: .whitespaces).isEmpty || isConnecting)
                 }
             }
@@ -112,7 +116,7 @@ struct GoogleCalendarLoginCard: View {
             Text("\(n)").font(.caption.weight(.bold)).foregroundStyle(.white)
                 .frame(width: 18, height: 18)
                 .background(tint, in: .circle)
-            Text(text).fixedSize(horizontal: false, vertical: true)
+            Text(text).chalkWrapText()
         }
     }
 
@@ -120,6 +124,7 @@ struct GoogleCalendarLoginCard: View {
         error = nil
         isConnecting = true
         defer { isConnecting = false }
+        #if canImport(AuthenticationServices)
         do {
             let request = try state.googleLoginRequest(features: features)
             let callback = try await webAuthenticationSession.authenticate(
@@ -133,6 +138,10 @@ struct GoogleCalendarLoginCard: View {
         } catch {
             self.error = error.localizedDescription
         }
+        #else
+        // Android: il login Google (Custom Tabs) è della fase 3 del piano.
+        error = "L'accesso con Google non è ancora disponibile su Android."
+        #endif
     }
 }
 #endif

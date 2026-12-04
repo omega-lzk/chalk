@@ -1,17 +1,17 @@
-#if os(iOS)
+#if os(iOS) || os(Android)
 import ClasseVivaKit
 import SwiftUI
 
 /// I voti presi in un giorno: voto, materia, tipo di prova e nota. Per l'Agenda e per Oggi.
 /// Toccando una riga si apre la materia nella pagina Voti.
 struct DayGradesList: View {
-    @Environment(AppState.self) private var state
+    @Environment(AppState.self) var state
     let grades: [Grade]
 
     var body: some View {
         VStack(spacing: 0) {
             ForEach(grades) { grade in
-                Button { state.openSubjectInGrades(grade.subject) } label: { row(grade).contentShape(.rect) }
+                Button { state.openSubjectInGrades(grade.subject) } label: { row(grade).chalkTapArea() }
                     .buttonStyle(.plain)
                 if grade.id != grades.last?.id { Divider().padding(.leading, 52) }
             }

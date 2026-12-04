@@ -3,12 +3,12 @@ import SwiftUI
 
 /// Account genitore solo per il libretto web: il resto dell'app resta con l'account dello studente.
 struct ParentLoginSheet: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.dismiss) private var dismiss
-    @State private var uid = ""
-    @State private var password = ""
-    @State private var isChecking = false
-    @State private var error: String?
+    @Environment(AppState.self) var state
+    @Environment(\.dismiss) var dismiss
+    @State var uid = ""
+    @State var password = ""
+    @State var isChecking = false
+    @State var error: String?
 
     var body: some View {
         NavigationStack {
@@ -23,13 +23,13 @@ struct ParentLoginSheet: View {
                 }
                 if let error {
                     Section {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                        chalkLabel(error, "exclamationmark.triangle.fill")
                             .foregroundStyle(Palette.negative)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .chalkWrapText()
                     }
                 }
             }
-            .formStyle(.grouped)
+            .chalkGroupedForm()
             .navigationTitle("Accesso genitore")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -40,7 +40,7 @@ struct ParentLoginSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if isChecking {
-                        ProgressView().controlSize(.small)
+                        ProgressView().chalkControlSize(.small)
                     } else {
                         Button("Accedi") { Task { await signIn() } }
                             .disabled(uid.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)

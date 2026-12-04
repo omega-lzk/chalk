@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 // Libretto web: le giustificazioni online di assenze, ritardi e uscite (genitori e studenti maggiorenni).
 // Non è nell'API "app" (/rest/v1, token): vive nell'API del sito (/rest/w1) e vuole i cookie del login web.
@@ -208,6 +211,15 @@ public struct WebSessionCookie: Codable, Sendable, Equatable {
     public let path: String
     public let expires: Date?
     public let isSecure: Bool
+
+    public init(name: String, value: String, domain: String, path: String = "/", expires: Date? = nil, isSecure: Bool = true) {
+        self.name = name
+        self.value = value
+        self.domain = domain
+        self.path = path
+        self.expires = expires
+        self.isSecure = isSecure
+    }
 
     public init(_ cookie: HTTPCookie) {
         name = cookie.name

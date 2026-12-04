@@ -22,9 +22,9 @@ extension DisciplinaryNote.Kind {
 
 /// Note del registro: annotazioni dei docenti, note disciplinari, richiami e sanzioni.
 struct NotesView: View {
-    @Environment(AppState.self) private var state
-    @State private var reading: Int?
-    @State private var error: String?
+    @Environment(AppState.self) var state
+    @State var reading: Int?
+    @State var error: String?
 
     var body: some View {
         let notes = state.snapshot.notes
@@ -32,14 +32,14 @@ struct NotesView: View {
             VStack(alignment: .leading, spacing: 12) {
                 PageHeader(title: "Note")
                 if notes.isEmpty {
-                    ContentUnavailableView("Nessuna nota", systemImage: "checkmark.bubble")
+                    ChalkEmptyState("Nessuna nota", systemImage: "checkmark.bubble")
                         .padding(.top, 40)
                 } else {
                     ForEach(notes) { row($0) }
                 }
             }
             .pagePadding()
-            .frame(maxWidth: 900, alignment: .leading)
+            .chalkReadableWidth(900)
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Note")
@@ -68,8 +68,8 @@ struct NotesView: View {
                     if !note.text.isEmpty {
                         Text(note.text)
                             .font(.body)
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .chalkSelectable()
+                            .chalkWrapText()
                     }
                     if !note.isRead {
                         // Il registro mostra la nota come letta solo dopo averla aperta: si fa solo su richiesta.
@@ -77,21 +77,21 @@ struct NotesView: View {
                             open(note)
                         } label: {
                             if reading == note.evtId {
-                                ProgressView().controlSize(.small)
+                                ProgressView().chalkControlSize(.small)
                             } else {
-                                Label(note.text.isEmpty ? "Leggi" : "Segna come letta", systemImage: "eye")
+                                chalkLabel(note.text.isEmpty ? "Leggi" : "Segna come letta", "eye")
                             }
                         }
                         .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .chalkControlSize(.small)
                         .disabled(reading != nil)
                     }
                     if let teacher = note.teacherName {
-                        Label(teacher, systemImage: "person.fill").font(.caption).foregroundStyle(.secondary)
+                        chalkLabel(teacher, "person.fill").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
+            .chalkWrapText()
         }
     }
 
@@ -104,7 +104,7 @@ struct NotesView: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { NotesView() }.previewEnvironment(section: .notes)
 }

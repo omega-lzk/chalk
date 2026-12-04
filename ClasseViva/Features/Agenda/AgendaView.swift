@@ -4,11 +4,11 @@ import SwiftUI
 /// Mac: settimana scolastica a colonne, come un diario aperto.
 /// iOS: un giorno per pagina, si scorre di lato; in alto i cinque giorni della settimana.
 struct AgendaView: View {
-    @Environment(AppState.self) private var state
-    @State private var weekStart = CVDate.calendar.dateInterval(of: .weekOfYear, for: .now)!.start
-    @State private var filter: Filter = .all
-    #if os(iOS)
-    @State private var selectedDay = AgendaView.defaultDay()
+    @Environment(AppState.self) var state
+    @State var weekStart = CVDate.calendar.dateInterval(of: .weekOfYear, for: .now)!.start
+    @State var filter: Filter = .all
+    #if os(iOS) || os(Android)
+    @State var selectedDay = AgendaView.defaultDay()
     #endif
 
     enum Filter: String, CaseIterable, Identifiable {
@@ -25,7 +25,7 @@ struct AgendaView: View {
     }
 
     var body: some View {
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         pager
         #else
         columns
@@ -35,14 +35,14 @@ struct AgendaView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 18) {
             PageHeader(title: "Agenda") {
-                GlassEffectContainer {
+                ChalkGlassContainer {
                     HStack(spacing: 0) {
-                        Button("Settimana precedente", systemImage: "chevron.left") { move(-1) }
+                        chalkButton("Settimana precedente", "chevron.left") { move(-1) }
                         Button("Oggi") { withAnimation(.smooth) { weekStart = cal.dateInterval(of: .weekOfYear, for: .now)!.start } }
-                        Button("Settimana successiva", systemImage: "chevron.right") { move(1) }
+                        chalkButton("Settimana successiva", "chevron.right") { move(1) }
                     }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.glass)
+                    .chalkGlassButton()
                 }
             }
 
@@ -82,7 +82,7 @@ struct AgendaView: View {
         .task { if state.librettoConfig == nil { await state.loadLibretto() } }
     }
 
-    #if os(iOS)
+    #if os(iOS) || os(Android)
     /// Lunedì–venerdì dell'anno scolastico (dai 30 giorni scorsi in poi), una pagina ciascuno.
     private static let pageWeekdays = 2...6
 
@@ -151,7 +151,7 @@ struct AgendaView: View {
                         ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
                     }
                 } label: {
-                    Label("Filtro", systemImage: filter == .all ? "line.3.horizontal.decrease.circle"
+                    chalkLabel("Filtro", filter == .all ? "line.3.horizontal.decrease.circle"
                                                                 : "line.3.horizontal.decrease.circle.fill")
                 }
             }
@@ -173,7 +173,7 @@ struct AgendaView: View {
 
     private func events(on day: Date) -> [AgendaEvent] {
         // Su iOS le pagine sono lun–ven: il lunedì raccoglie anche gli eventi del weekend.
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         let items = state.items(on: day, shownWeekdays: Array(Self.pageWeekdays))
         #else
         let items = state.items(on: day)
@@ -187,7 +187,10 @@ struct AgendaView: View {
                 case .notes: $0.category == .note
                 }
             }
-            .sorted { ($0.category.order, $0.begin ?? .distantPast) < ($1.category.order, $1.begin ?? .distantPast) }
+            .sorted { first, second in
+                if first.category.order != second.category.order { return first.category.order < second.category.order }
+                return (first.begin ?? .distantPast) < (second.begin ?? .distantPast)
+            }
     }
 
     private func tasks(on day: Date) -> [ClassroomTask] {
@@ -195,8 +198,8 @@ struct AgendaView: View {
     }
 }
 
-private struct DayColumn: View {
-    @Environment(AppState.self) private var state
+struct DayColumn: View {
+    @Environment(AppState.self) var state
     let day: Date
     let lessons: [DayLesson]
     let events: [AgendaEvent]
@@ -226,12 +229,12 @@ private struct DayColumn: View {
             }
 
             if events.isEmpty && tasks.isEmpty {
-                Text("Niente in agenda").font(.callout).foregroundStyle(.tertiary)
+                Text("Niente in agenda").font(.callout).foregroundStyle(Palette.tertiary)
             }
             ForEach(events) { event in
                 EventTile(event: event, subject: state.subject(for: event))
                     .contextMenu {
-                        Button("Copia testo", systemImage: "doc.on.doc") { Clipboard.copy(event.text) }
+                        chalkButton("Copia testo", "doc.on.doc") { Clipboard.copy(event.text) }
                     }
             }
             ForEach(tasks) { task in
@@ -242,19 +245,23 @@ private struct DayColumn: View {
         .padding(12)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(isToday ? AnyShapeStyle(Color.accentColor.opacity(0.07)) : AnyShapeStyle(.background.secondary))
+                .fill(isToday ? AnyShapeStyle(Color.accentColor.opacity(0.07)) : Palette.surface)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(isToday ? AnyShapeStyle(Color.accentColor.opacity(0.35)) : AnyShapeStyle(.separator.opacity(0.5)),
+                #if os(Android)
+                .chalkBorder(isToday ? Color.accentColor : Color.gray, opacity: isToday ? 0.35 : 0.3, lineWidth: isToday ? 1 : 0.5)
+                #else
+                .strokeBorder(isToday ? AnyShapeStyle(Color.accentColor.opacity(0.35)) : Palette.separator(0.5),
                               lineWidth: isToday ? 1 : 0.5)
+                #endif
         )
     }
 }
 
-#if os(iOS)
+#if os(iOS) || os(Android)
 /// La riga in alto: "Lun 29" … "Ven 3", il giorno scelto evidenziato.
-private struct WeekStrip: View {
+struct WeekStrip: View {
     let days: [Date]
     @Binding var selection: Date
     let available: Set<Date>
@@ -268,7 +275,7 @@ private struct WeekStrip: View {
                     withAnimation(.smooth) { selection = day }
                 } label: {
                     Text("\(Fmt.weekdayShort(day)) \(Fmt.dayNumber(day))")
-                        .font(.subheadline.weight(isSelected || isToday ? .semibold : .regular).monospacedDigit())
+                        .font(.subheadline.weight(isSelected || isToday ? .semibold : .regular).chalkMonospacedDigit())
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .foregroundStyle(isSelected ? AnyShapeStyle(Color.white) : isToday ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary))
@@ -277,20 +284,20 @@ private struct WeekStrip: View {
                         .background {
                             if isSelected { Capsule().fill(Color.accentColor.gradient) }
                         }
-                        .contentShape(.capsule)
+                        .chalkTapArea()
                 }
                 .buttonStyle(.plain)
                 .disabled(!available.contains(day))
             }
         }
         .padding(4)
-        .glassEffect(.regular, in: .capsule)
+        .chalkGlassCapsule()
     }
 }
 
 /// Il contenuto di un giorno, a tutta larghezza: prima le ore di lezione, poi i compiti.
-private struct DayPage: View {
-    @Environment(AppState.self) private var state
+struct DayPage: View {
+    @Environment(AppState.self) var state
     let day: Date
     let absences: [Absence]
     let grades: [Grade]
@@ -301,7 +308,7 @@ private struct DayPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if absences.isEmpty && grades.isEmpty && lessons.isEmpty && events.isEmpty && tasks.isEmpty {
-                ContentUnavailableView("Niente in agenda", systemImage: "calendar")
+                ChalkEmptyState("Niente in agenda", systemImage: "calendar")
                     .padding(.top, 60)
             }
             ForEach(absences) { AbsenceBanner(absence: $0, compact: false) }
@@ -330,7 +337,7 @@ private struct DayPage: View {
             ForEach(events) { event in
                 EventTile(event: event, subject: state.subject(for: event), from: state.fromLabel(for: event, on: day))
                     .contextMenu {
-                        Button("Copia testo", systemImage: "doc.on.doc") { Clipboard.copy(event.text) }
+                        chalkButton("Copia testo", "doc.on.doc") { Clipboard.copy(event.text) }
                     }
             }
             ForEach(tasks) { task in
@@ -342,7 +349,7 @@ private struct DayPage: View {
 }
 
 /// Titolo piccolo di una parte della pagina ("Lezioni", "Compiti").
-private struct SectionLabel: View {
+struct SectionLabel: View {
     let title: String
     var body: some View {
         Text(title)
@@ -356,11 +363,11 @@ private struct SectionLabel: View {
 
 /// Assenza, ritardo o uscita del giorno, sopra le ore di lezione: per i ritardi l'ora di entrata,
 /// per le uscite quella di uscita, più lo stato della giustificazione.
-private struct AbsenceBanner: View {
-    @Environment(AppState.self) private var state
+struct AbsenceBanner: View {
+    @Environment(AppState.self) var state
     let absence: Absence
     let compact: Bool
-    @State private var justifying = false
+    @State var justifying = false
 
     private var title: String {
         let hour = absence.evtHPos.map { "\($0)ª ora" }
@@ -388,7 +395,7 @@ private struct AbsenceBanner: View {
     var body: some View {
         let tint = absence.kind.tint
         HStack(spacing: 10) {
-            Image(systemName: absence.kind.symbol)
+            chalkIcon(absence.kind.symbol)
                 .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
                 .foregroundStyle(tint)
                 .frame(width: compact ? 18 : 24)
@@ -403,25 +410,25 @@ private struct AbsenceBanner: View {
                 Button("Giustifica") { justifying = true }
                     .buttonStyle(.borderedProminent)
                     .tint(Palette.warning)
-                    .controlSize(.small)
+                    .chalkControlSize(.small)
             } else if let status {
                 Pill(text: status.0, tint: status.1)
             }
         }
         .padding(.horizontal, compact ? 8 : 12)
         .padding(.vertical, compact ? 6 : 10)
-        .background(tint.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tint.opacity(0.35), lineWidth: 0.5))
+        .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint.opacity(0.14)) }
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).chalkBorder(tint, opacity: 0.35))
         .sheet(isPresented: $justifying) { JustifySheet(absence: absence) }
     }
 }
 
 /// Un'ora di lezione: ora e orario, materia, argomento, docenti. Grigia se è solo prevista dall'orario.
-private struct LessonRow: View {
+struct LessonRow: View {
     let lesson: DayLesson
     /// Colonna stretta del Mac: ora e materia sulla stessa riga.
     let compact: Bool
-    @State private var expanded = false
+    @State var expanded = false
 
     private var tint: Color { lesson.isPlanned ? .secondary : Palette.subject(lesson.subject) }
     private var topic: String { lesson.topics.joined(separator: "\n") }
@@ -431,16 +438,16 @@ private struct LessonRow: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(lesson.hoursLabel)
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .font(.subheadline.weight(.semibold).chalkMonospacedDigit())
                     .foregroundStyle(lesson.isPlanned ? .secondary : .primary)
                 if let start = lesson.start, !compact {
-                    Text(Fmt.minutes(start)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(Fmt.minutes(start)).font(.caption2.chalkMonospacedDigit()).foregroundStyle(.secondary)
                 }
             }
             .frame(width: compact ? 38 : 44, alignment: .leading)
 
             RoundedRectangle(cornerRadius: 1.5)
-                .fill(lesson.isPlanned ? AnyShapeStyle(.quaternary) : AnyShapeStyle(tint.gradient))
+                .fill(lesson.isPlanned ? Palette.quaternary : AnyShapeStyle(tint.gradient))
                 .frame(width: 3)
 
             VStack(alignment: .leading, spacing: 3) {
@@ -452,7 +459,7 @@ private struct LessonRow: View {
                     if let kind = lesson.kind { Pill(text: kind, tint: lesson.isPlanned ? .secondary : tint) }
                     Spacer(minLength: 0)
                     if compact, let start = lesson.start {
-                        Text(Fmt.minutes(start)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                        Text(Fmt.minutes(start)).font(.caption2.chalkMonospacedDigit()).foregroundStyle(.secondary)
                     }
                 }
                 if !topic.isEmpty {
@@ -460,8 +467,8 @@ private struct LessonRow: View {
                         .font(.callout)
                         .foregroundStyle(lesson.isPlanned ? .secondary : .primary)
                         .lineLimit(expanded ? nil : 2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                        .chalkWrapText()
+                        .chalkSelectable()
                 }
                 if !lesson.teachers.isEmpty {
                     Text(lesson.teachers.joined(separator: ", "))
@@ -471,21 +478,21 @@ private struct LessonRow: View {
                 }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .contentShape(.rect)
+        .chalkWrapText()
+        .chalkTapArea()
         .onTapGesture { if isLong { withAnimation(.smooth(duration: 0.25)) { expanded.toggle() } } }
         .contextMenu {
-            if !topic.isEmpty { Button("Copia argomento", systemImage: "doc.on.doc") { Clipboard.copy(topic) } }
+            if !topic.isEmpty { chalkButton("Copia argomento", "doc.on.doc") { Clipboard.copy(topic) } }
         }
     }
 }
 
-private struct EventTile: View {
+struct EventTile: View {
     let event: AgendaEvent
     let subject: String?
     /// "da sabato" quando l'evento è mostrato in un giorno diverso dal suo.
     var from: String? = nil
-    @State private var expanded = false
+    @State var expanded = false
 
     /// Oltre questa lunghezza il testo parte chiuso e si espande con un clic.
     private var isLong: Bool { event.text.count > 160 || event.text.filter(\.isNewline).count > 3 }
@@ -494,14 +501,14 @@ private struct EventTile: View {
         let tint = subject.map(Palette.subject) ?? event.category.tint
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
-                Image(systemName: event.category.symbol).font(.caption2)
+                chalkIcon(event.category.symbol).font(.caption2)
                 Text(subject ?? event.category.title).lineLimit(1)
                 Spacer(minLength: 4)
                 if let from {
                     Text(from).font(.caption).foregroundStyle(.secondary).fixedSize()
                 }
                 if event.hasTime, let begin = event.begin {
-                    Text(Fmt.time(begin)).monospacedDigit()
+                    Text(Fmt.time(begin)).chalkMonospacedDigit()
                 }
             }
             .font(.caption.weight(.semibold))
@@ -514,17 +521,17 @@ private struct EventTile: View {
             Text(event.text)
                 .font(.body)
                 .lineLimit(expanded || !isLong ? nil : 5)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
+                .chalkWrapText()
+                .chalkSelectable()
 
             HStack(spacing: 4) {
                 if let teacher = event.teacherName {
-                    Label(teacher, systemImage: "person.fill")
-                        .fixedSize(horizontal: false, vertical: true)
+                    chalkLabel(teacher, "person.fill")
+                        .chalkWrapText()
                 }
                 Spacer(minLength: 0)
                 if isLong {
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    chalkIcon(expanded ? "chevron.up" : "chevron.down")
                 }
             }
             .font(.caption)
@@ -533,43 +540,43 @@ private struct EventTile: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(tint.opacity(0.11), in: .rect(cornerRadius: 12, style: .continuous))
-        .contentShape(.rect)
+        .chalkTapArea()
         .onTapGesture { if isLong { withAnimation(.smooth(duration: 0.25)) { expanded.toggle() } } }
     }
 }
 
-private struct TaskTile: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.openURL) private var openURL
+struct TaskTile: View {
+    @Environment(AppState.self) var state
+    @Environment(\.openURL) var openURL
     let task: ClassroomTask
 
     var body: some View {
         let tint = Palette.subject(task.subject)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
-                Image.symbol("classroom").font(.caption2)
+                chalkIcon("classroom").font(.caption2)
                 Text(task.subject).lineLimit(1)
                 Spacer(minLength: 4)
-                if task.hasDueTime, let due = task.due { Text(Fmt.time(due)).monospacedDigit() }
+                if task.hasDueTime, let due = task.due { Text(Fmt.time(due)).chalkMonospacedDigit() }
             }
             .font(.caption.weight(.semibold))
             .foregroundStyle(tint)
             Text(task.title)
                 .font(.body)
                 .strikethrough(state.isDone(task))
-                .fixedSize(horizontal: false, vertical: true)
+                .chalkWrapText()
             Pill(text: task.statusTitle, tint: task.statusTint)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(0.08), in: .rect(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tint.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint.opacity(0.08) as Color) }
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).chalkDashedBorder(tint, opacity: 0.3))
         .onTapGesture { if let link = task.link { openURL(link) } }
-        .help("Consegna su Google Classroom")
+        .chalkHelp("Consegna su Google Classroom")
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { AgendaView() }.previewEnvironment(section: .agenda)
 }

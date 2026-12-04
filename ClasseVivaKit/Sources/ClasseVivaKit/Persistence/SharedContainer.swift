@@ -41,9 +41,11 @@ public enum SharedContainer {
     public static func resolve(bundle: Bundle = .main) -> (group: String, url: URL)? {
         let profile = bundle.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }
         for group in candidates(infoDictionary: bundle.infoDictionary, provisioningProfile: profile) {
+            #if canImport(Darwin)
             if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
                 return (group, url)
             }
+            #endif
         }
         return nil
     }
@@ -64,7 +66,7 @@ public enum WidgetFeedStore {
     public static func save(_ feed: WidgetFeed) {
         guard let url, let data = try? JSONEncoder().encode(feed) else { return }
         // Il widget legge anche a telefono bloccato: protezione fino al primo sblocco, non completa.
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try? data.write(to: url, options: .atomicProtected)
     }
 
     public static func clear() {

@@ -1,9 +1,12 @@
 import ClasseVivaKit
 import Foundation
 import Observation
+#if canImport(SkipFuse)
+import SkipFuse
+#endif
 #if os(macOS)
 import ServiceManagement
-#else
+#elseif os(iOS)
 import BackgroundTasks
 import WidgetKit
 #endif
@@ -146,6 +149,8 @@ final class AppState {
     /// Dove è riuscita l'ultima sincronizzazione: cambiando posto, da quello vecchio si tolgono i calendari
     /// solo dopo una sincronizzazione riuscita nel nuovo (vedi `setCalendarDestination`).
     @ObservationIgnored private var lastSyncedDestination: CalendarDestination?
+    #endif
+    #if os(iOS) || os(Android)
     /// Durante l'uscita nessuna sincronizzazione (vedi `logout`).
     @ObservationIgnored private var isLoggingOut = false
     #endif
@@ -237,6 +242,8 @@ final class AppState {
 
     /// Modalità demo (`-demo` all'avvio, anteprime di Xcode, screenshot della CI): dati inventati,
     /// niente rete, niente Calendario, niente cache su disco né Portachiavi.
+    /// Su Android la schermata di accesso chiede di passare ai dati di esempio; chi ospita l'app crea uno stato demo nuovo.
+    var wantsDemo = false
     let isDemo: Bool
     /// Test automatico della CI (`-autotest`, solo sul simulatore): dati demo di un anno intero, ma con
     /// salvataggio su disco e sincronizzazione del Calendario veri, per trovare i blocchi dell'interfaccia.
@@ -275,7 +282,7 @@ final class AppState {
            let classDesc = defaults.string(forKey: Prefs.timetableClassOverrideClass) {
             timetableChoice = TimetableClassChoice(label: label, classDesc: classDesc)
         }
-        doneTasks = Set(defaults.stringArray(forKey: Prefs.doneHomework) ?? [])
+        doneTasks = Set((defaults.object(forKey: Prefs.doneHomework) as? [String]) ?? [])
         // Solo le funzioni in uso e permesse dal token (un token di solo Calendario non collega Classroom).
         if let tokens = GoogleOAuth.storedTokens(), let clientID = googleClientID {
             useGoogleTokens(tokens, clientID: clientID, features: savedGoogleFeatures)
@@ -301,7 +308,7 @@ final class AppState {
         defer { isBootstrapping = false }
         snapshot = await Task.detached(priority: .userInitiated) { SnapshotStore.load() }.value
         resetFocusDay()
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         // Dopo `resetFocusDay`: un tocco su una notifica arrivato prima sceglie la pagina da aprire.
         NotificationRouter.shared.attach(self)
         #endif
@@ -335,7 +342,7 @@ final class AppState {
     /// Salva la cache su disco, tranne in demo (non deve sovrascrivere i dati veri).
     private func persist(_ snapshot: Snapshot) {
         guard !isDemo || isAutotest else { return }
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         // Durante l'uscita (che può aspettare la sincronizzazione e Google) un aggiornamento ancora in corso
         // non deve riscrivere su disco e nel widget i dati di chi esce, già cancellati.
         if isLoggingOut { return }
@@ -402,7 +409,7 @@ final class AppState {
             loadDemo()
             return
         }
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         // Una seconda uscita mentre la prima è in corso non fa niente: il suo `defer` azzererebbe il flag della prima.
         guard !isLoggingOut else { return }
         // Da qui nessuna sincronizzazione: mentre si tolgono i calendari li ricreerebbe con i dati di chi esce.
@@ -420,7 +427,7 @@ final class AppState {
         justifications = []
         KeychainStore.delete()
         SnapshotStore.clear()
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         NotificationLedgerStore.clear()
         LocalNotifications.removeAll()
         #endif
@@ -511,7 +518,7 @@ final class AppState {
             next.updatedAt = now
             snapshot = next
             persist(next)
-            #if os(iOS)
+            #if os(iOS) || os(Android)
             await deliverNotifications(for: next)
             #endif
             lastError = nil
@@ -535,7 +542,7 @@ final class AppState {
     /// fallisce resta l'agenda com'era): così compaiono in Oggi/Domani e in Agenda.
     private func fetchAgenda(from start: Date, to end: Date) async throws -> [AgendaEvent] {
         let events = try await client.agenda(from: start, to: end)
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         guard let extra = try? await client.homework(from: start, to: end) else { return events }
         let known = Set(events.map(\.evtId))
         return events + extra.filter { !known.contains($0.evtId) }
@@ -813,7 +820,7 @@ final class AppState {
         scheduler?.invalidate()
         scheduler = nil
     }
-    #else
+    #elseif os(iOS)
     /// Deve coincidere con `BGTaskSchedulerPermittedIdentifiers` in Info.plist.
     static let backgroundRefreshID = "local.classeviva.refresh"
 
@@ -836,15 +843,24 @@ final class AppState {
         }
     }
 
+    #else
+    // Android: l'aggiornamento in background (WorkManager) è della fase 3 del piano.
+    private func startScheduler() {}
+    private func stopScheduler() {}
+    #endif
+
+    #if os(iOS) || os(Android)
     func backgroundRefresh() async {
         if phase == .launching {
             await bootstrap()
         } else {
             await refresh()
         }
-        // iOS sospende l'app appena il compito finisce: lo snapshot deve essere già scritto.
+        // Il sistema sospende l'app appena il compito finisce: lo snapshot deve essere già scritto.
         await waitForPendingSave()
+        #if os(iOS)
         scheduleBackgroundRefresh()
+        #endif
     }
 
     /// Tornando all'app: aggiorna se i dati hanno più di 10 minuti.
@@ -964,7 +980,7 @@ final class AppState {
     /// con ancora i suoi permessi. Senza valore (versioni precedenti) valgono tutte quelle permesse dal token.
     private var savedGoogleFeatures: Set<GoogleFeature> {
         get {
-            guard let raw = defaults.stringArray(forKey: Prefs.googleFeatures) else { return Set(GoogleFeature.allCases) }
+            guard let raw = (defaults.object(forKey: Prefs.googleFeatures) as? [String]) else { return Set(GoogleFeature.allCases) }
             return Set(raw.compactMap(GoogleFeature.init(rawValue:)))
         }
         set { defaults.set(newValue.map(\.rawValue).sorted(), forKey: Prefs.googleFeatures) }
@@ -1642,7 +1658,7 @@ final class AppState {
         agendaByDay[CVDate.calendar.startOfDay(for: day)] ?? []
     }
 
-    #if os(iOS)
+    #if os(iOS) || os(Android)
     /// Gli eventi di un giorno mostrato più quelli dei giorni non mostrati che lo precedono (es. il weekend sul lunedì).
     func items(on day: Date, shownWeekdays: [Int]) -> [AgendaEvent] {
         SchoolDays.sourceDays(for: day, shownWeekdays: shownWeekdays, calendar: CVDate.calendar).flatMap { items(on: $0) }
@@ -1651,7 +1667,7 @@ final class AppState {
 
     /// Gli eventi di Oggi/Domani: su iOS anche quelli dei giorni senza scuola appena prima; su Mac solo quelli del giorno.
     func focusItems(on day: Date) -> [AgendaEvent] {
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         return items(on: day, shownWeekdays: schoolWeekdays)
         #else
         return items(on: day)

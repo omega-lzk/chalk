@@ -1,5 +1,7 @@
-import CryptoKit
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Synchronization
 
 /// Le funzioni dell'app che usano Google, ognuna con i suoi permessi. Un solo accesso le copre tutte.
@@ -120,7 +122,7 @@ public enum GoogleOAuth {
     /// per Classroom e Calendario).
     public static func makeRequest(clientID: String, features: Set<GoogleFeature> = [.classroom]) throws -> Request {
         let verifier = randomString(64)
-        let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URLEncoded
+        let challenge = Data(Digest.sha256(Data(verifier.utf8))).base64URLEncoded
         let state = randomString(24)
         var components = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
         components.queryItems = [

@@ -49,16 +49,17 @@ public enum UpdateChecker {
 
     /// L'ultima versione pubblicata, dalla risposta di `releases/latest`. Il numero di build è nel tag ("b58");
     /// la versione ("0.1.0") è la prima nel titolo della release; il link è quello dell'IPA, o della pagina della release.
-    public static func latest(in data: Data) throws -> AvailableUpdate? {
+    /// `assetSuffix`: il file della release che serve (".ipa" per iPhone e iPad, ".apk" per Android).
+    public static func latest(in data: Data, assetSuffix: String = ".ipa") throws -> AvailableUpdate? {
         let release = try JSONDecoder().decode(Release.self, from: data)
         let tag = release.tagName.trimmingCharacters(in: .whitespaces)
         guard let build = Int(tag.drop { !$0.isNumber }) else { return nil }
         let version = release.name?.firstMatch(of: #/\d+(?:\.\d+)+/#).map { String($0.output) } ?? "\(build)"
         let notes = release.body?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let ipa = release.assets?.first { $0.name.lowercased().hasSuffix(".ipa") }?.browserDownloadURL
+        let file = release.assets?.first { $0.name.lowercased().hasSuffix(assetSuffix.lowercased()) }?.browserDownloadURL
         return AvailableUpdate(version: version, build: build, notes: notes?.isEmpty == true ? nil : notes,
                                date: release.publishedAt.map { String($0.prefix(10)) },
-                               downloadURL: ipa ?? release.htmlURL)
+                               downloadURL: file ?? release.htmlURL)
     }
 
     /// L'aggiornamento da mostrare: solo se più recente della build installata e non ignorato.
@@ -74,12 +75,21 @@ public enum UpdateChecker {
     }
 
     /// Chiede a GitHub l'ultima release (senza cache). Senza release (404) o con altri errori: nessun aggiornamento.
-    public static func fetchLatest(session: URLSession = .shared) async throws -> AvailableUpdate? {
+    /// Il file da cercare nella release: l'APK su Android, l'IPA altrove.
+    public static var platformAssetSuffix: String {
+        #if os(Android)
+        ".apk"
+        #else
+        ".ipa"
+        #endif
+    }
+
+    public static func fetchLatest(session: URLSession = .shared, assetSuffix: String = platformAssetSuffix) async throws -> AvailableUpdate? {
         var request = URLRequest(url: releaseURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("Chalk", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return try latest(in: data)
+        return try latest(in: data, assetSuffix: assetSuffix)
     }
 }

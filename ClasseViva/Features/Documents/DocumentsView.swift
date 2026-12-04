@@ -1,15 +1,14 @@
 import ClasseVivaKit
-import QuickLook
 import SwiftUI
 
 /// Pagelle e documenti dello scrutinio: quelli scaricabili si aprono nell'app, gli esiti pubblicati
 /// sul sito si aprono nel browser.
 struct DocumentsView: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.openURL) private var openURL
-    @State private var opening: String?
-    @State private var preview: URL?
-    @State private var error: String?
+    @Environment(AppState.self) var state
+    @Environment(\.openURL) var openURL
+    @State var opening: String?
+    @State var preview: URL?
+    @State var error: String?
 
     var body: some View {
         let documents = state.snapshot.documents
@@ -18,7 +17,7 @@ struct DocumentsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 PageHeader(title: "Pagelle")
                 if documents.isEmpty && reports.isEmpty {
-                    ContentUnavailableView("Nessuna pagella", systemImage: "doc.text",
+                    ChalkEmptyState("Nessuna pagella", systemImage: "doc.text",
                                            description: Text("Compariranno qui dopo gli scrutini."))
                         .padding(.top, 40)
                 }
@@ -35,11 +34,11 @@ struct DocumentsView: View {
                 }
             }
             .pagePadding()
-            .frame(maxWidth: 900, alignment: .leading)
+            .chalkReadableWidth(900)
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Pagelle")
-        .quickLookPreview($preview)
+        .chalkQuickLook($preview)
         .alert("Impossibile aprire il documento", isPresented: .constant(error != nil)) {
             Button("OK") { error = nil }
         } message: {
@@ -51,16 +50,16 @@ struct DocumentsView: View {
         Button(action: action) {
             Card(padding: 14) {
                 HStack(spacing: 14) {
-                    Image(systemName: symbol)
+                    chalkIcon(symbol)
                         .font(.title2)
                         .foregroundStyle(Palette.event)
                         .frame(width: 32)
                     Text(title).font(.headline).foregroundStyle(.primary).multilineTextAlignment(.leading)
                     Spacer(minLength: 8)
                     if busy {
-                        ProgressView().controlSize(.small)
+                        ProgressView().chalkControlSize(.small)
                     } else {
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                        chalkIcon("chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.tertiary)
                     }
                 }
             }
@@ -78,8 +77,9 @@ struct DocumentsView: View {
             defer { opening = nil }
             do {
                 let data = try await state.client.file(of: document)
-                let name = document.title.replacingOccurrences(of: "/", with: "-")
-                let url = FileManager.default.temporaryDirectory.appending(path: "\(name).pdf")
+                try AttachmentFile.validate(data)
+                let name = AttachmentFile.name(document.title, fallback: "documento", data: data)
+                let url = FileManager.default.temporaryDirectory.appending(path: name)
                 try data.write(to: url)
                 #if os(macOS)
                 NSWorkspace.shared.open(url)
@@ -93,7 +93,7 @@ struct DocumentsView: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { DocumentsView() }.previewEnvironment(section: .documents)
 }

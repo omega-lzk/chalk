@@ -2,13 +2,13 @@ import ClasseVivaKit
 import SwiftUI
 
 struct RootView: View {
-    @Environment(AppState.self) private var state
+    @Environment(AppState.self) var state
 
     var body: some View {
         Group {
             switch state.phase {
             case .launching:
-                ProgressView().controlSize(.large)
+                ProgressView().chalkControlSize(.large)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .loggedOut:
                 LoginView()
@@ -25,7 +25,7 @@ struct RootView: View {
 }
 
 struct MainView: View {
-    @Environment(AppState.self) private var state
+    @Environment(AppState.self) var state
 
     var body: some View {
         content
@@ -55,7 +55,7 @@ struct MainView: View {
                 }
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
-            .safeAreaInset(edge: .bottom) { SidebarFooter() }
+            .chalkBottomInset { SidebarFooter() }
         } detail: {
             NavigationStack {
                 detail
@@ -67,12 +67,12 @@ struct MainView: View {
                         Task { await state.refresh() }
                     } label: {
                         if state.isRefreshing {
-                            ProgressView().controlSize(.small)
+                            ProgressView().chalkControlSize(.small)
                         } else {
-                            Label("Aggiorna", systemImage: "arrow.clockwise")
+                            chalkLabel("Aggiorna", "arrow.clockwise")
                         }
                     }
-                    .help("Aggiorna da ClasseViva e sincronizza il Calendario (⌘R)")
+                    .chalkHelp("Aggiorna da ClasseViva e sincronizza il Calendario (⌘R)")
                 }
             }
         }
@@ -81,16 +81,98 @@ struct MainView: View {
     @ViewBuilder private var detail: some View {
         SectionView(section: state.section)
     }
+    #elseif os(Android)
+    // Android: barra Material in basso con le stesse schede dell'iPhone; "Altro" raccoglie il resto.
+    private static let bannerEdge = Edge.top
+    @Environment(UpdateModel.self) var updates: UpdateModel?
+    @State var showSettings = false
+    @State var phoneTab: PhoneTab = .section(.tomorrow)
+    @State var morePath: [AppSection] = []
+
+    enum PhoneTab: Hashable {
+        case section(AppSection)
+        case more
+    }
+
+    private static let phoneSections: [AppSection] = [.tomorrow, .agenda, .homework, .grades]
+    private static let moreSections = AppSection.allCases.filter { !phoneSections.contains($0) }
+
+    @ViewBuilder private var content: some View {
+        TabView(selection: $phoneTab) {
+            ForEach(Self.phoneSections) { section in
+                stack { SectionView(section: section) }
+                    .tabItem { section.label(focus: state.focusDay) }
+                    .tag(PhoneTab.section(section))
+            }
+            moreStack
+                .tabItem { chalkLabel("Altro", "ellipsis") }
+                .tag(PhoneTab.more)
+        }
+        .onChange(of: state.section, initial: true) { _, section in
+            if Self.phoneSections.contains(section) {
+                phoneTab = .section(section)
+            } else {
+                phoneTab = .more
+                morePath = [section]
+            }
+        }
+        .onChange(of: phoneTab) { _, tab in
+            if case .section(let section) = tab { state.section = section }
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsView()
+        }
+    }
+
+    private var moreStack: some View {
+        NavigationStack(path: $morePath) {
+            List {
+                ForEach(Self.moreSections) { section in
+                    NavigationLink(value: section) {
+                        section.label
+                    }
+                }
+                Section {
+                    Button { showSettings = true } label: {
+                        chalkLabel("Impostazioni", "gearshape")
+                    }
+                }
+            }
+            .navigationTitle("Altro")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: AppSection.self) { section in
+                SectionView(section: section)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+        }
+    }
+
+    private func stack(@ViewBuilder _ content: () -> some View) -> some View {
+        NavigationStack {
+            content()
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { Task { await state.refresh() } } label: { chalkLabel("Aggiorna", "arrow.clockwise") }
+                            .disabled(state.isRefreshing)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showSettings = true } label: { chalkLabel("Impostazioni", "gearshape") }
+                    }
+                }
+        }
+        .refreshable { await state.refresh() }
+    }
     #else
     /// In basso c'è la barra delle schede.
     private static let bannerEdge = Edge.top
-    @Environment(\.isCompact) private var isCompact
-    @Environment(UpdateModel.self) private var updates: UpdateModel?
-    @State private var showSettings = false
-    @State private var phoneTab: PhoneTab = .section(.tomorrow)
-    @State private var morePath: [AppSection] = []
+    @Environment(\.isCompact) var isCompact
+    @Environment(UpdateModel.self) var updates: UpdateModel?
+    @State var showSettings = false
+    @State var phoneTab: PhoneTab = .section(.tomorrow)
+    @State var morePath: [AppSection] = []
 
-    private enum PhoneTab: Hashable {
+    enum PhoneTab: Hashable {
         case section(AppSection)
         case more
     }
@@ -202,7 +284,7 @@ struct MainView: View {
     }
 }
 
-private struct SectionView: View {
+struct SectionView: View {
     let section: AppSection
 
     var body: some View {
@@ -227,21 +309,21 @@ private extension Binding where Value == AppSection? {
     }
 }
 
-private struct SidebarFooter: View {
-    @Environment(AppState.self) private var state
+struct SidebarFooter: View {
+    @Environment(AppState.self) var state
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let report = state.lastSyncReport {
-                Label(report.summary, systemImage: "calendar.badge.checkmark")
+                chalkLabel(report.summary, "calendar.badge.checkmark")
                     .foregroundStyle(.secondary)
             } else if state.calendarError != nil {
-                Label("Calendario non sincronizzato", systemImage: "calendar.badge.exclamationmark")
+                chalkLabel("Calendario non sincronizzato", "calendar.badge.exclamationmark")
                     .foregroundStyle(Palette.warning)
             }
             if let updated = state.snapshot.updatedAt {
                 Text("Aggiornato \(updated.formatted(.relative(presentation: .named).locale(Fmt.locale)))")
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Palette.tertiary)
             }
         }
         .font(.caption)
@@ -261,25 +343,25 @@ private extension View {
 }
 #endif
 
-private struct ErrorBanner: View {
+struct ErrorBanner: View {
     let message: String
     let dismiss: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
+            chalkIcon("exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
             Text(message).font(.callout)
-            Button("Chiudi", systemImage: "xmark", action: dismiss)
+            chalkButton("Chiudi", "xmark", action: dismiss)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .glassEffect(.regular, in: .capsule)
+        .chalkGlassCapsule()
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview("App") {
     RootView().previewEnvironment()
 }

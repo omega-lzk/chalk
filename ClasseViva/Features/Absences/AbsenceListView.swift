@@ -1,4 +1,4 @@
-#if os(iOS)
+#if os(iOS) || os(Android)
 import ClasseVivaKit
 import SwiftUI
 
@@ -7,14 +7,14 @@ import SwiftUI
 struct AbsenceListView: View {
     let kinds: [Absence.Kind]
     let title: String
-    @Environment(AppState.self) private var state
-    @State private var justifying: Absence?
+    @Environment(AppState.self) var state
+    @State var justifying: Absence?
 
     var body: some View {
         let items = state.snapshot.absences.filter { kinds.contains($0.kind) }
         ScrollView {
             if items.isEmpty {
-                ContentUnavailableView("Nessun evento", systemImage: "hand.thumbsup")
+                ChalkEmptyState("Nessun evento", systemImage: "hand.thumbsup")
                     .padding(.top, 40)
             } else {
                 Card(padding: 6) {

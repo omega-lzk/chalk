@@ -41,7 +41,7 @@ public enum TimetableSource {
     }
 
     private static var directory: URL {
-        let dir = URL.applicationSupportDirectory.appending(path: "ClasseViva/timetable", directoryHint: .isDirectory)
+        let dir = URL.chalkApplicationSupport.appending(path: "ClasseViva/timetable", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

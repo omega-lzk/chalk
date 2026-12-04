@@ -1,3 +1,6 @@
+#if canImport(QuickLook)
+import QuickLook
+#endif
 import ClasseVivaKit
 import SwiftUI
 
@@ -11,6 +14,9 @@ extension Color {
         let d = Color(red: dark.0, green: dark.1, blue: dark.2)
         #if os(iOS)
         self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(d) : UIColor(l) })
+        #elseif os(Android)
+        // Su Android, per ora, solo la variante scura (il tema principale).
+        self = d
         #else
         self.init(nsColor: NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(d) : NSColor(l)
@@ -77,14 +83,14 @@ extension Image {
 }
 
 extension AppSection {
-    var icon: Image { .symbol(symbol) }
+    var icon: ChalkIconView { chalkIcon(symbol) }
 
     /// Etichetta per barra laterale, schede e menu: stesso tipo per tutti, così le barre di sistema la riconoscono.
-    var label: Label<Text, Image> { Label { Text(title) } icon: { icon } }
+    var label: Label<Text, ChalkIconView> { Label { Text(title) } icon: { icon } }
 
     /// Come `label`, ma su iPhone e iPad la prima sezione dice "Oggi" o "Domani".
-    func label(focus: FocusDay) -> Label<Text, Image> {
-        Label { Text(title(focus: focus)) } icon: { Image.symbol(symbol(focus: focus)) }
+    func label(focus: FocusDay) -> Label<Text, ChalkIconView> {
+        Label { Text(title(focus: focus)) } icon: { chalkIcon(symbol(focus: focus)) }
     }
 }
 
@@ -170,16 +176,25 @@ extension String {
 extension EnvironmentValues {
     /// Larghezza stretta (iPhone, iPad affiancato): colonne impilate e riquadri su due righe.
     /// Su Mac è sempre falso.
-    @Entry var isCompact = false
+    var isCompact: Bool {
+        get { self[IsCompactKey.self] }
+        set { self[IsCompactKey.self] = newValue }
+    }
+}
+
+private struct IsCompactKey: EnvironmentKey {
+    static let defaultValue = false
 }
 
 /// Imposta `isCompact` dalla size class orizzontale; su Mac non fa nulla.
 struct CompactLayoutReader: ViewModifier {
     #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.horizontalSizeClass) var sizeClass
     func body(content: Content) -> some View {
         content.environment(\.isCompact, sizeClass == .compact)
     }
+    #elseif os(Android)
+    func body(content: Content) -> some View { content.environment(\.isCompact, true) }
     #else
     func body(content: Content) -> some View { content }
     #endif
@@ -190,6 +205,8 @@ enum Clipboard {
         #if os(macOS)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+        #elseif os(Android)
+        UIPasteboard.general.string = text
         #else
         UIPasteboard.general.string = text
         #endif
@@ -198,7 +215,7 @@ enum Clipboard {
 
 /// Margini della pagina: ampi su Mac e iPad, più stretti su iPhone.
 struct PagePadding: ViewModifier {
-    @Environment(\.isCompact) private var isCompact
+    @Environment(\.isCompact) var isCompact
     func body(content: Content) -> some View {
         content.padding(isCompact ? 16 : 28)
     }
@@ -211,7 +228,7 @@ extension View {
     /// vetro fondeva i riquadri vicini e in modalità scura ne copriva il testo.
     func tileBackground() -> some View {
         background(.background.secondary, in: .rect(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.separator.opacity(0.6), lineWidth: 0.5))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).chalkSeparatorBorder())
     }
 
     /// Codici, email e Client ID: niente maiuscola automatica né correttore.
@@ -228,15 +245,20 @@ extension View {
 struct TileRow<Content: View>: View {
     var spacing: CGFloat = 12
     @ViewBuilder var content: Content
-    @Environment(\.isCompact) private var isCompact
+    @Environment(\.isCompact) var isCompact
 
     var body: some View {
+        #if os(Android)
+        // Una colonna: la griglia pigra dentro la pagina che scorre non si può misurare su Android.
+        VStack(spacing: spacing) { content }
+        #else
         if isCompact {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: spacing), GridItem(.flexible(), spacing: spacing)],
                       spacing: spacing) { content }
         } else {
             HStack(spacing: spacing) { content }
         }
+        #endif
     }
 }
 
@@ -253,17 +275,22 @@ struct Card<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(.background.secondary)
+                    .fill(Palette.surface)
                     .overlay {
                         if let tint {
+                            #if os(Android)
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .fill(tint.opacity(0.08) as Color)
+                            #else
                             RoundedRectangle(cornerRadius: 20, style: .continuous)
                                 .fill(tint.gradient.opacity(0.08))
+                            #endif
                         }
                     }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(.separator.opacity(0.6), lineWidth: 0.5)
+                    .chalkSeparatorBorder()
             }
     }
 }
@@ -276,7 +303,7 @@ struct CardHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image.symbol(symbol)
+            chalkIcon(symbol)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
@@ -284,7 +311,7 @@ struct CardHeader: View {
             Text(title).font(.headline)
             Spacer()
             if let trailing {
-                Text(trailing).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                Text(trailing).font(.subheadline).foregroundStyle(.secondary).chalkMonospacedDigit()
             }
         }
     }
@@ -328,14 +355,14 @@ struct GradeRing: View {
                     .rotationEffect(.degrees(-90))
             }
             Text(rounded.map(Fmt.halfGrade) ?? "–")
-                .font(.system(size: size * 0.34, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(rounded == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(color))
+                .font(.system(size: size * 0.34, weight: .bold, design: .rounded).chalkMonospacedDigit())
+                .foregroundStyle(rounded == nil ? Palette.tertiary : AnyShapeStyle(color))
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
                 .padding(line)
         }
         .frame(width: size, height: size)
-        .accessibilityElement(children: .ignore)
+        .chalkIgnoreChildren()
         .accessibilityLabel(rounded.map { "Media \(Fmt.halfGrade($0))" } ?? "Nessun voto")
     }
 }
@@ -401,7 +428,7 @@ struct AnnotationRow: View {
             RoundedRectangle(cornerRadius: 2).fill(tint.gradient).frame(width: 4)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    Image(systemName: event.category.symbol).font(.caption).foregroundStyle(event.category.tint)
+                    chalkIcon(event.category.symbol).font(.caption).foregroundStyle(event.category.tint)
                     Text(subject ?? event.category.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(subject == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(tint))
@@ -413,22 +440,22 @@ struct AnnotationRow: View {
                     if showDate, let begin = event.begin {
                         Text(Fmt.relativeDay(begin)).font(.caption).foregroundStyle(.secondary)
                     } else if event.hasTime, let begin = event.begin {
-                        Text(Fmt.time(begin)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text(Fmt.time(begin)).font(Font.caption.chalkMonospacedDigit()).foregroundStyle(.secondary)
                     }
                 }
                 Text(event.text)
                     .font(.body)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .chalkSelectable()
+                    .chalkWrapText()
                 if let teacher = event.teacherName {
-                    Label(teacher, systemImage: "person.fill")
+                    chalkLabel(teacher, "person.fill")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .chalkWrapText()
                 }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .chalkWrapText()
     }
 }
 
@@ -451,10 +478,10 @@ extension ClassroomTask {
 
 /// Un compito di Classroom: materia, titolo, scadenza, stato e link.
 struct ClassroomTaskRow: View {
-    @Environment(AppState.self) private var state
+    @Environment(AppState.self) var state
     let task: ClassroomTask
     var showDate = false
-    @State private var expanded = false
+    @State var expanded = false
 
     var body: some View {
         let done = state.isDone(task)
@@ -470,33 +497,33 @@ struct ClassroomTaskRow: View {
                     if showDate, let due = task.due {
                         Text(Fmt.relativeDay(due)).font(.caption).foregroundStyle(.secondary)
                     } else if task.hasDueTime, let due = task.due {
-                        Label(Fmt.time(due), systemImage: "clock").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        chalkLabel(Fmt.time(due), "clock").font(Font.caption.chalkMonospacedDigit()).foregroundStyle(.secondary)
                     }
                 }
                 Text(task.title)
                     .font(.body.weight(.medium))
                     .strikethrough(done && !task.isDone)
                     .foregroundStyle(done ? .secondary : .primary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .chalkWrapText()
                 if let details = task.details, !details.isEmpty {
                     Text(details)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(expanded ? nil : 2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                        .chalkWrapText()
+                        .chalkSelectable()
                         .onTapGesture { withAnimation(.smooth(duration: 0.2)) { expanded.toggle() } }
                 }
                 HStack(spacing: 10) {
-                    Text(task.courseName).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+                    Text(task.courseName).font(.caption).foregroundStyle(Palette.tertiary).lineLimit(1)
                     if let link = task.link {
-                        Link(destination: link) { Label("Apri in Classroom", systemImage: "arrow.up.right.square") }
+                        Link(destination: link) { chalkLabel("Apri in Classroom", "arrow.up.right.square") }
                             .font(.caption)
                     }
                 }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .chalkWrapText()
     }
 }
 
@@ -506,13 +533,13 @@ struct DoneToggle: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+            chalkIcon(isOn ? "checkmark.circle.fill" : "circle")
                 .font(.title3)
-                .foregroundStyle(isOn ? AnyShapeStyle(Palette.positive) : AnyShapeStyle(.tertiary))
-                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(isOn ? AnyShapeStyle(Palette.positive) : Palette.tertiary)
+                .chalkSymbolReplace()
         }
         .buttonStyle(.plain)
-        .help(isOn ? "Segna come da fare" : "Segna come fatto")
+        .chalkHelp(isOn ? "Segna come da fare" : "Segna come fatto")
     }
 }
 
@@ -522,7 +549,7 @@ struct EmptyHint: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol)
+            chalkIcon(symbol)
             Text(text)
         }
         .font(.subheadline)
@@ -538,7 +565,7 @@ struct PageHeader<Accessory: View>: View {
     let title: String
     var subtitle: String?
     @ViewBuilder var accessory: Accessory
-    @Environment(\.isCompact) private var isCompact
+    @Environment(\.isCompact) var isCompact
 
     var body: some View {
         if isCompact {
@@ -597,3 +624,390 @@ extension View {
     }
 }
 #endif
+
+// MARK: - Compatibilità con Android (Skip): su Apple chiamano le API di sempre
+
+extension Palette {
+    static func separator(_ opacity: Double) -> AnyShapeStyle {
+        #if os(Android)
+        AnyShapeStyle(Color.gray.opacity(opacity * 0.6))
+        #else
+        AnyShapeStyle(.separator.opacity(opacity))
+        #endif
+    }
+
+    /// Fondo delle carte: `.background.secondary` su Apple; su Android, dove quel colore esce chiaro, un grigio scuro fisso.
+    static var surface: AnyShapeStyle {
+        #if os(Android)
+        AnyShapeStyle(Color(red: 0.11, green: 0.11, blue: 0.13))
+        #else
+        AnyShapeStyle(.background.secondary)
+        #endif
+    }
+
+    static var quaternary: AnyShapeStyle {
+        #if os(Android)
+        AnyShapeStyle(Color.gray.opacity(0.5))
+        #else
+        AnyShapeStyle(.quaternary)
+        #endif
+    }
+
+    static var tertiary: AnyShapeStyle {
+        #if os(Android)
+        AnyShapeStyle(Color.gray)
+        #else
+        AnyShapeStyle(.tertiary)
+        #endif
+    }
+}
+
+extension Font {
+    /// Cifre a larghezza fissa (su Android per ora normali).
+    func chalkMonospacedDigit() -> Font {
+        #if os(Android)
+        self
+        #else
+        monospacedDigit()
+        #endif
+    }
+}
+
+extension Text {
+    func chalkMonospacedDigit() -> Text {
+        #if os(Android)
+        self
+        #else
+        monospacedDigit()
+        #endif
+    }
+}
+
+extension View {
+    func chalkIgnoreChildren() -> some View {
+        #if os(Android)
+        self
+        #else
+        accessibilityElement(children: .ignore)
+        #endif
+    }
+
+    func chalkSelectable() -> some View {
+        #if os(Android)
+        self
+        #else
+        textSelection(.enabled)
+        #endif
+    }
+
+    func chalkSymbolReplace() -> some View {
+        #if os(Android)
+        self
+        #else
+        contentTransition(.symbolEffect(.replace))
+        #endif
+    }
+
+    func chalkHelp(_ text: String) -> some View {
+        #if os(Android)
+        self
+        #else
+        help(text)
+        #endif
+    }
+}
+
+extension InsettableShape {
+    /// Il bordo sottile con il colore dei separatori di sistema.
+    func chalkSeparatorBorder() -> some View {
+        #if os(Android)
+        strokeBorder(Color.gray.opacity(0.3), lineWidth: 0.5)
+        #else
+        strokeBorder(.separator.opacity(0.6), lineWidth: 0.5)
+        #endif
+    }
+}
+
+extension View {
+    /// Vetro liquido su Apple; su Android un riquadro tinta unita.
+    func chalkGlass(cornerRadius: CGFloat, tint: Color? = nil) -> some View {
+        #if os(Android)
+        background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill((tint ?? Color.white).opacity(0.14)))
+        #else
+        glassEffect(tint.map { Glass.regular.tint($0) } ?? Glass.regular, in: .rect(cornerRadius: cornerRadius))
+        #endif
+    }
+
+    func chalkProminentButton() -> some View {
+        #if os(Android)
+        buttonStyle(.borderedProminent)
+        #else
+        buttonStyle(.glassProminent)
+        #endif
+    }
+
+    func chalkDefaultAction() -> some View {
+        #if os(Android)
+        self
+        #else
+        keyboardShortcut(.defaultAction)
+        #endif
+    }
+
+    func chalkBounceBasedOnSize() -> some View {
+        #if os(Android)
+        self
+        #else
+        scrollBounceBehavior(.basedOnSize)
+        #endif
+    }
+
+    func chalkControlSize(_ size: ControlSize) -> some View {
+        #if os(Android)
+        self
+        #else
+        controlSize(size)
+        #endif
+    }
+
+    /// Anteprima del file (QuickLook su Apple); su Android si apre in un visualizzatore esterno, nella fase 2 del piano.
+    func chalkQuickLook(_ url: Binding<URL?>) -> some View {
+        #if os(Android)
+        androidDocumentPreview(self, url)
+        #else
+        quickLookPreview(url)
+        #endif
+    }
+
+    func chalkGlassButton() -> some View {
+        #if os(Android)
+        buttonStyle(.bordered)
+        #else
+        buttonStyle(.glass)
+        #endif
+    }
+
+    /// Tutta l'area (anche i vuoti) risponde al tocco.
+    func chalkTapArea() -> some View {
+        #if os(Android)
+        self
+        #else
+        contentShape(.rect)
+        #endif
+    }
+
+    func chalkAccessibilityLabel(_ label: String) -> some View {
+        #if os(Android)
+        self
+        #else
+        accessibilityLabel(label)
+        #endif
+    }
+}
+
+/// Stato vuoto: `ContentUnavailableView` su Apple, un titolo con icona e testo su Android.
+struct ChalkEmptyState: View {
+    let title: String
+    let systemImage: String
+    var description: Text?
+    var searchText: String?
+
+    init(_ title: String, systemImage: String, description: Text? = nil) {
+        self.title = title
+        self.systemImage = systemImage
+        self.description = description
+    }
+
+    private init(searchText: String) {
+        self.title = "Nessun risultato"
+        self.systemImage = "magnifyingglass"
+        self.searchText = searchText
+    }
+
+    static func search(text: String) -> ChalkEmptyState { ChalkEmptyState(searchText: text) }
+
+    var body: some View {
+        #if os(Android)
+        VStack(spacing: 8) {
+            chalkIcon(systemImage).font(.largeTitle).foregroundStyle(.secondary)
+            Text(title).font(.title3.weight(.semibold))
+            if let searchText {
+                Text("Nessun risultato per «\(searchText)».").foregroundStyle(.secondary)
+            } else if let description {
+                description.foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        #else
+        if let searchText {
+            ContentUnavailableView.search(text: searchText)
+        } else {
+            ContentUnavailableView(title, systemImage: systemImage, description: description)
+        }
+        #endif
+    }
+}
+
+/// Verticale (a sinistra) o orizzontale a seconda dello spazio: `AnyLayout` su Apple, un `if` su Android.
+struct ChalkAdaptiveStack<Content: View>: View {
+    let vertical: Bool
+    var verticalSpacing: CGFloat = 8
+    var horizontalSpacing: CGFloat = 8
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        #if os(Android)
+        if vertical {
+            VStack(alignment: .leading, spacing: verticalSpacing) { content }
+        } else {
+            HStack(spacing: horizontalSpacing) { content }
+        }
+        #else
+        let layout = vertical ? AnyLayout(VStackLayout(alignment: .leading, spacing: verticalSpacing))
+                              : AnyLayout(HStackLayout(spacing: horizontalSpacing))
+        layout { content }
+        #endif
+    }
+}
+
+extension View {
+    func chalkOnHover(_ action: @escaping (Bool) -> Void) -> some View {
+        #if os(Android)
+        self
+        #else
+        onHover(perform: action)
+        #endif
+    }
+}
+
+/// `GlassEffectContainer` su Apple; su Android il contenuto passa com'è.
+struct ChalkGlassContainer<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        #if os(Android)
+        content
+        #else
+        GlassEffectContainer { content }
+        #endif
+    }
+}
+
+extension View {
+    func chalkHideMenuIndicator() -> some View {
+        #if os(Android)
+        self
+        #else
+        menuIndicator(.hidden)
+        #endif
+    }
+
+    func chalkNumericTransition() -> some View {
+        #if os(Android)
+        self
+        #else
+        contentTransition(.numericText())
+        #endif
+    }
+
+    /// Contenuto fisso in basso: `safeAreaInset` su Apple; su Android è sovrapposto al fondo.
+    func chalkBottomInset<Inset: View>(@ViewBuilder _ inset: () -> Inset) -> some View {
+        #if os(Android)
+        overlay(alignment: .bottom) { inset() }
+        #else
+        safeAreaInset(edge: .bottom) { inset() }
+        #endif
+    }
+}
+
+extension InsettableShape {
+    /// Bordo sottile di un colore con una certa opacità.
+    func chalkBorder(_ color: Color, opacity: Double, lineWidth: CGFloat = 0.5) -> some View {
+        strokeBorder(color.opacity(opacity), lineWidth: lineWidth)
+    }
+
+    func chalkDashedBorder(_ color: Color, opacity: Double) -> some View {
+        strokeBorder(color.opacity(opacity), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+    }
+}
+
+extension View {
+    func chalkGroupedForm() -> some View {
+        #if os(Android)
+        self
+        #else
+        formStyle(.grouped)
+        #endif
+    }
+
+    func chalkGlassCapsule() -> some View {
+        #if os(Android)
+        background(Capsule().fill(Color.white.opacity(0.14)))
+        #else
+        glassEffect(.regular, in: .capsule)
+        #endif
+    }
+}
+
+extension View {
+    /// Il testo va a capo e l'altezza segue il contenuto (`fixedSize` verticale su Apple; su Android è già così).
+    func chalkWrapText() -> some View {
+        #if os(Android)
+        self
+        #else
+        fixedSize(horizontal: false, vertical: true)
+        #endif
+    }
+}
+
+/// `Label(titolo, systemImage:)` che passa da `Image.symbol`: su Android usa le icone Material dove Skip non ha il simbolo.
+func chalkLabel(_ title: String, _ symbol: String) -> Label<Text, ChalkIconView> {
+    Label { Text(title) } icon: { chalkIcon(symbol) }
+}
+
+/// `Button(titolo, systemImage:, role:, action:)` che passa da `Image.symbol`.
+func chalkButton(_ title: String, _ symbol: String, role: ButtonRole? = nil, action: @escaping () -> Void) -> some View {
+    Button(role: role, action: action) { chalkLabel(title, symbol) }
+}
+
+#if os(Android)
+/// Su Android l'icona è una vista di misura fissa: le immagini degli asset non seguono il font come i simboli SF.
+/// Usa l'icona Material tra le risorse (scripts/android-icons.py) o, se manca, il simbolo di Skip.
+struct ChalkIcon: View {
+    let name: String
+    var size: CGFloat = 22
+
+    var body: some View {
+        if AndroidIcons.names.contains(name) {
+            Image("sf_" + name.replacingOccurrences(of: ".", with: "_"), bundle: .module)
+                .resizable()
+                .renderingMode(.template)
+                .scaledToFit()
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: name)
+                .frame(width: size, height: size)
+        }
+    }
+}
+
+typealias ChalkIconView = ChalkIcon
+
+func chalkIcon(_ name: String) -> ChalkIcon { ChalkIcon(name: name) }
+#else
+typealias ChalkIconView = Image
+
+func chalkIcon(_ name: String) -> Image { Image.symbol(name) }
+#endif
+
+extension View {
+    /// Colonna di lettura larga al massimo `width` su schermi grandi; su Android (telefono) occupa tutta la larghezza.
+    func chalkReadableWidth(_ width: CGFloat) -> some View {
+        #if os(Android)
+        self
+        #else
+        frame(maxWidth: width, alignment: .leading)
+        #endif
+    }
+}

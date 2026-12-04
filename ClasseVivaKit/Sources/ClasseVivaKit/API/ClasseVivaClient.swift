@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public enum ClasseVivaError: LocalizedError, Equatable, Sendable {
     case notLoggedIn
@@ -165,7 +168,7 @@ public actor ClasseVivaClient {
     /// dell'app, per studiare il formato reale dei dati. Spento di default.
     private static let dumpDirectory: URL? = {
         guard ProcessInfo.processInfo.environment["CLASSEVIVA_DUMP"] != nil else { return nil }
-        let dir = URL.cachesDirectory.appending(path: "ClasseViva/raw", directoryHint: .isDirectory)
+        let dir = URL.chalkCaches.appending(path: "ClasseViva/raw", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }()

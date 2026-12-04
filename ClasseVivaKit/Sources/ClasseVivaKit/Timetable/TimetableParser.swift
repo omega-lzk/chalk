@@ -65,7 +65,16 @@ public enum TimetableParser {
         }
         return TimetableDocument(pages: pages)
     }
+    #else
+    /// Dove non c'è PDFKit (Android) si usa il lettore in Swift puro.
+    public static func read(url: URL) throws -> TimetableDocument { try readPortable(url: url) }
     #endif
+
+    /// Lettore in Swift puro (`PortablePDF`): lo stesso su ogni piattaforma; su Apple resta come confronto per PDFKit.
+    public static func readPortable(url: URL) throws -> TimetableDocument {
+        guard let data = try? Data(contentsOf: url), let pages = try? PortablePDF.pages(of: data) else { throw ParseError.unreadable }
+        return TimetableDocument(pages: pages)
+    }
 }
 
 /// Esito della ricerca della classe in un PDF d'orario.
@@ -150,31 +159,45 @@ struct TextRun: Sendable {
     /// Frammenti attaccati sulla stessa riga ("B", "_", "20") vengono riuniti.
     static func extract(from page: PDFPage) -> [TextRun] {
         guard let all = page.selection(for: page.bounds(for: .mediaBox)) else { return [] }
-        var pieces = all.selectionsByLine().compactMap { line -> TextRun? in
+        let pieces = all.selectionsByLine().compactMap { line -> TextRun? in
             let text = (line.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let rect = line.bounds(for: page)
             guard !text.isEmpty, !rect.isEmpty else { return nil }
             return TextRun(text: text, rect: rect)
         }
-        // Alcuni testi (es. il titolo) sono disegnati due volte.
+        return normalize(pieces)
+    }
+    #endif
+
+    /// Dall'alto in basso e da sinistra a destra.
+    static func order(_ runs: [TextRun]) -> [TextRun] {
+        runs.sorted { abs($0.midY - $1.midY) > 1 ? $0.midY > $1.midY : $0.rect.minX < $1.rect.minX }
+    }
+
+    /// Toglie i testi disegnati due volte (es. il titolo), ordina dall'alto in basso e da sinistra a destra, e riunisce i
+    /// frammenti attaccati sulla stessa riga ("B", "_", "20" → "B_20").
+    /// `joinWords`: unisce anche pezzi separati da uno spazio (fino a `joinFactor` volte il corpo; 0,4 e 0,5 punti per mettere uno
+    /// spazio sono valori tarati su un orario vero, vedi `docs/tecnica/android-fase0.md`), come fa PDFKit; serve al lettore portabile,
+    /// che dà un pezzo per ogni operazione di testo.
+    static func normalize(_ input: [TextRun], joinWords: Bool = false, joinFactor: CGFloat = 0.4) -> [TextRun] {
         var seen = Set<String>()
-        pieces = pieces.filter { seen.insert("\($0.text)@\(Int($0.rect.minX)),\(Int($0.rect.minY))").inserted }
-        pieces.sort { abs($0.midY - $1.midY) > 1 ? $0.midY > $1.midY : $0.rect.minX < $1.rect.minX }
+        let pieces = order(input.filter { seen.insert("\($0.text)@\(Int($0.rect.minX)),\(Int($0.rect.minY))").inserted })
 
         var runs: [TextRun] = []
         for piece in pieces {
             if var last = runs.last, abs(last.midY - piece.midY) <= 1,
-               piece.rect.minX - last.rect.maxX < 1.5, piece.rect.minX >= last.rect.minX {
-                last.text += piece.text
+               piece.rect.minX - last.rect.maxX < (joinWords ? max(1.5, joinFactor * last.rect.height) : 1.5), piece.rect.minX >= last.rect.minX {
+                let spaced = joinWords && piece.rect.minX - last.rect.maxX > 0.5 && !last.text.hasSuffix(" ") && !piece.text.hasPrefix(" ")
+                last.text += spaced ? " " + piece.text : piece.text
                 last.rect = last.rect.union(piece.rect)
                 runs[runs.count - 1] = last
             } else {
                 runs.append(piece)
             }
         }
+        if joinWords { runs = runs.map { TextRun(text: $0.text.trimmingCharacters(in: .whitespacesAndNewlines), rect: $0.rect) } }
         return runs
     }
-    #endif
 }
 
 // MARK: - Griglia

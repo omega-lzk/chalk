@@ -45,12 +45,17 @@ public struct DiagnosticReport: Sendable, Equatable {
         /// Identificativo del modello da `uname` (sul simulatore quello del dispositivo simulato).
         public static func modelIdentifier() -> String {
             if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return simulated }
+            #if canImport(Darwin)
             var info = utsname()
             uname(&info)
             let machine = withUnsafeBytes(of: info.machine) { buffer in
                 String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self)
             }
             return machine.isEmpty ? "—" : machine
+            #else
+            // shortcut: su Android il modello (Build.MODEL) arriva con la fase 3 del piano.
+            return "—"
+            #endif
         }
 
         /// "26.1" o "26.1.2".
@@ -138,5 +143,47 @@ public struct DiagnosticReport: Sendable, Equatable {
             let days = seconds / 86_400
             return days == 1 ? "1 giorno fa" : "\(days) giorni fa"
         }
+    }
+}
+
+// MARK: - Segnalazione su GitHub
+
+/// Il modulo "Bug report" del repository già compilato. Niente server: la segnalazione la manda lo studente da GitHub.
+public struct IssueDraft: Sendable, Equatable {
+    public var url: URL
+    /// `false` quando il registro è troppo lungo per l'indirizzo: nel modulo c'è solo l'intestazione e il testo completo
+    /// va copiato negli appunti, da incollare nel campo Diagnostica.
+    public var includesFullReport: Bool
+}
+
+extension DiagnosticReport {
+    /// Il repository dove si aprono le segnalazioni.
+    public static let issueRepository = "omega-lzk/chalk"
+
+    /// L'indirizzo del modulo con "Cosa è successo?" (la nota), Dispositivo e Diagnostica già compilati. GitHub accetta indirizzi
+    /// fino a circa 8000 caratteri: oltre `maxURLLength` il registro resta fuori e si incolla dagli appunti.
+    public func issueDraft(note: String, repository: String = DiagnosticReport.issueRepository,
+                           maxURLLength: Int = 7000, now: Date = .now) -> IssueDraft {
+        let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        func url(diagnostica: String) -> URL {
+            var components = URLComponents(string: "https://github.com/\(repository)/issues/new")!
+            var query = [URLQueryItem(name: "template", value: "bug_report.yml")]
+            if !note.isEmpty { query.append(URLQueryItem(name: "cosa", value: note)) }
+            query.append(URLQueryItem(name: "dispositivo", value: device.kind))
+            query.append(URLQueryItem(name: "diagnostica", value: diagnostica))
+            components.queryItems = query
+            // `URLComponents` lascia passare "&", "+" e "#" dentro i valori: li codifico io.
+            components.percentEncodedQuery = query.map { item in
+                var allowed = CharacterSet.alphanumerics
+                allowed.insert(charactersIn: "-._~")
+                return item.name + "=" + (item.value ?? "").addingPercentEncoding(withAllowedCharacters: allowed)!
+            }.joined(separator: "&")
+            return components.url!
+        }
+        let full = url(diagnostica: text(now: now))
+        if full.absoluteString.count <= maxURLLength { return IssueDraft(url: full, includesFullReport: true) }
+        let header = text(now: now).components(separatedBy: "\n\nRegistro:").first ?? ""
+        let short = header + "\n\n(Il registro completo è negli appunti: incollalo qui sotto.)"
+        return IssueDraft(url: url(diagnostica: short), includesFullReport: false)
     }
 }

@@ -13,31 +13,50 @@ struct SettingsView: View {
         .scenePadding()
     }
     #else
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) var dismiss
 
     var body: some View {
         NavigationStack {
             List {
                 UpdateSection()
+                #if os(Android)
+                // Calendario, notifiche e login Google su Android arrivano con la fase 3 del piano.
                 NavigationLink {
                     CalendarSettings().navigationTitle("Calendario")
                 } label: {
-                    Label("Calendario", systemImage: "calendar")
+                    chalkLabel("Calendario", "calendar")
                 }
                 NavigationLink {
                     NotificationSettings().navigationTitle("Notifiche")
                 } label: {
-                    Label("Notifiche", systemImage: "bell")
+                    chalkLabel("Notifiche", "bell")
                 }
                 NavigationLink {
                     ClassroomSettings().navigationTitle("Classroom")
                 } label: {
-                    Label("Classroom", systemImage: "graduationcap")
+                    chalkLabel("Classroom", "graduationcap")
                 }
+                #else
+                NavigationLink {
+                    CalendarSettings().navigationTitle("Calendario")
+                } label: {
+                    chalkLabel("Calendario", "calendar")
+                }
+                NavigationLink {
+                    NotificationSettings().navigationTitle("Notifiche")
+                } label: {
+                    chalkLabel("Notifiche", "bell")
+                }
+                NavigationLink {
+                    ClassroomSettings().navigationTitle("Classroom")
+                } label: {
+                    chalkLabel("Classroom", "graduationcap")
+                }
+                #endif
                 NavigationLink {
                     AccountSettings().navigationTitle("Account")
                 } label: {
-                    Label("Account", systemImage: "person.crop.circle")
+                    chalkLabel("Account", "person.crop.circle")
                 }
                 SupportSection()
             }
@@ -54,7 +73,7 @@ struct SettingsView: View {
 
 /// Due pulsanti ai lati su Mac; su iOS righe separate, perché in un Form
 /// una riga con due pulsanti li attiverebbe entrambi.
-private struct ButtonRow<Leading: View, Trailing: View>: View {
+struct ButtonRow<Leading: View, Trailing: View>: View {
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
 
@@ -72,26 +91,28 @@ private struct ButtonRow<Leading: View, Trailing: View>: View {
     }
 }
 
-private struct CalendarSettings: View {
-    @Environment(AppState.self) private var state
-    @AppStorage(Prefs.calendarSyncEnabled) private var enabled = true
-    @AppStorage(Prefs.includeHomework) private var includeHomework = true
-    @AppStorage(Prefs.homeworkReminderHour) private var homeworkHour = 18
-    @AppStorage(Prefs.eventReminderMinutes) private var eventMinutes = 60
-    @AppStorage(Prefs.calendarSourceID) private var sourceID = ""
-    @State private var sources: [CalendarSourceOption] = []
-    @State private var confirmRemove = false
-    @Environment(\.openURL) private var openURL
+struct CalendarSettings: View {
+    @Environment(AppState.self) var state
+    @AppStorage(Prefs.calendarSyncEnabled) var enabled = true
+    @AppStorage(Prefs.includeHomework) var includeHomework = true
+    @AppStorage(Prefs.homeworkReminderHour) var homeworkHour = 18
+    @AppStorage(Prefs.eventReminderMinutes) var eventMinutes = 60
+    @AppStorage(Prefs.calendarSourceID) var sourceID = ""
+    @State var sources: [CalendarSourceOption] = []
+    @State var confirmRemove = false
+    @Environment(\.openURL) var openURL
     #if os(iOS)
-    @AppStorage(Prefs.calendarDestination) private var destination: CalendarDestination = .apple
+    @AppStorage(Prefs.calendarDestination) var destination: CalendarDestination = .apple
     /// Google scelto ma non ancora collegato: si mostra la scheda di accesso, il cambio vero si fa dopo.
-    @State private var wantsGoogle = false
+    @State var wantsGoogle = false
     /// Il posto scelto, in attesa della risposta a "Togliere i calendari Chalk dal posto precedente?".
-    @State private var pendingDestination: CalendarDestination?
+    @State var pendingDestination: CalendarDestination?
     #endif
 
     #if os(macOS)
     private static let privacySettingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"
+    #elseif os(Android)
+    private static let privacySettingsURL = UIApplication.openSettingsURLString
     #else
     private static let privacySettingsURL = "app-settings:" // UIApplication.openSettingsURLString
     #endif
@@ -114,13 +135,35 @@ private struct CalendarSettings: View {
         #endif
     }
 
+    private var isAndroid: Bool {
+        #if os(Android)
+        true
+        #else
+        false
+        #endif
+    }
+
+    private func grantAccess() async {
+        if await state.calendar.requestAccess() {
+            sources = await state.calendar.availableSources()
+            await state.syncCalendar()
+        } else if let url = URL(string: Self.privacySettingsURL) {
+            openURL(url)
+        }
+    }
+
     var body: some View {
         Form {
             Section {
                 Toggle("Sincronizza l'agenda con Calendario", isOn: $enabled)
                 if enabled && !usesGoogle && !state.calendar.hasAccess {
+                    #if os(Android)
+                    chalkLabel("Accesso al Calendario non concesso", "exclamationmark.triangle.fill")
+                        .foregroundStyle(Palette.warning)
+                    Button("Concedi accesso") { Task { await grantAccess() } }
+                    #else
                     HStack {
-                        Label("Accesso al Calendario non concesso", systemImage: "exclamationmark.triangle.fill")
+                        chalkLabel("Accesso al Calendario non concesso", "exclamationmark.triangle.fill")
                             .foregroundStyle(Palette.warning)
                         Spacer()
                         Button("Concedi…") {
@@ -134,6 +177,7 @@ private struct CalendarSettings: View {
                             }
                         }
                     }
+                    #endif
                 }
             } footer: {
                 #if os(iOS)
@@ -175,8 +219,9 @@ private struct CalendarSettings: View {
             }
             .disabled(!enabled)
 
-            Section(usesGoogle ? "Calendari" : "Account calendario") {
+            Section(usesGoogle || isAndroid ? "Calendari" : "Account calendario") {
                 // Con Google l'account è nella sezione "Dove salvare".
+                #if !os(Android) // su Android i calendari sono locali al telefono: non c'è nessun account da scegliere
                 if !usesGoogle {
                     Picker("Crea i calendari in", selection: $sourceID) {
                         Text("Automatico (iCloud se disponibile)").tag("")
@@ -185,6 +230,7 @@ private struct CalendarSettings: View {
                     Text("Vale per i calendari nuovi. Per spostarli, rimuovili e sincronizza di nuovo.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                #endif
                 ButtonRow {
                     Button("Sincronizza ora") { Task { await state.syncCalendar() } }
                 } trailing: {
@@ -193,7 +239,7 @@ private struct CalendarSettings: View {
             }
             .disabled(!enabled || !canSync)
         }
-        .formStyle(.grouped)
+        .chalkGroupedForm()
         .task { if state.calendar.hasAccess { sources = await state.calendar.availableSources() } }
         .onChange(of: enabled) { if enabled { Task { await state.syncCalendar() } } }
         .onChange(of: includeHomework) { Task { await state.syncCalendar() } }
@@ -285,26 +331,30 @@ private struct CalendarSettings: View {
     #endif
 }
 
-#if os(iOS)
-private struct NotificationSettings: View {
-    @Environment(AppState.self) private var state
-    @AppStorage(Prefs.notifyGrades) private var grades = true
-    @AppStorage(Prefs.notifyNotes) private var notes = true
-    @AppStorage(Prefs.notifyNotices) private var notices = true
-    @AppStorage(Prefs.notifyTests) private var tests = true
-    @State private var denied = false
-    @Environment(\.openURL) private var openURL
+#if os(iOS) || os(Android)
+struct NotificationSettings: View {
+    @Environment(AppState.self) var state
+    @AppStorage(Prefs.notifyGrades) var grades = true
+    @AppStorage(Prefs.notifyNotes) var notes = true
+    @AppStorage(Prefs.notifyNotices) var notices = true
+    @AppStorage(Prefs.notifyTests) var tests = true
+    @State var denied = false
+    @Environment(\.openURL) var openURL
 
     var body: some View {
         Form {
             if denied {
                 Section {
                     HStack {
-                        Label("Notifiche disattivate in Impostazioni", systemImage: "exclamationmark.triangle.fill")
+                        chalkLabel("Notifiche disattivate in Impostazioni", "exclamationmark.triangle.fill")
                             .foregroundStyle(Palette.warning)
                         Spacer()
                         Button("Apri") {
+                            #if os(Android)
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                            #else
                             if let url = URL(string: "app-settings:") { openURL(url) } // UIApplication.openSettingsURLString
+                            #endif
                         }
                     }
                 }
@@ -316,17 +366,17 @@ private struct NotificationSettings: View {
                 Toggle("Verifiche del giorno dopo", isOn: $tests)
             }
         }
-        .formStyle(.grouped)
+        .chalkGroupedForm()
         .task { denied = await LocalNotifications.isDenied() }
         .onChange(of: tests) { Task { await state.rescheduleTestReminders() } }
     }
 }
 #endif
 
-private struct ClassroomSettings: View {
-    @Environment(AppState.self) private var state
-    @AppStorage(Prefs.googleClientID) private var clientID = ""
-    @AppStorage(Prefs.googleClientSecret) private var clientSecret = ""
+struct ClassroomSettings: View {
+    @Environment(AppState.self) var state
+    @AppStorage(Prefs.googleClientID) var clientID = ""
+    @AppStorage(Prefs.googleClientSecret) var clientSecret = ""
 
     /// Client ID e secret non si cambiano mentre un accesso Google è in uso: il token è uno solo,
     /// per Classroom e (su iPhone e iPad) per il Calendario.
@@ -387,14 +437,14 @@ private struct ClassroomSettings: View {
                     .disabled(clientLocked)
             }
         }
-        .formStyle(.grouped)
+        .chalkGroupedForm()
     }
 }
 
-private struct AccountSettings: View {
-    @Environment(AppState.self) private var state
-    @State private var opensAtLogin = false
-    @State private var confirmLogout = false
+struct AccountSettings: View {
+    @Environment(AppState.self) var state
+    @State var opensAtLogin = false
+    @State var confirmLogout = false
 
     #if os(iOS)
     /// Classe dell'orario da scegliere (non trovata o ambigua) o già scelta a mano, con le classi del PDF note.
@@ -459,7 +509,7 @@ private struct AccountSettings: View {
                     .disabled(state.phase != .ready)
             }
         }
-        .formStyle(.grouped)
+        .chalkGroupedForm()
         #if os(macOS)
         .onAppear { opensAtLogin = state.opensAtLogin }
         #endif
@@ -472,9 +522,19 @@ private struct AccountSettings: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     SettingsView().previewEnvironment()
 }
 #endif
 
+#if os(Android)
+/// Segnaposto per le impostazioni che su Android non ci sono ancora.
+struct SettingUnavailable: View {
+    let feature: String
+
+    var body: some View {
+        ChalkEmptyState("\(feature): non ancora disponibile", systemImage: "questionmark.circle")
+    }
+}
+#endif

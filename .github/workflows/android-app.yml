@@ -1,0 +1,213 @@
+name: Android app
+
+# Prova per Android (docs/superpowers/plans/2026-12-02-android.md, task 3): l'app di prova in android/ si compila in
+# un APK su macOS (Skip richiede Xcode) e si avvia su un emulatore su Linux, da cui esce uno screenshot.
+# Parte da sola sui rami code/android-* (anche cambiando solo android/, ClasseVivaKit/ o il DesignSystem).
+on:
+  push:
+    branches: ["code/android-*"]
+    paths: ["android/**", "ClasseVivaKit/**", "ClasseViva/**", "scripts/link-android-sources.sh", ".github/workflows/android-app.yml"]
+  workflow_dispatch:
+    inputs:
+      pubblica:
+        description: "Allega l'APK firmato a una release su GitHub (serve il tag, es. b57)"
+        type: boolean
+        default: false
+      tag:
+        description: "Tag della release (es. b57): il numero di build dell'APK è quello del tag. Se non esiste, viene creata"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: I file condivisi hanno tutti il loro link
+        run: scripts/link-android-sources.sh --check
+
+      - name: Skip e SDK per Android
+        shell: bash
+        run: |
+          brew install skip
+          skip version
+          swiftly init --assume-yes --skip-install --quiet-shell-followup
+          skip android sdk install
+
+      - name: skip con l'architettura dell'emulatore
+        # Gradle chiama `skip android build --arch automatic`, che sul runner ARM compila solo arm64: l'emulatore su
+        # Linux è x86_64 e l'app andrebbe in crash (UnsatisfiedLinkError). Per la prova si sostituisce con x86_64.
+        shell: bash
+        run: |
+          REAL="$(command -v skip)"
+          mkdir -p "$RUNNER_TEMP/shim"
+          cat > "$RUNNER_TEMP/shim/skip" <<SHIM
+          #!/bin/bash
+          args=()
+          prev=""
+          for a in "\$@"; do
+            if [ "\$prev" = "--arch" ] && [ "\$a" = "automatic" ]; then a="x86_64"; fi
+            args+=("\$a")
+            prev="\$a"
+          done
+          exec "$REAL" "\${args[@]}"
+          SHIM
+          chmod +x "$RUNNER_TEMP/shim/skip"
+          echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
+
+      - name: Compila l'APK (debug)
+        shell: bash
+        working-directory: android
+        run: gradle -p Android assembleDebug -PchalkAbis=x86_64
+
+      - name: Dove sono gli APK
+        if: always()
+        shell: bash
+        run: find android -name '*.apk' -not -path '*/node_modules/*' | head
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: android/.build/Android/app/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  release:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip e SDK per Android
+        shell: bash
+        run: |
+          brew install skip
+          skip version
+          swiftly init --assume-yes --skip-install --quiet-shell-followup
+          skip android sdk install
+
+      - name: Chiave per la firma
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/chalk-release.keystore"
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=chalk\nkeyPassword=%s\n' \
+              "$RUNNER_TEMP/chalk-release.keystore" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/Android/app/keystore.properties
+            echo "FIRMA=release" >> "$GITHUB_ENV"
+          else
+            # Senza i secret: chiave di debug, buona per le prove ma non per la distribuzione.
+            mkdir -p ~/.android
+            "$(brew --prefix openjdk)/bin/keytool" -genkeypair -keystore ~/.android/debug.keystore -storepass android \
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "FIRMA=debug" >> "$GITHUB_ENV"
+          fi
+
+      - name: Numero di build (quello del tag se si pubblica, altrimenti il run)
+        shell: bash
+        working-directory: android
+        env:
+          TAG: ${{ inputs.tag }}
+          PUBBLICA: ${{ inputs.pubblica }}
+        run: |
+          BUILD="${{ github.run_number }}"
+          if [ "$PUBBLICA" = "true" ]; then
+            [[ "$TAG" =~ ^b[0-9]+$ ]] || { echo "Il tag deve essere come b57"; exit 1; }
+            [ "$FIRMA" = "release" ] || { echo "Per pubblicare servono i secret della chiave di firma"; exit 1; }
+            BUILD="${TAG#b}"
+          fi
+          sed -i '' "s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $BUILD/" Skip.env
+
+      - name: APK per i telefoni (arm64, ridotto)
+        shell: bash
+        working-directory: android
+        run: gradle -p Android assembleRelease
+
+      - name: La firma è quella attesa
+        if: env.FIRMA == 'release'
+        shell: bash
+        env:
+          ATTESA: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          APK=$(ls android/.build/Android/app/outputs/apk/release/*.apk | head -1)
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | tail -1)
+          [ -n "$APKSIGNER" ] || APKSIGNER=$(ls -d "$HOME"/.skiptools/android/sdk/build-tools/*/apksigner 2>/dev/null | tail -1)
+          FOUND=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          echo "Impronta del certificato: $FOUND"
+          if [ -n "$ATTESA" ] && [ "$(echo "$ATTESA" | tr -d ':' | tr 'A-F' 'a-f')" != "$FOUND" ]; then
+            echo "Impronta diversa da quella attesa (variabile ANDROID_CERT_SHA256)"; exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chalk-android-arm64
+          path: android/.build/Android/app/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Allega l'APK alla release
+        if: inputs.pubblica
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          APK=$(ls android/.build/Android/app/outputs/apk/release/*.apk | head -1)
+          cp "$APK" Chalk.apk
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" Chalk.apk --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" Chalk.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Chalk Android ($TAG)" --notes "Chalk per Android, build ${TAG#b}"
+          fi
+          echo "### APK allegato a $TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Chalk.apk" >> "$GITHUB_STEP_SUMMARY"
+
+  screens:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: apk
+
+      - name: KVM per l'emulatore
+        shell: bash
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Avvio sull'emulatore e screenshot
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb install -r apk/app-debug.apk
+            adb shell monkey -p me.massimoconte.chalk -c android.intent.category.LAUNCHER 1
+            sleep 20
+            adb exec-out screencap -p > probe.png
+            adb logcat -d -s AndroidRuntime:E DEBUG:F ChalkProbe:* > logcat.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screens
+          path: |
+            probe.png
+            logcat.txt
+          if-no-files-found: ignore

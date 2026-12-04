@@ -1,11 +1,15 @@
+#if canImport(AuthenticationServices)
 import AuthenticationServices
+#elseif os(Android)
+import SkipAuthenticationServices
+#endif
 import ClasseVivaKit
 import SwiftUI
 
 /// Compiti da Google Classroom: scadenze, stato della consegna, link al compito.
 struct HomeworkView: View {
-    @Environment(AppState.self) private var state
-    @State private var scope: Scope = .upcoming
+    @Environment(AppState.self) var state
+    @State var scope: Scope = .upcoming
 
     enum Scope: String, CaseIterable { case upcoming = "Da consegnare", done = "Consegnati", all = "Tutti" }
 
@@ -49,14 +53,14 @@ struct HomeworkView: View {
                     ClassroomSetupCard()
                 } else {
                     if let error = state.classroomError {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                        chalkLabel(error, "exclamationmark.triangle.fill")
                             .foregroundStyle(Palette.warning)
                     }
                     if scope == .upcoming, !state.missingTasks.isEmpty {
                         section(title: "Scaduti, non consegnati", tint: Palette.test, items: state.missingTasks, showDate: true)
                     }
                     if groups.isEmpty {
-                        ContentUnavailableView(
+                        ChalkEmptyState(
                             scope == .done ? "Nessun compito consegnato" : "Tutto consegnato",
                             systemImage: scope == .done ? "tray" : "checkmark.seal",
                             description: Text(scope == .done ? "I compiti consegnati su Classroom compariranno qui."
@@ -69,7 +73,7 @@ struct HomeworkView: View {
                 }
             }
             .pagePadding()
-            .frame(maxWidth: 860, alignment: .leading)
+            .chalkReadableWidth(860)
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Classroom")
@@ -99,19 +103,32 @@ struct HomeworkView: View {
 
 /// Collegamento a Google Classroom: Client ID + accesso con Google.
 struct ClassroomSetupCard: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
-    @AppStorage(Prefs.googleClientID) private var clientID = ""
-    @AppStorage(Prefs.googleClientSecret) private var clientSecret = ""
-    @State private var isConnecting = false
-    @State private var error: String?
-    @State private var showGuide = false
+    @Environment(AppState.self) var state
+    #if canImport(AuthenticationServices)
+    @Environment(\.webAuthenticationSession) var webAuthenticationSession
+    #elseif os(Android)
+    // Skip Fuse non espone l'ambiente: si crea la sessione direttamente.
+    let webAuthenticationSession = WebAuthenticationSession()
+    #endif
+    @AppStorage(Prefs.googleClientID) var clientID = ""
+    @AppStorage(Prefs.googleClientSecret) var clientSecret = ""
+    @State var isConnecting = false
+    @State var error: String?
+    @State var showGuide = false
+
+    @ViewBuilder private var classroomSymbol: some View {
+        #if os(Android)
+        chalkIcon("classroom")
+        #else
+        Image("classroom")
+        #endif
+    }
 
     var body: some View {
         Card(tint: Palette.homework) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
-                    Image("classroom")
+                    classroomSymbol
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 48, height: 48)
@@ -144,19 +161,19 @@ struct ClassroomSetupCard: View {
                 }
 
                 if let message = error ?? state.classroomError {
-                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                    chalkLabel(message, "exclamationmark.triangle.fill")
                         .font(.callout)
                         .foregroundStyle(Palette.warning)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .chalkWrapText()
                 }
 
                 Button {
                     Task { await connect() }
                 } label: {
-                    if isConnecting { ProgressView().controlSize(.small) } else { Text("Accedi con Google") }
+                    if isConnecting { ProgressView().chalkControlSize(.small) } else { Text("Accedi con Google") }
                 }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
+                .chalkProminentButton()
+                .chalkControlSize(.large)
                 .disabled(clientID.trimmingCharacters(in: .whitespaces).isEmpty || isConnecting)
             }
         }
@@ -167,7 +184,7 @@ struct ClassroomSetupCard: View {
             Text("\(n)").font(.caption.weight(.bold)).foregroundStyle(.white)
                 .frame(width: 18, height: 18)
                 .background(Palette.homework, in: .circle)
-            Text(text).fixedSize(horizontal: false, vertical: true)
+            Text(text).chalkWrapText()
         }
     }
 
@@ -175,6 +192,7 @@ struct ClassroomSetupCard: View {
         error = nil
         isConnecting = true
         defer { isConnecting = false }
+        #if canImport(AuthenticationServices) || os(Android)
         do {
             let request = try state.classroomRequest()
             let callback = try await webAuthenticationSession.authenticate(
@@ -185,12 +203,21 @@ struct ClassroomSetupCard: View {
         } catch let authError as ASWebAuthenticationSessionError where authError.code == .canceledLogin {
             // L'utente ha chiuso la finestra: niente da segnalare.
         } catch {
+            #if os(Android)
+            // Su Android la chiusura della finestra arriva come errore generico di Skip.
+            self.error = "Accesso con Google non completato."
+            #else
             self.error = error.localizedDescription
+            #endif
         }
+        #else
+        // Android: il login Google (Custom Tabs) è della fase 3 del piano.
+        error = "L'accesso con Google non è ancora disponibile su Android."
+        #endif
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { HomeworkView() }.previewEnvironment(section: .homework)
 }

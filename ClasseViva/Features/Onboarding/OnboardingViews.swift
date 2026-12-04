@@ -4,6 +4,12 @@ import SwiftUI
 /// Sfondo sfumato animato condiviso dalle schermate di benvenuto.
 struct OnboardingBackground: View {
     var body: some View {
+        #if os(Android)
+        // Su Android, per ora, un gradiente fisso al posto della maglia animata.
+        LinearGradient(colors: [Color(red: 0.25, green: 0.30, blue: 0.85), Color(red: 0.55, green: 0.45, blue: 0.95), Color(red: 0.95, green: 0.50, blue: 0.60)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+            .ignoresSafeArea()
+        #else
         TimelineView(.animation(minimumInterval: 1 / 30)) { context in
             let t = Float(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60))
             let wobble = 0.08 * sin(t * 0.35)
@@ -21,18 +27,19 @@ struct OnboardingBackground: View {
                 ])
         }
         .ignoresSafeArea()
+        #endif
     }
 }
 
 struct LoginView: View {
-    @Environment(AppState.self) private var state
-    @State private var uid = ""
-    @State private var password = ""
-    @State private var isLoading = false
-    @State private var error: String?
-    @FocusState private var focused: Field?
+    @Environment(AppState.self) var state
+    @State var uid = ""
+    @State var password = ""
+    @State var isLoading = false
+    @State var error: String?
+    @FocusState var focused: Field?
 
-    private enum Field { case uid, password }
+    enum Field { case uid, password }
 
     #if os(macOS)
     private static let tagline = "Il registro, finalmente a casa sul Mac."
@@ -48,11 +55,11 @@ struct LoginView: View {
 
             VStack(spacing: 28) {
                 VStack(spacing: 10) {
-                    Image(systemName: "graduationcap.fill")
+                    chalkIcon("graduationcap.fill")
                         .font(.system(size: 44, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 84, height: 84)
-                        .glassEffect(.regular.tint(.white.opacity(0.15)), in: .rect(cornerRadius: 24))
+                        .chalkGlass(cornerRadius: 24, tint: .white.opacity(0.15))
                     Text("Chalk")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
@@ -73,7 +80,7 @@ struct LoginView: View {
                         .onSubmit(submit)
 
                     if let error {
-                        Label(error, systemImage: "exclamationmark.circle.fill")
+                        chalkLabel(error, "exclamationmark.circle.fill")
                             .font(.callout)
                             .foregroundStyle(Palette.negative)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -82,24 +89,31 @@ struct LoginView: View {
 
                     Button(action: submit) {
                         Group {
-                            if isLoading { ProgressView().controlSize(.small) } else { Text("Accedi") }
+                            if isLoading { ProgressView().chalkControlSize(.small) } else { Text("Accedi") }
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
-                    .keyboardShortcut(.defaultAction)
+                    .chalkProminentButton()
+                    .chalkControlSize(.large)
+                    .chalkDefaultAction()
                     .disabled(uid.isEmpty || password.isEmpty || isLoading)
                 }
                 .textFieldStyle(.roundedBorder)
-                .controlSize(.large)
+                .chalkControlSize(.large)
                 .padding(24)
                 .frame(maxWidth: 360)
-                .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                .chalkGlass(cornerRadius: 28)
 
-                Label(Self.keychainNote, systemImage: "lock.fill")
+                chalkLabel(Self.keychainNote, "lock.fill")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.8))
+                #if os(Android)
+                Button("Prova con dati di esempio") {
+                    state.wantsDemo = true
+                }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.white)
+                #endif
             }
             .animation(.smooth, value: error)
             .padding(.horizontal, 20)
@@ -126,19 +140,19 @@ struct LoginView: View {
 }
 
 struct CalendarOnboardingView: View {
-    @Environment(AppState.self) private var state
-    @State private var sources: [CalendarSourceOption] = []
-    @State private var granted = false
-    @State private var denied = false
-    @AppStorage(Prefs.calendarSourceID) private var sourceID = ""
-    @AppStorage(Prefs.includeHomework) private var includeHomework = true
+    @Environment(AppState.self) var state
+    @State var sources: [CalendarSourceOption] = []
+    @State var granted = false
+    @State var denied = false
+    @AppStorage(Prefs.calendarSourceID) var sourceID = ""
+    @AppStorage(Prefs.includeHomework) var includeHomework = true
     /// Domanda sulla religione: solo se non è già stata fatta (`ReligionQuestion`). Non si può saltare:
     /// finché non c'è una risposta i pulsanti per proseguire restano spenti.
-    @State private var asksLeavesReligion = false
-    @State private var leavesReligion: Bool?
+    @State var asksLeavesReligion = false
+    @State var leavesReligion: Bool?
     private var mustAnswerReligion: Bool { asksLeavesReligion && leavesReligion == nil }
     #if os(iOS)
-    @AppStorage(Prefs.calendarDestination) private var destination: CalendarDestination = .apple
+    @AppStorage(Prefs.calendarDestination) var destination: CalendarDestination = .apple
     #endif
 
     private var headline: String {
@@ -157,11 +171,11 @@ struct CalendarOnboardingView: View {
                 ScrollView {
                     VStack(spacing: 24) {
                         VStack(spacing: 10) {
-                            Image(systemName: "calendar.badge.plus")
+                            chalkIcon("calendar.badge.plus")
                                 .font(.system(size: 40, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .frame(width: 84, height: 84)
-                                .glassEffect(.regular.tint(.white.opacity(0.15)), in: .rect(cornerRadius: 24))
+                                .chalkGlass(cornerRadius: 24, tint: .white.opacity(0.15))
                             Text(state.studentFirstName.isEmpty ? "Benvenuto!" : "Ciao \(state.studentFirstName)!")
                                 .font(.system(size: 30, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
@@ -222,13 +236,13 @@ struct CalendarOnboardingView: View {
                         }
                         .padding(24)
                         .frame(maxWidth: 420)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                        .chalkGlass(cornerRadius: 28)
                     }
                     .padding(.horizontal, 20)
                     .padding(.vertical, 32)
                     .frame(maxWidth: .infinity, minHeight: proxy.size.height)
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .chalkBounceBasedOnSize()
             }
         }
         .onAppear {
@@ -265,9 +279,9 @@ struct CalendarOnboardingView: View {
             } label: {
                 Text("Consenti accesso al Calendario").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
-            .keyboardShortcut(.defaultAction)
+            .chalkProminentButton()
+            .chalkControlSize(.large)
+            .chalkDefaultAction()
             .disabled(mustAnswerReligion)
         }
     }
@@ -278,9 +292,9 @@ struct CalendarOnboardingView: View {
         } label: {
             Text("Sincronizza e inizia").frame(maxWidth: .infinity)
         }
-        .buttonStyle(.glassProminent)
-        .controlSize(.large)
-        .keyboardShortcut(.defaultAction)
+        .chalkProminentButton()
+        .chalkControlSize(.large)
+        .chalkDefaultAction()
         .disabled(mustAnswerReligion)
     }
 
@@ -299,7 +313,7 @@ struct CalendarOnboardingView: View {
     #endif
 }
 
-private struct FeatureRow: View {
+struct FeatureRow: View {
     let symbol: String
     let tint: Color
     let title: String
@@ -307,7 +321,7 @@ private struct FeatureRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
+            chalkIcon(symbol)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 34, height: 34)

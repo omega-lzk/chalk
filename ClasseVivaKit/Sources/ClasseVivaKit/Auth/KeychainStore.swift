@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(Security)
 import Security
+#endif
 
 public struct Credentials: Codable, Sendable, Equatable {
     public let uid: String
@@ -27,6 +29,7 @@ public enum KeychainStore {
         delete(service: classeVivaService)
     }
 
+#if canImport(Security)
     // MARK: Generico
 
     private static func query(service: String) -> [String: Any] {
@@ -59,4 +62,53 @@ public enum KeychainStore {
     public static func delete(service: String) {
         SecItemDelete(query(service: service) as CFDictionary)
     }
+#else
+    // MARK: Generico (senza Portachiavi)
+
+    /// Dove non c'è il Portachiavi (Android) i segreti stanno in un archivio fornito dall'app (`SecretBackend`):
+    /// l'app Android ci mette sotto `SkipKeychain` (`EncryptedSharedPreferences`). Senza archivio non si salva niente.
+    nonisolated(unsafe) private static var storedBackend: (any SecretBackend)?
+    private static let backendLock = NSLock()
+
+    public static var backend: (any SecretBackend)? {
+        get { backendLock.lock(); defer { backendLock.unlock() }; return storedBackend }
+        set { backendLock.lock(); defer { backendLock.unlock() }; storedBackend = newValue }
+    }
+
+    public static func save<T: Encodable>(_ value: T, service: String) throws {
+        guard let backend else {
+            throw NSError(domain: "Chalk.Keychain", code: -1,
+                          userInfo: [NSLocalizedDescriptionKey: "Archivio sicuro non disponibile su questa piattaforma"])
+        }
+        try backend.set(String(decoding: try JSONEncoder().encode(value), as: UTF8.self), forKey: service)
+    }
+
+    public static func load<T: Decodable>(_ type: T.Type, service: String) -> T? {
+        guard let text = backend?.string(forKey: service) else { return nil }
+        return try? JSONDecoder().decode(T.self, from: Data(text.utf8))
+    }
+
+    public static func delete(service: String) {
+        try? backend?.remove(forKey: service)
+    }
+#endif
+}
+
+/// Archivio chiave/valore sicuro, fornito dall'app dove manca il Portachiavi.
+public protocol SecretBackend: Sendable {
+    func set(_ value: String, forKey key: String) throws
+    func string(forKey key: String) -> String?
+    func remove(forKey key: String) throws
+}
+
+/// Archivio in memoria, per i test.
+public final class InMemorySecretBackend: SecretBackend, @unchecked Sendable {
+    private var values: [String: String] = [:]
+    private let lock = NSLock()
+
+    public init() {}
+
+    public func set(_ value: String, forKey key: String) throws { lock.lock(); values[key] = value; lock.unlock() }
+    public func string(forKey key: String) -> String? { lock.lock(); defer { lock.unlock() }; return values[key] }
+    public func remove(forKey key: String) throws { lock.lock(); values[key] = nil; lock.unlock() }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 /// "Cosa mi serve per domani?": verifiche, consegne di Classroom, annotazioni del registro, orario.
 /// Su iPhone e iPad mostra Oggi oppure il prossimo giorno di scuola (`AppState.focusDay`); su Mac sempre il secondo.
 struct TomorrowView: View {
-    @Environment(AppState.self) private var state
+    @Environment(AppState.self) var state
 
     var body: some View {
         let day = state.shownDay
@@ -16,20 +16,16 @@ struct TomorrowView: View {
                 // Al cambio di giorno la pagina scorre di lato: Oggi sta a sinistra, Domani a destra.
                 // Nello ZStack i due giorni si sovrappongono durante l'animazione invece di impilarsi;
                 // la direzione dipende solo da quale giorno è la vista, così entrata e uscita vanno d'accordo.
+                #if os(Android)
+                dayContent(day)
+                #else
                 ZStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 22) {
-                        if state.focusDay == .today && !state.isSchoolDayToday {
-                            ContentUnavailableView("Oggi niente lezioni", systemImage: "sun.max")
-                        } else {
-                            DayCards(day: day)
-                        }
-
-                        UpcomingDaysCard(after: day)
-                    }
-                    .id(state.focusDay)
-                    .transition(.move(edge: state.focusDay == .today ? .leading : .trailing).combined(with: .opacity))
+                    dayContent(day)
+                        .id(state.focusDay)
+                        .transition(.move(edge: state.focusDay == .today ? .leading : .trailing).combined(with: .opacity))
                 }
                 .clipped()
+                #endif
 
                 StatsStrip()
             }
@@ -37,6 +33,14 @@ struct TomorrowView: View {
         }
         .redacted(reason: state.snapshot.updatedAt == nil && state.isRefreshing ? .placeholder : [])
         .navigationTitle(state.focusTitle)
+        #if os(Android)
+        // Su Android il passaggio Oggi ↔ Domani è un pulsante in alto (su iPhone è il menu a tendina).
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(state.focusDay == .today ? state.nextSchoolDayTitle : "Oggi") { state.toggleFocusDay() }
+            }
+        }
+        #endif
         #if os(iOS)
         .pullMenu(centerTitle: state.focusDay == .today ? state.nextSchoolDayTitle : "Oggi",
                   centerSymbol: state.focusDay == .today ? "sunrise" : "sun.max",
@@ -53,13 +57,25 @@ struct TomorrowView: View {
         }
         #endif
     }
+
+    @ViewBuilder private func dayContent(_ day: Date) -> some View {
+        VStack(alignment: .leading, spacing: 22) {
+            if state.focusDay == .today && !state.isSchoolDayToday {
+                ChalkEmptyState("Oggi niente lezioni", systemImage: "sun.max")
+            } else {
+                DayCards(day: day)
+            }
+
+            UpcomingDaysCard(after: day)
+        }
+    }
 }
 
 /// Verifiche, consegne, orario e annotazioni di un giorno.
-private struct DayCards: View {
+struct DayCards: View {
     let day: Date
-    @Environment(AppState.self) private var state
-    @Environment(\.isCompact) private var isCompact
+    @Environment(AppState.self) var state
+    @Environment(\.isCompact) var isCompact
 
     var body: some View {
         let events = state.focusItems(on: day)
@@ -71,7 +87,7 @@ private struct DayCards: View {
 
         if !tests.isEmpty { TestsBanner(day: day, tests: tests) }
 
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         // I voti presi oggi: solo nella pagina Oggi, non in Domani.
         if state.focusDay == .today {
             let grades = state.grades(on: day)
@@ -98,8 +114,8 @@ private struct DayCards: View {
     }
 }
 
-#if os(iOS)
-private struct GradesTodayCard: View {
+#if os(iOS) || os(Android)
+struct GradesTodayCard: View {
     let grades: [Grade]
 
     var body: some View {
@@ -115,15 +131,15 @@ private struct GradesTodayCard: View {
 
 // MARK: - Verifiche
 
-private struct TestsBanner: View {
-    @Environment(AppState.self) private var state
+struct TestsBanner: View {
+    @Environment(AppState.self) var state
     let day: Date
     let tests: [AgendaEvent]
 
     var body: some View {
         Card(tint: Palette.test) {
             HStack(alignment: .top, spacing: 16) {
-                Image(systemName: "pencil.and.list.clipboard")
+                chalkIcon("pencil.and.list.clipboard")
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 48, height: 48)
@@ -142,8 +158,8 @@ private struct TestsBanner: View {
 
 // MARK: - Consegne (Classroom)
 
-private struct DeliveriesCard: View {
-    @Environment(AppState.self) private var state
+struct DeliveriesCard: View {
+    @Environment(AppState.self) var state
     let tasks: [ClassroomTask]
 
     var body: some View {
@@ -167,8 +183,7 @@ private struct DeliveriesCard: View {
                 }
                 if !missing.isEmpty {
                     Divider()
-                    Label(missing.count == 1 ? "1 compito scaduto non consegnato" : "\(missing.count) compiti scaduti non consegnati",
-                          systemImage: "exclamationmark.circle.fill")
+                    chalkLabel(missing.count == 1 ? "1 compito scaduto non consegnato" : "\(missing.count) compiti scaduti non consegnati", "exclamationmark.circle.fill")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Palette.test)
                     ForEach(missing.prefix(3)) { ClassroomTaskRow(task: $0, showDate: true) }
@@ -179,35 +194,35 @@ private struct DeliveriesCard: View {
 }
 
 struct ConnectClassroomHint: View {
-    @Environment(AppState.self) private var state
+    @Environment(AppState.self) var state
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "link.badge.plus").font(.title2).foregroundStyle(Palette.homework)
+            chalkIcon("link.badge.plus").font(.title2).foregroundStyle(Palette.homework)
             Text("Collega Google Classroom").font(.headline)
             Spacer()
             Button("Collega…") { state.section = .homework }
-                .buttonStyle(.glassProminent)
+                .chalkProminentButton()
         }
     }
 }
 
-private struct ProgressRing: View {
+struct ProgressRing: View {
     let done: Int
     let total: Int
 
     var body: some View {
         let progress = total == 0 ? 0 : Double(done) / Double(total)
         HStack(spacing: 8) {
-            Text("\(done)/\(total)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            Text("\(done)/\(total)").font(.subheadline.chalkMonospacedDigit()).foregroundStyle(.secondary)
             ZStack {
-                Circle().stroke(.quaternary, lineWidth: 4)
+                Circle().stroke(Palette.quaternary, lineWidth: 4)
                 Circle()
                     .trim(from: 0, to: progress)
                     .stroke(progress == 1 ? Palette.positive : Palette.homework, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 if progress == 1 {
-                    Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(Palette.positive)
+                    chalkIcon("checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(Palette.positive)
                 }
             }
             .frame(width: 22, height: 22)
@@ -218,8 +233,8 @@ private struct ProgressRing: View {
 
 // MARK: - Registro
 
-private struct RegisterCard: View {
-    @Environment(AppState.self) private var state
+struct RegisterCard: View {
+    @Environment(AppState.self) var state
     let day: Date
     let events: [AgendaEvent]
 
@@ -239,12 +254,12 @@ private struct RegisterCard: View {
 
 // MARK: - Orario
 
-private struct ScheduleCard: View {
-    @Environment(AppState.self) private var state
+struct ScheduleCard: View {
+    @Environment(AppState.self) var state
     let day: Date
     let tests: [AgendaEvent]
-    #if os(iOS)
-    @State private var choosingClass = false
+    #if os(iOS) || os(Android)
+    @State var choosingClass = false
     #endif
 
     /// Perché la scheda è vuota: giorno senza lezioni, oppure orario che manca e il motivo.
@@ -263,7 +278,7 @@ private struct ScheduleCard: View {
                            trailing: slots.isEmpty ? nil : "\(slots.reduce(0) { $0 + $1.span }) ore")
                 if slots.isEmpty {
                     EmptyHint(text: emptyText, symbol: "questionmark.circle")
-                    #if os(iOS)
+                    #if os(iOS) || os(Android)
                     if state.snapshot.timetable == nil, state.snapshot.timetableStatus?.needsChoice == true {
                         Button("Scegli la classe") { choosingClass = true }
                             .buttonStyle(.bordered)
@@ -278,7 +293,7 @@ private struct ScheduleCard: View {
                 }
             }
         }
-        #if os(iOS)
+        #if os(iOS) || os(Android)
         .sheet(isPresented: $choosingClass) {
             TimetableClassSheet()
         }
@@ -286,7 +301,7 @@ private struct ScheduleCard: View {
     }
 }
 
-private struct SlotRow: View {
+struct SlotRow: View {
     let slot: TimetableSlot
     let hasTest: Bool
 
@@ -294,8 +309,8 @@ private struct SlotRow: View {
         let tint = Palette.subject(slot.subject)
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .trailing, spacing: 0) {
-                Text(Fmt.minutes(slot.start)).font(.caption.weight(.semibold).monospacedDigit())
-                Text(Fmt.minutes(slot.end)).font(.caption2.monospacedDigit()).foregroundStyle(.tertiary)
+                Text(Fmt.minutes(slot.start)).font(.caption.weight(.semibold).chalkMonospacedDigit())
+                Text(Fmt.minutes(slot.end)).font(.caption2.chalkMonospacedDigit()).foregroundStyle(Palette.tertiary)
             }
             .frame(width: 38, alignment: .trailing)
             RoundedRectangle(cornerRadius: 3)
@@ -321,8 +336,8 @@ private struct SlotRow: View {
 // MARK: - Prossimi giorni
 
 /// I giorni di scuola dopo domani, con quello che c'è davvero: verifiche, consegne, annotazioni.
-private struct UpcomingDaysCard: View {
-    @Environment(AppState.self) private var state
+struct UpcomingDaysCard: View {
+    @Environment(AppState.self) var state
     let after: Date
 
     private var days: [Date] {
@@ -349,8 +364,8 @@ private struct UpcomingDaysCard: View {
     }
 }
 
-private struct DayLine: View {
-    @Environment(AppState.self) private var state
+struct DayLine: View {
+    @Environment(AppState.self) var state
     let day: Date
 
     var body: some View {
@@ -364,7 +379,7 @@ private struct DayLine: View {
             .frame(width: 44, alignment: .leading)
 
             if events.isEmpty && tasks.isEmpty {
-                Text("Niente in agenda").font(.callout).foregroundStyle(.tertiary).padding(.top, 8)
+                Text("Niente in agenda").font(.callout).foregroundStyle(Palette.tertiary).padding(.top, 8)
             } else {
                 VStack(alignment: .leading, spacing: 7) {
                     ForEach(events) { event in
@@ -390,7 +405,7 @@ private struct DayLine: View {
     }
 }
 
-private struct UpcomingItem: View {
+struct UpcomingItem: View {
     let symbol: String
     let tint: Color
     let kind: String
@@ -401,8 +416,8 @@ private struct UpcomingItem: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             // Solo l'icona distingue verifica, compiti e annotazioni: il testo lascia spazio a materia e argomento.
-            Image(systemName: symbol).font(.callout).foregroundStyle(tint).frame(width: 20)
-                .accessibilityLabel(kind)
+            chalkIcon(symbol).font(.callout).foregroundStyle(tint).frame(width: 20)
+                .chalkAccessibilityLabel(kind)
             if !subject.isEmpty {
                 Text(subject).font(.callout.weight(.medium)).foregroundStyle(Palette.subject(subject))
             }
@@ -428,8 +443,8 @@ extension AgendaEvent.Category {
 // MARK: - Riepilogo
 
 /// Numeri chiave in una fila di pillole di vetro.
-private struct StatsStrip: View {
-    @Environment(AppState.self) private var state
+struct StatsStrip: View {
+    @Environment(AppState.self) var state
 
     var body: some View {
         let average = state.grades.generalAverage
@@ -451,7 +466,7 @@ private struct StatsStrip: View {
         }
     }
 
-    private struct Stat: View {
+    struct Stat: View {
         let value: String
         let label: String
         let tint: Color
@@ -461,14 +476,14 @@ private struct StatsStrip: View {
             Button(action: action) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(value)
-                        .font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit())
+                        .font(.system(size: 24, weight: .bold, design: .rounded).chalkMonospacedDigit())
                         .foregroundStyle(tint)
                     Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .contentShape(.rect)
+                .chalkTapArea()
             }
             .buttonStyle(.plain)
             .tileBackground()
@@ -476,7 +491,7 @@ private struct StatsStrip: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { TomorrowView() }.previewEnvironment()
 }

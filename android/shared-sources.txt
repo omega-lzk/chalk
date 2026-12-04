@@ -1,0 +1,29 @@
+# File di ClasseViva/ condivisi con l'app Android (percorsi relativi a ClasseViva/), uno per riga.
+# `scripts/link-android-sources.sh` crea un link simbolico per ognuno in android/Sources/ChalkProbe/Shared/.
+# Skip non segue i link a cartelle: serve un link per file. Ogni task della fase 1 aggiunge qui i file che diventano portabili.
+DesignSystem/DesignSystem.swift
+App/AppState.swift
+Features/Notifications/NotificationService.swift
+Features/Onboarding/OnboardingViews.swift
+Features/Onboarding/GoogleCalendarLoginCard.swift
+App/RootView.swift
+Features/Absences/AbsenceListView.swift
+Features/Absences/AbsencesView.swift
+Features/Absences/CIELoginSheet.swift
+Features/Absences/JustifySheet.swift
+Features/Absences/ParentLoginSheet.swift
+Features/Agenda/AgendaView.swift
+Features/Documents/DocumentsView.swift
+Features/Grades/DayGradesList.swift
+Features/Grades/GradesView.swift
+Features/Homework/HomeworkView.swift
+Features/Notes/NotesView.swift
+Features/Noticeboard/NoticeboardView.swift
+Features/Settings/SettingsView.swift
+Features/Settings/SupportViews.swift
+Features/Settings/UpdateModel.swift
+Features/Tomorrow/PullMenu.swift
+Features/Tomorrow/TimetableClassPicker.swift
+Features/Tomorrow/TomorrowView.swift
+DesignSystem/LineChart.swift
+Features/Absences/AbsenceStatsView.swift

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Un compito di Google Classroom con lo stato della tua consegna.
 public struct ClassroomTask: Codable, Sendable, Hashable, Identifiable {

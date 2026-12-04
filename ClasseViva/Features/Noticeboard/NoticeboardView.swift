@@ -1,19 +1,18 @@
 import ClasseVivaKit
-import QuickLook
 import SwiftUI
 
 struct NoticeboardView: View {
-    @Environment(AppState.self) private var state
-    @State private var query = ""
-    @State private var category: String? = nil
-    @State private var opening: Int?
-    @State private var error: String?
-    @State private var preview: URL?
-    @State private var onlyToConfirm = false
-    @State private var answering: Int?
+    @Environment(AppState.self) var state
+    @State var query = ""
+    @State var category: String? = nil
+    @State var opening: Int?
+    @State var error: String?
+    @State var preview: URL?
+    @State var onlyToConfirm = false
+    @State var answering: Int?
     /// Circolare di cui si sta confermando l'adesione.
-    @State private var joining: Notice?
-    @Environment(\.isCompact) private var isCompact
+    @State var joining: Notice?
+    @Environment(\.isCompact) var isCompact
 
     private var categories: [String] {
         Array(Set(state.snapshot.notices.compactMap { $0.cntCategory?.capitalizedFirst })).sorted()
@@ -49,7 +48,7 @@ struct NoticeboardView: View {
                 }
 
                 if notices.isEmpty {
-                    ContentUnavailableView.search(text: query)
+                    ChalkEmptyState.search(text: query)
                         .padding(.top, 40)
                 } else {
                     LazyVStack(spacing: 10) {
@@ -58,12 +57,12 @@ struct NoticeboardView: View {
                 }
             }
             .pagePadding()
-            .frame(maxWidth: 900, alignment: .leading)
+            .chalkReadableWidth(900)
             .frame(maxWidth: .infinity)
         }
         .searchable(text: $query, prompt: "Cerca nelle comunicazioni")
         .navigationTitle("Bacheca")
-        .quickLookPreview($preview)
+        .chalkQuickLook($preview)
         .confirmationDialog("Confermi l'adesione?", isPresented: Binding(get: { joining != nil }, set: { if !$0 { joining = nil } }),
                             titleVisibility: .visible, presenting: joining) { notice in
             Button("Aderisci") { send(notice, .join) }
@@ -80,7 +79,7 @@ struct NoticeboardView: View {
 
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
-            .buttonStyle(.glass)
+            .chalkGlassButton()
             .tint(selected ? .accentColor : nil)
             .fontWeight(selected ? .semibold : .regular)
     }
@@ -101,26 +100,24 @@ struct NoticeboardView: View {
                     }
                     Text(notice.title)
                         .font(.headline.weight(notice.isRead ? .regular : .semibold))
-                        .textSelection(.enabled)
+                        .chalkSelectable()
                     if notice.asksConfirmation || notice.needReply == true || notice.needFile == true {
                         actions(notice)
                     }
                     if let attachments = notice.attachments, !attachments.isEmpty {
-                        let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                                               : AnyLayout(HStackLayout(spacing: 8))
-                        layout {
+                        ChalkAdaptiveStack(vertical: isCompact, verticalSpacing: 8, horizontalSpacing: 8) {
                             ForEach(attachments) { attachment in
                                 Button {
                                     open(notice, attachment)
                                 } label: {
                                     if opening == attachment.attachNum + notice.pubId * 100 {
-                                        ProgressView().controlSize(.small)
+                                        ProgressView().chalkControlSize(.small)
                                     } else {
-                                        Label(attachment.fileName ?? "Allegato \(attachment.attachNum)", systemImage: "doc.richtext")
+                                        chalkLabel(attachment.fileName ?? "Allegato \(attachment.attachNum)", "doc.richtext")
                                     }
                                 }
                                 .buttonStyle(.bordered)
-                                .controlSize(.small)
+                                .chalkControlSize(.small)
                             }
                         }
                     }
@@ -163,19 +160,19 @@ struct NoticeboardView: View {
                                            action: @escaping () -> Void) -> some View {
         let button = Button(action: action) {
             if answering == notice.pubId {
-                ProgressView().controlSize(.small)
+                ProgressView().chalkControlSize(.small)
             } else {
-                Label(title, systemImage: symbol)
+                chalkLabel(title, symbol)
             }
         }
         .tint(Palette.warning)
-        .controlSize(.small)
+        .chalkControlSize(.small)
         .disabled(answering != nil)
         if prominent { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
     }
 
     private func done(_ text: String) -> some View {
-        Label(text, systemImage: "checkmark.seal.fill")
+        chalkLabel(text, "checkmark.seal.fill")
             .font(.caption.weight(.semibold))
             .foregroundStyle(Palette.positive)
     }
@@ -203,7 +200,8 @@ struct NoticeboardView: View {
             defer { opening = nil }
             do {
                 let data = try await state.client.attachment(of: notice, number: attachment.attachNum)
-                let name = attachment.fileName?.replacingOccurrences(of: "/", with: "-") ?? "allegato-\(notice.pubId).pdf"
+                try AttachmentFile.validate(data)
+                let name = AttachmentFile.name(attachment.fileName, fallback: "allegato-\(notice.pubId)", data: data)
                 let url = FileManager.default.temporaryDirectory.appending(path: name)
                 try data.write(to: url)
                 state.markNoticeRead(notice)
@@ -219,7 +217,7 @@ struct NoticeboardView: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && !os(Android)
 #Preview {
     NavigationStack { NoticeboardView() }.previewEnvironment(section: .noticeboard)
 }
