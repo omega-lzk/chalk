@@ -77,8 +77,9 @@ struct DocumentsView: View {
             defer { opening = nil }
             do {
                 let data = try await state.client.file(of: document)
-                let name = document.title.replacingOccurrences(of: "/", with: "-")
-                let url = FileManager.default.temporaryDirectory.appending(path: "\(name).pdf")
+                try AttachmentFile.validate(data)
+                let name = AttachmentFile.name(document.title, fallback: "documento", data: data)
+                let url = FileManager.default.temporaryDirectory.appending(path: name)
                 try data.write(to: url)
                 #if os(macOS)
                 NSWorkspace.shared.open(url)

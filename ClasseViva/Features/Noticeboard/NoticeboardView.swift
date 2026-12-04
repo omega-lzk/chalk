@@ -200,7 +200,8 @@ struct NoticeboardView: View {
             defer { opening = nil }
             do {
                 let data = try await state.client.attachment(of: notice, number: attachment.attachNum)
-                let name = attachment.fileName?.replacingOccurrences(of: "/", with: "-") ?? "allegato-\(notice.pubId).pdf"
+                try AttachmentFile.validate(data)
+                let name = AttachmentFile.name(attachment.fileName, fallback: "allegato-\(notice.pubId)", data: data)
                 let url = FileManager.default.temporaryDirectory.appending(path: name)
                 try data.write(to: url)
                 state.markNoticeRead(notice)
