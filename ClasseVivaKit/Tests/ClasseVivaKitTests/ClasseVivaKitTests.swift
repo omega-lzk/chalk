@@ -39,7 +39,7 @@ struct DecodingTests {
                         subjectId: nil, subjectDesc: nil)
         }
         #expect(event("TEST PRATICO DI C++, argomenti: sintassi").category == .test)
-        #expect(event("Interrogazione Conte (la parabola)").category == .test)
+        #expect(event("Interrogazione DOCA (la parabola)").category == .test)
         #expect(event("Esercizi pag 356 n°214,215").category == .homework)
         #expect(event("Letteratura Es 2,3,4,7 pag 657").category == .homework)
         #expect(event("Compito di letteratura Svolgere es 18").category == .homework)
