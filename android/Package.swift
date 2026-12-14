@@ -10,8 +10,14 @@ let package = Package(
         .library(name: "ChalkProbe", type: .dynamic, targets: ["ChalkProbe"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/skiptools/skip.git", from: "1.9.21"),
-        .package(url: "https://github.com/skiptools/skip-fuse-ui.git", from: "1.0.0"),
+        // Versioni bloccate su quelle dell'ultima build riuscita (4/12): skip 1.9.26 e skip-ui 1.68 chiedono compileSdk 37.1
+        // e la build si rompe (checkDebugAarMetadata). skip-ui, skip-model e skip-unit non si usano direttamente:
+        // stanno qui solo per fissarne la versione. Per aggiornare, togliere i blocchi e provare la workflow.
+        .package(url: "https://github.com/skiptools/skip.git", exact: "1.9.24"),
+        .package(url: "https://github.com/skiptools/skip-fuse-ui.git", exact: "1.20.0"),
+        .package(url: "https://github.com/skiptools/skip-ui.git", exact: "1.67.0"),
+        .package(url: "https://github.com/skiptools/skip-model.git", exact: "1.8.1"),
+        .package(url: "https://github.com/skiptools/skip-unit.git", exact: "1.8.2"),
         .package(path: "../ClasseVivaKit"),
         .package(url: "https://github.com/skiptools/skip-keychain.git", "0.0.0"..<"2.0.0"),
         .package(url: "https://github.com/skiptools/skip-kit.git", "0.0.0"..<"2.0.0"),
