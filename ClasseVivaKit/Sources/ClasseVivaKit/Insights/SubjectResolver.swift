@@ -68,12 +68,33 @@ public struct SubjectResolver: Sendable {
         guard !candidates.isEmpty else { return nil }
         if candidates.count == 1 { return candidates.keys.first }
 
+        // Vince la candidata con la parola chiave più lunga trovata (all'inizio di una parola); a parità più ore, poi il nome.
         let text = event.text.lowercased()
-        if let hit = candidates.keys.first(where: { subject in
-            (Self.keywords[subject] ?? [subject.lowercased()]).contains { text.contains($0) }
-        }) {
-            return hit
+        var best: (subject: String, length: Int)?
+        for subject in candidates.keys.sorted() {
+            let longest = (Self.keywords[subject] ?? [subject.lowercased()])
+                .filter { Self.startsWord($0, in: text) }
+                .map(\.count).max()
+            guard let longest else { continue }
+            if let current = best {
+                let hours = candidates[subject] ?? 0, bestHours = candidates[current.subject] ?? 0
+                if longest < current.length || (longest == current.length && hours <= bestHours) { continue }
+            }
+            best = (subject, longest)
         }
+        if let best { return best.subject }
         return candidates.max { $0.value == $1.value ? $0.key > $1.key : $0.value < $1.value }?.key
+    }
+
+    /// La parola chiave (una radice, quindi può continuare) inizia all'inizio di una parola del testo.
+    private static func startsWord(_ keyword: String, in text: String) -> Bool {
+        var start = text.startIndex
+        while let range = text.range(of: keyword, range: start..<text.endIndex) {
+            if range.lowerBound == text.startIndex { return true }
+            let before = text[text.index(before: range.lowerBound)]
+            if !before.isLetter && !before.isNumber { return true }
+            start = range.upperBound
+        }
+        return false
     }
 }

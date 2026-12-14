@@ -232,6 +232,35 @@ struct InsightsTests {
     }
 }
 
+@Suite("Materia dalle parole chiave")
+struct SubjectKeywordTests {
+    private func event(_ text: String, author: String) -> AgendaEvent {
+        AgendaEvent(evtId: 1, evtCode: "AGNT", evtDatetimeBegin: "2026-09-17T00:00:00+02:00", evtDatetimeEnd: nil, isFullDay: true,
+                    notes: text, authorName: author, classDesc: "4C INFORMATICA", subjectId: nil, subjectDesc: nil)
+    }
+
+    @Test func keywordMustStartAWord() {
+        // "tema" (Italiano) è dentro "sistema": conta solo "storia".
+        let timetable = Timetable(className: "4C", title: "Orario", slots: [
+            TimetableSlot(weekday: 2, hour: 1, span: 1, code: "STO", teachers: ["DOCA"], room: nil, start: 490, end: 540),
+            TimetableSlot(weekday: 2, hour: 2, span: 2, code: "ITA", teachers: ["DOCA"], room: nil, start: 540, end: 640)
+        ])
+        let resolver = SubjectResolver(timetable: timetable, lessons: [])
+        let verifica = event("Verifica di storia sul sistema feudale", author: "DOCA ALFA")
+        for _ in 0..<20 { #expect(resolver.subject(for: verifica) == "Storia") }
+    }
+
+    @Test func longestKeywordWins() {
+        let timetable = Timetable(className: "4C", title: "Orario", slots: [
+            TimetableSlot(weekday: 2, hour: 1, span: 3, code: "MAT", teachers: ["DOCB"], room: nil, start: 490, end: 640),
+            TimetableSlot(weekday: 3, hour: 1, span: 1, code: "MAT. CMPL", teachers: ["DOCB"], room: nil, start: 490, end: 540)
+        ])
+        let resolver = SubjectResolver(timetable: timetable, lessons: [])
+        let verifica = event("Verifica di complementi di matematica", author: "DOCB BETA")
+        for _ in 0..<20 { #expect(resolver.subject(for: verifica) == "Complementi di matematica") }
+    }
+}
+
 @Suite("Dati demo")
 struct DemoDataTests {
     /// La demo deve riempire tutte le sezioni: se un modello cambia e il JSON non si decodifica più, fallisce qui.
