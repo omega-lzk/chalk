@@ -386,6 +386,14 @@ struct WebSessionTests {
         #expect(try JSONDecoder().decode([WebSessionCookie].self, from: data) == session)
     }
 
+    @Test func onlyHTTPSLinksAreOpened() {
+        #expect(URL(string: "https://classroom.google.com/c/1")!.isHTTPS)
+        #expect(URL(string: "HTTPS://example.com")!.isHTTPS)
+        #expect(!URL(string: "http://example.com")!.isHTTPS)
+        #expect(!URL(string: "tel:+390000000")!.isHTTPS)
+        #expect(!URL(string: "file:///etc/hosts")!.isHTTPS)
+    }
+
     @Test func spaggiariDomainMustMatchWholeLabel() {
         #expect(WebSessionCookie.isSpaggiari("spaggiari.eu"))
         #expect(WebSessionCookie.isSpaggiari("web.spaggiari.eu"))

@@ -489,7 +489,7 @@ struct ClassroomTaskRow: View {
                 }
                 HStack(spacing: 10) {
                     Text(task.courseName).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
-                    if let link = task.link {
+                    if let link = task.link, link.isHTTPS {
                         Link(destination: link) { Label("Apri in Classroom", systemImage: "arrow.up.right.square") }
                             .font(.caption)
                     }

@@ -564,7 +564,7 @@ private struct TaskTile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(tint.opacity(0.08), in: .rect(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(tint.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-        .onTapGesture { if let link = task.link { openURL(link) } }
+        .onTapGesture { if let link = task.link, link.isHTTPS { openURL(link) } }
         .help("Consegna su Google Classroom")
     }
 }
