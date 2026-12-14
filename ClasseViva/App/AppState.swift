@@ -862,6 +862,8 @@ final class AppState {
     }
 
     func backgroundRefresh() async {
+        // Subito il prossimo giro: se iOS chiude l'app allo scadere, resta programmato (la richiesta sostituisce la precedente).
+        if phase != .launching { scheduleBackgroundRefresh() }
         if phase == .launching {
             await bootstrap()
         } else {
