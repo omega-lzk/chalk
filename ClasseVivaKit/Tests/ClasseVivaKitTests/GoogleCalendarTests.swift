@@ -412,6 +412,18 @@ struct GoogleCalendarTests {
         #expect(GoogleCalendarClient.retryDelay(status: 401, reason: nil, attempt: 0) == nil)
     }
 
+    @Test func limitIsNotAnAllowedStatus() {
+        for reason in ["rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded", "dailyLimitExceeded"] {
+            #expect(GoogleCalendarClient.isLimit(status: 403, reason: reason))
+            #expect(!GoogleCalendarClient.isLimit(status: 404, reason: reason))
+        }
+        #expect(!GoogleCalendarClient.isLimit(status: 403, reason: "forbidden"))
+        #expect(!GoogleCalendarClient.isLimit(status: 403, reason: nil))
+        // Quota esaurita: errore, ma nessun nuovo tentativo.
+        #expect(GoogleCalendarClient.retryDelay(status: 403, reason: "dailyLimitExceeded", attempt: 0) == nil)
+        #expect(GoogleCalendarClient.retryDelay(status: 403, reason: "quotaExceeded", attempt: 0) == nil)
+    }
+
     @Test func retryDelayAddsJitterAndHonorsRetryAfter() throws {
         #expect(GoogleCalendarClient.retryDelay(status: 429, reason: nil, attempt: 2) == 4)
         #expect(GoogleCalendarClient.retryDelay(status: 429, reason: nil, attempt: 2, random: 1) == 5)
