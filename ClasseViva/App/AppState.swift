@@ -548,11 +548,20 @@ final class AppState {
     }
 
     /// L'agenda del registro. Su iPhone e iPad si aggiungono i compiti assegnati (`homeworks`, se la richiesta
-    /// fallisce resta l'agenda com'era): così compaiono in Oggi/Domani e in Agenda.
+    /// fallisce restano quelli già nello snapshot, così non spariscono dall'agenda né dal Calendario):
+    /// compaiono in Oggi/Domani e in Agenda.
     private func fetchAgenda(from start: Date, to end: Date) async throws -> [AgendaEvent] {
         let events = try await client.agenda(from: start, to: end)
         #if os(iOS)
-        guard let extra = try? await client.homework(from: start, to: end) else { return events }
+        let extra: [AgendaEvent]
+        if let fetched = try? await client.homework(from: start, to: end) {
+            extra = fetched
+        } else {
+            // Stesso filtro di `ClasseVivaClient.homework`.
+            extra = snapshot.agenda.filter { event in
+                event.evtCode == "AGHW" && (event.begin.map { $0 >= start && $0 <= end } ?? false)
+            }
+        }
         let known = Set(events.map(\.evtId))
         return events + extra.filter { !known.contains($0.evtId) }
         #else
