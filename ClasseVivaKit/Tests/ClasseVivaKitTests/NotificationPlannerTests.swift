@@ -18,7 +18,7 @@ struct NotificationPlannerTests {
     }
 
     func note(_ id: Int, category: String = "NTCL", read: Bool = false) -> DisciplinaryNote {
-        DisciplinaryNote(evtId: id, evtDate: "2026-11-20", evtText: nil, authorName: "ROSSI MARIO", readStatus: read,
+        DisciplinaryNote(evtId: id, evtDate: "2026-11-20", evtText: nil, authorName: "DOCA ALFA", readStatus: read,
                          warningType: nil, category: category)
     }
 
@@ -30,7 +30,7 @@ struct NotificationPlannerTests {
 
     func test(_ id: Int, _ begin: String, subject: String? = nil) -> AgendaEvent {
         AgendaEvent(evtId: id, evtCode: "AGNT", evtDatetimeBegin: begin, evtDatetimeEnd: nil, isFullDay: false,
-                    notes: "Verifica scritta", authorName: "ROSSI MARIO", classDesc: "4C INFORMATICA",
+                    notes: "Verifica scritta", authorName: "DOCA ALFA", classDesc: "4C INFORMATICA",
                     subjectId: nil, subjectDesc: subject)
     }
 
@@ -111,7 +111,7 @@ struct NotificationPlannerTests {
 
     @Test func noteAlertHasTeacherButNoText() {
         let news = NotificationPlanner.news(snapshot: snapshot(notes: [note(7)]), ledger: seeded, prefs: NotificationPrefs())
-        #expect(news.alerts == [LocalAlert(id: "note-NTCL-7", kind: .note, title: "Nuova nota disciplinare", body: "Rossi Mario")])
+        #expect(news.alerts == [LocalAlert(id: "note-NTCL-7", kind: .note, title: "Nuova nota disciplinare", body: "Doca Alfa")])
     }
 
     @Test func sameNoteIdInAnotherCategoryIsNew() {

@@ -27,7 +27,7 @@ struct DecodingTests {
         #expect(agenda[0].category == .homework) // AGHW
         #expect(agenda[0].firstLine == "Esercizi pag. 42 n. 1-10")
         #expect(agenda[1].category == .test)
-        #expect(agenda[1].teacherName == "Verdi Anna")
+        #expect(agenda[1].teacherName == "Docc Alfa")
         #expect(agenda[2].category == .note)
     }
 
@@ -35,7 +35,7 @@ struct DecodingTests {
     @Test func categoriesFromText() {
         func event(_ notes: String) -> AgendaEvent {
             AgendaEvent(evtId: 1, evtCode: "AGNT", evtDatetimeBegin: "2026-09-24T00:00:00+02:00", evtDatetimeEnd: nil,
-                        isFullDay: true, notes: notes, authorName: "ROSSI MARIO", classDesc: "4C INFORMATICA",
+                        isFullDay: true, notes: notes, authorName: "DOCA ALFA", classDesc: "4C INFORMATICA",
                         subjectId: nil, subjectDesc: nil)
         }
         #expect(event("TEST PRATICO DI C++, argomenti: sintassi").category == .test)
@@ -127,7 +127,7 @@ struct SyncPlannerTests {
 
     @Test func teacherIsUsedWhenSubjectIsUnknown() {
         let specs = SyncPlanner.specs(from: agenda, options: SyncOptions())
-        #expect(specs[1].title.hasPrefix("📝 Verdi Anna:"))
+        #expect(specs[1].title.hasPrefix("📝 Docc Alfa:"))
     }
 
     @Test func classroomTasksGoToHomeworkCalendar() {
@@ -415,7 +415,7 @@ struct DayLessonsTests {
                lessonType: type, lessonArg: topic)
     }
 
-    private func slot(_ hour: Int, span: Int = 1, code: String, teacher: String = "ROSSI MARIA") -> TimetableSlot {
+    private func slot(_ hour: Int, span: Int = 1, code: String, teacher: String = "DOCA BETA") -> TimetableSlot {
         let start = 8 * 60 + 10 + (hour - 1) * 60
         return TimetableSlot(weekday: 2, hour: hour, span: span, code: code, teachers: [teacher], room: nil,
                              start: start, end: start + span * 60)
@@ -424,11 +424,11 @@ struct DayLessonsTests {
     /// Docente e compresenza firmano la stessa ora: una riga con due docenti e gli argomenti di entrambi.
     @Test func mergesCoTeachers() {
         let result = DayLessons.build(signed: [
-            lesson(1, hour: 3, subject: "INFORMATICA", teacher: "VERDI ANNA", topic: "Query SQL"),
-            lesson(2, hour: 3, subject: "INFORMATICA", teacher: "SARTORI DAVIDE", topic: "Query SQL", type: "Compresenza")
+            lesson(1, hour: 3, subject: "INFORMATICA", teacher: "DOCC ALFA", topic: "Query SQL"),
+            lesson(2, hour: 3, subject: "INFORMATICA", teacher: "DOCE ALFA", topic: "Query SQL", type: "Compresenza")
         ])
         #expect(result.count == 1)
-        #expect(result[0].teachers == ["Verdi Anna", "Sartori Davide"])
+        #expect(result[0].teachers == ["Docc Alfa", "Doce Alfa"])
         #expect(result[0].topics == ["Query SQL"])
         #expect(result[0].kind == "Compresenza")
         #expect(result[0].hoursLabel == "3ª")
@@ -437,21 +437,21 @@ struct DayLessonsTests {
     /// Due ore della stessa materia (firmate una per una o con durata 2) diventano un blocco "1ª–2ª".
     @Test func joinsConsecutiveHours() {
         let separate = DayLessons.build(signed: [
-            lesson(1, hour: 1, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Logaritmi"),
-            lesson(2, hour: 2, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Logaritmi"),
-            lesson(3, hour: 3, subject: "STORIA", teacher: "ROSSI MARIA")
+            lesson(1, hour: 1, subject: "MATEMATICA", teacher: "DOCB ALFA", topic: "Logaritmi"),
+            lesson(2, hour: 2, subject: "MATEMATICA", teacher: "DOCB ALFA", topic: "Logaritmi"),
+            lesson(3, hour: 3, subject: "STORIA", teacher: "DOCA BETA")
         ])
         #expect(separate.map(\.hoursLabel) == ["1ª–2ª", "3ª"])
         #expect(separate[0].subject == "Matematica")
-        let long = DayLessons.build(signed: [lesson(1, hour: 4, duration: 2, subject: "INGLESE", teacher: "FONTANA ELENA")])
+        let long = DayLessons.build(signed: [lesson(1, hour: 4, duration: 2, subject: "INGLESE", teacher: "DOCF ALFA")])
         #expect(long.map(\.hoursLabel) == ["4ª–5ª"])
     }
 
     /// Argomenti diversi sulle due ore restano due righe.
     @Test func keepsDifferentTopicsApart() {
         let result = DayLessons.build(signed: [
-            lesson(1, hour: 1, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Correzione verifica"),
-            lesson(2, hour: 2, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Logaritmi")
+            lesson(1, hour: 1, subject: "MATEMATICA", teacher: "DOCB ALFA", topic: "Correzione verifica"),
+            lesson(2, hour: 2, subject: "MATEMATICA", teacher: "DOCB ALFA", topic: "Logaritmi")
         ])
         #expect(result.count == 2)
     }
@@ -459,7 +459,7 @@ struct DayLessonsTests {
     /// Oggi: le ore già firmate più quelle ancora da fare, prese dall'orario.
     @Test func fillsPlannedHours() {
         let timetable = Timetable(className: "4C", title: "", slots: [slot(1, span: 2, code: "ITA"), slot(3, code: "MAT")])
-        let result = DayLessons.build(signed: [lesson(1, hour: 1, subject: "LINGUA E LETTERATURA ITALIANA", teacher: "ROSSI MARIA")],
+        let result = DayLessons.build(signed: [lesson(1, hour: 1, subject: "LINGUA E LETTERATURA ITALIANA", teacher: "DOCA BETA")],
                                       planned: timetable.slots(on: 2), timetable: timetable, weekday: 2)
         #expect(result.map(\.hoursLabel) == ["1ª", "2ª", "3ª"])
         #expect(result.map(\.isPlanned) == [false, true, true])
@@ -471,7 +471,7 @@ struct DayLessonsTests {
     /// Blocco di tre ore con solo l'ora centrale firmata (es. supplenza): due righe grigie separate, 1ª e 3ª.
     @Test func splitsPlannedBlockAroundSignedHour() {
         let timetable = Timetable(className: "4C", title: "", slots: [slot(1, span: 3, code: "ITA")])
-        let result = DayLessons.build(signed: [lesson(1, hour: 2, subject: "MATEMATICA", teacher: "BIANCHI LUCA", type: "Supplenza")],
+        let result = DayLessons.build(signed: [lesson(1, hour: 2, subject: "MATEMATICA", teacher: "DOCB ALFA", type: "Supplenza")],
                                       planned: timetable.slots(on: 2), timetable: timetable, weekday: 2)
         #expect(result.map(\.hoursLabel) == ["1ª", "2ª", "3ª"])
         #expect(result.map(\.isPlanned) == [true, false, true])

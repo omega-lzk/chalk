@@ -32,7 +32,7 @@ enum SyntheticTimetable {
             for c in 0..<columns {
                 let center = left + CGFloat(c) * width + width / 2 - 1
                 runs.append(TextRun(text: row.code, rect: CGRect(x: center - 10, y: y + 6, width: 20, height: 8)))
-                runs.append(TextRun(text: "ROSSI", rect: CGRect(x: center - 10, y: y - 6, width: 20, height: 8)))
+                runs.append(TextRun(text: "DOCA", rect: CGRect(x: center - 10, y: y - 6, width: 20, height: 8)))
             }
         }
         return runs
@@ -102,7 +102,7 @@ struct TimetableClassTests {
         #expect(timetable.title == "Orario dal 1 dicembre")
         #expect(timetable.weekdays == [2, 3, 4])
         #expect(timetable.slots.count == 9)
-        #expect(timetable.slots.allSatisfy { $0.code == "MAT" && $0.teachers == ["ROSSI"] })
+        #expect(timetable.slots.allSatisfy { $0.code == "MAT" && $0.teachers == ["DOCA"] })
         let first = try #require(timetable.slots(on: 2).first)
         #expect(first.hour == 1)
         #expect(first.start == 480)

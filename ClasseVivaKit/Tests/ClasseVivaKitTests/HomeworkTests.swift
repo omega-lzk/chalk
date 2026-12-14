@@ -9,7 +9,7 @@ struct HomeworkTests {
     {"items":[
       {"evtId":1,"evtCode":"NEWDC","assignmentDate":"2026-11-26","assignmentTime":null,"expiryDate":"2026-12-01",
        "expiryTime":null,"homeworkDesc":"ricerca su IPv6","homeworkDone":false,"subjectDesc":"SISTEMI E RETI",
-       "teacherName":"ROSSI MARIA","newMessages":true,"studentFiles":[]},
+       "teacherName":"DOCA BETA","newMessages":true,"studentFiles":[]},
       {"evtId":2,"expiryDate":null,"homeworkDesc":"senza data","subjectDesc":"STORIA"}
     ]}
     """#
@@ -23,7 +23,7 @@ struct HomeworkTests {
         #expect(event.begin == CVDate.day("2026-12-01"))
         #expect(!event.hasTime)
         #expect(event.text == "ricerca su IPv6")
-        #expect(event.teacherName == "Rossi Maria")
+        #expect(event.teacherName == "Doca Beta")
         #expect(SubjectResolver(timetable: nil, lessons: []).subject(for: event) == "Sistemi e reti")
     }
 }

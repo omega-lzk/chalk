@@ -11,7 +11,7 @@ struct WidgetFeedTests {
     }
 
     func slot(_ weekday: Int, _ hour: Int, _ code: String, span: Int = 1, start: Int, end: Int) -> TimetableSlot {
-        TimetableSlot(weekday: weekday, hour: hour, span: span, code: code, teachers: ["ROSSI"], room: nil,
+        TimetableSlot(weekday: weekday, hour: hour, span: span, code: code, teachers: ["DOCA"], room: nil,
                       start: start, end: end)
     }
 
@@ -32,7 +32,7 @@ struct WidgetFeedTests {
 
     func testEvent(_ id: Int, _ text: String, subject: String, day: String) -> AgendaEvent {
         AgendaEvent(evtId: id, evtCode: "AGNT", evtDatetimeBegin: "\(day)T00:00:00+01:00", evtDatetimeEnd: nil,
-                    isFullDay: true, notes: text, authorName: "ROSSI MARIO", classDesc: "4C INFORMATICA",
+                    isFullDay: true, notes: text, authorName: "DOCA ALFA", classDesc: "4C INFORMATICA",
                     subjectId: nil, subjectDesc: subject)
     }
 
