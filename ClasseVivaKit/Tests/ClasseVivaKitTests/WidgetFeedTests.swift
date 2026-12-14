@@ -131,6 +131,18 @@ struct WidgetFeedTests {
         #expect(feed.timelineDates(after: date(2026, 11, 28, 10), calendar: cal).first == date(2026, 11, 29))
     }
 
+    @Test func timelineHasEndOfDayWithoutTimes() {
+        // Ore senza orari: il widget passa a "Domani" alle 14:00 (`defaultEndOfDay`), quindi serve quella data.
+        let lessons = [WidgetLesson(hour: 1, span: 1, subject: "Storia", start: nil, end: nil, hasTest: false)]
+        let feed = WidgetFeed(generatedAt: date(2026, 11, 27, 7), updatedAt: date(2026, 11, 27, 7),
+                              weekdays: SchoolDays.defaultWeekdays,
+                              days: [WidgetDay(date: date(2026, 11, 27), lessons: lessons, tests: []),
+                                     WidgetDay(date: date(2026, 11, 30), lessons: lessons, tests: [])])
+        let dates = feed.timelineDates(after: date(2026, 11, 27, 9), calendar: cal)
+        #expect(dates.first == date(2026, 11, 27, 14))
+        #expect(feed.focus(at: date(2026, 11, 27, 14), calendar: cal)?.title == "Lunedì")
+    }
+
     @Test func feedRoundTrip() throws {
         let feed = makeFeed(now: date(2026, 11, 27, 9))
         let data = try JSONEncoder().encode(feed)
