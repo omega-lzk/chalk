@@ -13,7 +13,7 @@ Sottostimare è l'errore pericoloso: uno studente potrebbe credersi al sicuro e 
 
 ## Monte ore (`AnnualHours`)
 
-Fonte: piano dell'offerta formativa della scuola, "L'orario settimanale è di 32 ore (33 ore per le classi seconde) in 5 giorni".
+Fonte: piano dell'offerta formativa della scuola, 32 ore settimanali (33 per le classi seconde) in 5 giorni.
 
 - **Ore settimanali** = coppie (giorno, ora) distinte dell'orario (`Timetable.weeklyHours`). Prima si sommavano le
   celle, quindi due celle nella stessa ora (classe divisa, compresenza scritta due volte) contavano due volte.
@@ -37,7 +37,7 @@ L'orario non si usa per il monte ore se:
 - è dichiarato provvisorio nel titolo ("provvisori…") e ha meno di 30 ore (orario ridotto delle prime settimane).
 
 In questi casi si usa l'**ultimo valore valido della stessa classe** (salvato in `UserDefaults`, chiave
-`lastWeeklyHours`; provenienza `.timetable`), altrimenti il **ripiego del PTOF**: 32 ore, 33 se la classe è una seconda
+`lastWeeklyHours`; provenienza `.timetable`), altrimenti il **ripiego del piano della scuola**: 32 ore, 33 se la classe è una seconda
 (`classDesc` inizia per "2"), con 1 ora di religione (provenienza `.fallback`: nell'interfaccia "~").
 
 Con un orario di un'altra classe anche il conteggio delle assenze lo ignora (non dice quali ore ha perso lo studente).

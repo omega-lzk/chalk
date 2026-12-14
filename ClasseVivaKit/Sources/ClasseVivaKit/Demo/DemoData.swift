@@ -34,7 +34,7 @@ public enum DemoData {
     // MARK: Orario (32 ore)
 
     private struct Teacher {
-        static let italiano = "DOCA BETA"
+        static let italiano = "DOCA ALFA"
         static let matematica = "DOCB ALFA"
         static let informatica = "DOCC ALFA"
         static let sistemi = "DOCD ALFA"

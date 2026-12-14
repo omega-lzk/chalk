@@ -69,7 +69,7 @@ Con l'account di un genitore l'app funziona, ma il totale ufficiale delle ore di
 - L'API di ClasseViva non è documentata né ufficiale: se Spaggiari cambia qualcosa, una parte dell'app può smettere di
   funzionare finché non viene aggiornata.
 - Il **monte ore** (1056 ore, massimo 264 di assenza; 256 per chi esce durante religione) segue il regolamento
-  della scuola. Per un'altra scuola la percentuale e il limite possono non essere giusti.
+  della scuola per cui è nata l'app. Per un'altra scuola la percentuale e il limite possono non essere giusti.
 - L'**orario** viene letto dal PDF della circolare "Orario dal …" in bacheca: se la tua scuola lo pubblica in altro
   modo, o la classe non si trova, l'app te lo dice e ti fa scegliere la riga.
 - **Giustificare** dall'app funziona solo se la scuola usa il libretto web e il tuo account è abilitato. Da studente
