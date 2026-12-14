@@ -153,7 +153,8 @@ public actor CalendarSyncService {
             calendars[.homework] = homework // per ripulirlo
         }
 
-        let desired = specs.filter { window.contains($0.start) && calendars[$0.target] != nil }
+        // La fine della finestra è esclusa: EventKit non restituisce gli eventi che iniziano proprio lì.
+        let desired = specs.filter { $0.start >= window.start && $0.start < window.end && calendars[$0.target] != nil }
 
         var existing: [ExistingItem] = []
         var eventsById: [String: EKEvent] = [:]
