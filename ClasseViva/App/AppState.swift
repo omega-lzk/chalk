@@ -1439,6 +1439,8 @@ final class AppState {
             librettoConfig = nil
             librettoError = LibrettoError.webSessionExpired.localizedDescription
         } catch {
+            // Vista chiusa durante il caricamento: l'annullamento non deve cancellare la configurazione.
+            guard !Task.isCancelled else { return }
             Log.write(.app, .error, "libretto web: \(error.localizedDescription)")
             librettoConfig = nil
             librettoError = error.localizedDescription
