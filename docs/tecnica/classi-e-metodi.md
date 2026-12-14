@@ -36,6 +36,7 @@ Tutti `Codable` e `Sendable`, con quasi ogni campo opzionale (l'API non è docum
 | `Period`, `StudentCard` | Quadrimestri; scheda dello studente (nome, scuola) |
 | `DisciplinaryNote` (`Kind`) | Nota: annotazione, disciplinare, richiamo, sanzione (`NTTE`, `NTCL`, `NTWN`, `NTST`) |
 | `SchoolDocument`, `SchoolReport` | Pagella scaricabile (per `hash`); esito dello scrutinio da aprire nel browser |
+| `AttachmentFile` | Nome del file temporaneo di allegati e documenti: tiene un'estensione nota, altrimenti la ricava dal contenuto (PDF, PNG, JPG, GIF, ZIP; di base `.pdf`). `validate` dà errore se il file è vuoto |
 
 ### `Auth/`
 
