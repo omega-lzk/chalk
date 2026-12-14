@@ -8,7 +8,7 @@ public struct DayLesson: Sendable, Hashable, Identifiable {
     /// Quante ore consecutive.
     public let span: Int
     public let subject: String
-    /// "Doca Beta"; più docenti in compresenza.
+    /// "Doca Alfa"; più docenti in compresenza.
     public let teachers: [String]
     /// Argomenti scritti dai docenti nel registro, senza doppioni.
     public let topics: [String]
