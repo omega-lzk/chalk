@@ -137,6 +137,8 @@ final class AppState {
     var isRefreshing = false
     /// Cambia a ogni uscita: un aggiornamento partito prima non scrive i dati di chi è uscito (vedi `refresh()`).
     @ObservationIgnored private var accountEpoch = 0
+    /// Un `refresh()` chiesto mentre ne girava già uno (vedi il `defer` di `refresh()`).
+    @ObservationIgnored private var refreshMissed = false
     var lastError: String?
     var lastSyncReport: SyncReport?
     var calendarError: String?
@@ -412,6 +414,7 @@ final class AppState {
         defer { isLoggingOut = false }
         #endif
         accountEpoch += 1
+        refreshMissed = false
         stopScheduler()
         await client.logout()
         await libretto.setCredentials(nil)
@@ -469,14 +472,19 @@ final class AppState {
     // MARK: Dati
 
     func refresh() async {
-        guard !isDemo, !isRefreshing, phase == .ready || phase == .calendarOnboarding else { return }
+        guard !isDemo, phase == .ready || phase == .calendarOnboarding else { return }
+        guard !isRefreshing else {
+            refreshMissed = true
+            return
+        }
         isRefreshing = true
+        refreshMissed = false
         let epoch = accountEpoch
         defer {
             isRefreshing = false
             // Nel frattempo è uscito un account ed è entrato un altro: il suo `refresh()` era uscito subito
-            // per `isRefreshing`, quindi lo rifacciamo adesso.
-            if epoch != accountEpoch, phase == .ready || phase == .calendarOnboarding {
+            // per `isRefreshing`, quindi lo rifacciamo adesso (solo se qualcuno l'ha chiesto dopo l'uscita).
+            if epoch != accountEpoch, refreshMissed, phase == .ready || phase == .calendarOnboarding {
                 Task { await self.refresh() }
             }
         }
