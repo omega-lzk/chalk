@@ -107,7 +107,7 @@ Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**;
 - **Grafico della media generale**: su iPhone e iPad è una linea continua senza i punti (sul Mac restano), che segue l'andamento delle medie delle materie.
 
 ### Assenze e libretto web
-- **Monte ore fisso** (regolamento del Volterra, uguale per tutte le classi): **1056, massimo 264** per chi frequenta religione; **1024, massimo 256** per chi esce durante l'ora. Niente calcolo dall'orario, niente 33 ore per le seconde, niente valore personalizzato (`AnnualHours`).
+- **Monte ore fisso** (regolamento della scuola, uguale per tutte le classi): **1056, massimo 264** per chi frequenta religione; **1024, massimo 256** per chi esce durante l'ora. Niente calcolo dall'orario, niente 33 ore per le seconde, niente valore personalizzato (`AnnualHours`).
 - **Ore di assenza ufficiali**: il numero mostrato è il totale letto dalla scheda Sintetica del registro web (`docs/sintetica-ore-assenza.md`), con percentuale e limite dell'utente; mai una stima, mai 0 se la pagina non risponde (resta l'ultimo valore, con la data). Non si legge con l'account genitore. La ricostruzione delle ore dall'orario (`AbsenceStats`, `LegacyAbsenceCount`, tetto per giorno, stima prudente) è stata rimossa perché non più mostrata: si recupera dal commit `4e700a6`. Dettagli storici in `docs/superpowers/specs/2026-11-28-monte-ore-e-assenze-design.md` (superata sul monte ore).
 - **Religione**: la domanda "Esci da scuola durante l'ora di religione?" (Sì/No) si fa una volta sola nell'onboarding, su tutte le piattaforme (Mac compreso, chiave `religionAsked`), e non si può saltare; la scelta si cambia sempre in Impostazioni › Account (Aderente / Non aderente e, per chi non aderisce, "Resto a scuola" o "Esco da scuola"), anche su Mac; senza risposta vale No. Con "Sì" l'ora di religione è esclusa dai conteggi, ma solo quando è davvero religione.
 - **Libretto web**, nel menu Assenze (e il pulsante Giustifica in Agenda):
@@ -129,8 +129,8 @@ Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**;
 - Filtro "Da confermare". Pallino arancione sulle comunicazioni ancora in sospeso.
 
 ### Orario e aggiornamenti
-- **Orario:** viene dal PDF della circolare "orari" più recente in bacheca (non gli orari di ricevimento o segreteria); si provano tutti gli allegati "…Classi…", poi gli altri PDF. La classe viene dal registro dello studente ("4C INFORMATICA", "1^A", "1 A" → "4C", "1A"), quindi ogni compagno vede la sua classe.
-  - Mai l'orario di un'altra classe in silenzio: "1A" non prende "1AG"; "4C INFORMATICA" prende "4CI" perché la "I" la conferma l'indirizzo.
+- **Orario:** viene dal PDF della circolare "orari" più recente in bacheca (non gli orari di ricevimento o segreteria); si provano tutti gli allegati "…Classi…", poi gli altri PDF. La classe viene dal registro dello studente ("3B INFORMATICA", "1^A", "1 A" → "3B", "1A"), quindi ogni compagno vede la sua classe.
+  - Mai l'orario di un'altra classe in silenzio: "1A" non prende "1AG"; "3B INFORMATICA" prende "3BI" perché la "I" la conferma l'indirizzo.
   - Se la classe non si trova o è ambigua (es. "5AI" e "5AT"), la scheda Orario lo dice; su iPhone e iPad c'è "Scegli la classe" (anche in Impostazioni › Account). La scelta vale finché non cambia la classe nel registro.
   - Al cambio d'anno l'orario della classe vecchia si scarta.
 - **Aggiornamenti:**

@@ -35,7 +35,7 @@ struct DecodingTests {
     @Test func categoriesFromText() {
         func event(_ notes: String) -> AgendaEvent {
             AgendaEvent(evtId: 1, evtCode: "AGNT", evtDatetimeBegin: "2026-09-24T00:00:00+02:00", evtDatetimeEnd: nil,
-                        isFullDay: true, notes: notes, authorName: "DOCA ALFA", classDesc: "4C INFORMATICA",
+                        isFullDay: true, notes: notes, authorName: "DOCA ALFA", classDesc: "3B INFORMATICA",
                         subjectId: nil, subjectDesc: nil)
         }
         #expect(event("TEST PRATICO DI C++, argomenti: sintassi").category == .test)
@@ -110,7 +110,7 @@ struct SyncPlannerTests {
     }
 
     private func task(_ id: String, due: String, state: ClassroomTask.State? = nil) -> ClassroomTask {
-        ClassroomTask(id: id, courseId: "c", courseName: "4C Informatica", title: "Relazione", details: nil,
+        ClassroomTask(id: id, courseId: "c", courseName: "3B Informatica", title: "Relazione", details: nil,
                       due: CVDate.day(due), hasDueTime: false, link: nil, state: state, late: false,
                       maxPoints: nil, grade: nil)
     }
@@ -188,8 +188,8 @@ struct SyncPlannerTests {
 
 @Suite("Orario e materie")
 struct InsightsTests {
-    /// Orario minimo della 4C: lunedì 1ª Lab. informatica, 2ª Storia, 3ª Italiano.
-    let timetable = Timetable(className: "4C", title: "Orario", slots: [
+    /// Orario minimo della 3B: lunedì 1ª Lab. informatica, 2ª Storia, 3ª Italiano.
+    let timetable = Timetable(className: "3B", title: "Orario", slots: [
         TimetableSlot(weekday: 2, hour: 1, span: 1, code: "L.INF", teachers: ["DOCA", "DOCB"], room: "LIG", start: 490, end: 540),
         TimetableSlot(weekday: 2, hour: 2, span: 1, code: "STO", teachers: ["DOCC"], room: "2_33", start: 540, end: 590),
         TimetableSlot(weekday: 2, hour: 3, span: 1, code: "ITA", teachers: ["DOCC"], room: "2_33", start: 600, end: 660),
@@ -198,7 +198,7 @@ struct InsightsTests {
 
     private func event(_ notes: String, author: String, begin: String, fullDay: Bool) -> AgendaEvent {
         AgendaEvent(evtId: 1, evtCode: "AGNT", evtDatetimeBegin: begin, evtDatetimeEnd: nil, isFullDay: fullDay,
-                    notes: notes, authorName: author, classDesc: "4C INFORMATICA", subjectId: nil, subjectDesc: nil)
+                    notes: notes, authorName: author, classDesc: "3B INFORMATICA", subjectId: nil, subjectDesc: nil)
     }
 
     @Test func subjectNames() {
@@ -208,7 +208,7 @@ struct InsightsTests {
         #expect(SubjectNames.name(forCode: "MAT. CMPL") == "Complementi di matematica")
         #expect(SubjectNames.name(forClasseViva: "LINGUA E LETTERATURA ITALIANA") == "Italiano")
         #expect(SubjectNames.base("Lab. informatica") == "Informatica")
-        #expect(TimetableParser.classCode(from: "4C INFORMATICA") == "4C")
+        #expect(TimetableParser.classCode(from: "3B INFORMATICA") == "3B")
     }
 
     @Test func teacherMatching() {
@@ -236,12 +236,12 @@ struct InsightsTests {
 struct SubjectKeywordTests {
     private func event(_ text: String, author: String) -> AgendaEvent {
         AgendaEvent(evtId: 1, evtCode: "AGNT", evtDatetimeBegin: "2026-09-17T00:00:00+02:00", evtDatetimeEnd: nil, isFullDay: true,
-                    notes: text, authorName: author, classDesc: "4C INFORMATICA", subjectId: nil, subjectDesc: nil)
+                    notes: text, authorName: author, classDesc: "3B INFORMATICA", subjectId: nil, subjectDesc: nil)
     }
 
     @Test func keywordMustStartAWord() {
         // "tema" (Italiano) è dentro "sistema": conta solo "storia".
-        let timetable = Timetable(className: "4C", title: "Orario", slots: [
+        let timetable = Timetable(className: "3B", title: "Orario", slots: [
             TimetableSlot(weekday: 2, hour: 1, span: 1, code: "STO", teachers: ["DOCA"], room: nil, start: 490, end: 540),
             TimetableSlot(weekday: 2, hour: 2, span: 2, code: "ITA", teachers: ["DOCA"], room: nil, start: 540, end: 640)
         ])
@@ -251,7 +251,7 @@ struct SubjectKeywordTests {
     }
 
     @Test func longestKeywordWins() {
-        let timetable = Timetable(className: "4C", title: "Orario", slots: [
+        let timetable = Timetable(className: "3B", title: "Orario", slots: [
             TimetableSlot(weekday: 2, hour: 1, span: 3, code: "MAT", teachers: ["DOCB"], room: nil, start: 490, end: 640),
             TimetableSlot(weekday: 3, hour: 1, span: 1, code: "MAT. CMPL", teachers: ["DOCB"], room: nil, start: 490, end: 540)
         ])
@@ -410,7 +410,7 @@ struct WebSessionTests {
 struct DayLessonsTests {
     private func lesson(_ id: Int, hour: Int, duration: Int = 1, subject: String, teacher: String,
                         topic: String? = nil, type: String = "Lezione") -> Lesson {
-        Lesson(evtId: id, evtDate: "2026-11-23", classDesc: "4C INFORMATICA", evtCode: "LSF0", evtHPos: hour,
+        Lesson(evtId: id, evtDate: "2026-11-23", classDesc: "3B INFORMATICA", evtCode: "LSF0", evtHPos: hour,
                evtDuration: duration, authorName: teacher, subjectId: nil, subjectDesc: subject,
                lessonType: type, lessonArg: topic)
     }
@@ -458,7 +458,7 @@ struct DayLessonsTests {
 
     /// Oggi: le ore già firmate più quelle ancora da fare, prese dall'orario.
     @Test func fillsPlannedHours() {
-        let timetable = Timetable(className: "4C", title: "", slots: [slot(1, span: 2, code: "ITA"), slot(3, code: "MAT")])
+        let timetable = Timetable(className: "3B", title: "", slots: [slot(1, span: 2, code: "ITA"), slot(3, code: "MAT")])
         let result = DayLessons.build(signed: [lesson(1, hour: 1, subject: "LINGUA E LETTERATURA ITALIANA", teacher: "DOCA BETA")],
                                       planned: timetable.slots(on: 2), timetable: timetable, weekday: 2)
         #expect(result.map(\.hoursLabel) == ["1ª", "2ª", "3ª"])
@@ -470,7 +470,7 @@ struct DayLessonsTests {
 
     /// Blocco di tre ore con solo l'ora centrale firmata (es. supplenza): due righe grigie separate, 1ª e 3ª.
     @Test func splitsPlannedBlockAroundSignedHour() {
-        let timetable = Timetable(className: "4C", title: "", slots: [slot(1, span: 3, code: "ITA")])
+        let timetable = Timetable(className: "3B", title: "", slots: [slot(1, span: 3, code: "ITA")])
         let result = DayLessons.build(signed: [lesson(1, hour: 2, subject: "MATEMATICA", teacher: "DOCB ALFA", type: "Supplenza")],
                                       planned: timetable.slots(on: 2), timetable: timetable, weekday: 2)
         #expect(result.map(\.hoursLabel) == ["1ª", "2ª", "3ª"])

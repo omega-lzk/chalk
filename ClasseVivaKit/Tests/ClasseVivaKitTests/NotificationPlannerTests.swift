@@ -30,7 +30,7 @@ struct NotificationPlannerTests {
 
     func test(_ id: Int, _ begin: String, subject: String? = nil) -> AgendaEvent {
         AgendaEvent(evtId: id, evtCode: "AGNT", evtDatetimeBegin: begin, evtDatetimeEnd: nil, isFullDay: false,
-                    notes: "Verifica scritta", authorName: "DOCA ALFA", classDesc: "4C INFORMATICA",
+                    notes: "Verifica scritta", authorName: "DOCA ALFA", classDesc: "3B INFORMATICA",
                     subjectId: nil, subjectDesc: subject)
     }
 

@@ -9,7 +9,7 @@ struct SinteticaPageTests {
     }
 
     @Test func parsesIntegerHours() {
-        #expect(SinteticaPage.parse(html: page("ore di assenza: 37  (3.50 %)")) == 37)
+        #expect(SinteticaPage.parse(html: page("ore di assenza: 21  (1.99 %)")) == 21)
     }
 
     @Test func parsesDecimalWithComma() {
@@ -21,7 +21,7 @@ struct SinteticaPageTests {
     }
 
     @Test func parsesNonBreakingSpaces() {
-        #expect(SinteticaPage.parse(html: page("ore di assenza:&nbsp;37&nbsp;(&nbsp;3.50&nbsp;%&nbsp;)")) == 37)
+        #expect(SinteticaPage.parse(html: page("ore di assenza:&nbsp;21&nbsp;(&nbsp;1.99&nbsp;%&nbsp;)")) == 21)
     }
 
     @Test func parsesZero() {

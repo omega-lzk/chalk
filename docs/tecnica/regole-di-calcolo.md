@@ -102,7 +102,7 @@ Nell'agenda la materia manca quasi sempre. In ordine:
 L'app mostra il **totale letto dalla scheda Sintetica** del registro web: mai una stima. Se la pagina non risponde
 resta l'ultimo valore, con la data ("aggiornato il …" se non è di oggi). Con un account genitore non si legge.
 
-- **Monte ore fisso** (`AnnualHours`, regolamento dell'ITT Volterra): 1056 ore e massimo **264** di assenza (25%) per chi
+- **Monte ore fisso** (`AnnualHours`, regolamento della scuola): 1056 ore e massimo **264** di assenza (25%) per chi
   frequenta religione; 1024 e **256** per chi esce da scuola durante l'ora (la domanda si fa una sola volta, nell'onboarding).
   Chi fa l'attività alternativa resta a 264. Niente calcolo dall'orario e niente valore per scuola.
 - **Percentuale** = ore ÷ monte ore dell'utente (non quello impostato nel registro), **troncata** al primo decimale. L'anello
@@ -163,11 +163,11 @@ questi file) e si riuniscono i frammenti attaccati. Poi (`Grid`):
 
 ### Quale riga è la classe (`ClassCode`)
 
-Il registro scrive la classe in modi diversi ("4C INFORMATICA", "1^A", "1 A"); il PDF ha etichette come "1A", "1AG",
-"4CI". Si confrontano solo lettere e cifre maiuscole e **non si sceglie mai a caso**:
+Il registro scrive la classe in modi diversi ("3B INFORMATICA", "1^A", "1 A"); il PDF ha etichette come "1A", "1AG",
+"3BI". Si confrontano solo lettere e cifre maiuscole e **non si sceglie mai a caso**:
 
 1. etichetta uguale al codice → presa ("1A" prende "1A", non "1AG");
-2. altrimenti le etichette "codice più sole lettere" ("1AG", "4CI"): una sola con le lettere in più **confermate** dalle
+2. altrimenti le etichette "codice più sole lettere" ("1AG", "3BI"): una sola con le lettere in più **confermate** dalle
    parole dopo il codice nel registro ("I" o "INF" per "INFORMATICA") → presa; due o più → ambigua; una sola non confermata
    → non trovata, perché mostrare in silenzio l'orario di un'altra classe è l'errore peggiore;
 3. nessuna → non trovata.

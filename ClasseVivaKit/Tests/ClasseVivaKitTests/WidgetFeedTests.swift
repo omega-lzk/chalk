@@ -17,7 +17,7 @@ struct WidgetFeedTests {
 
     /// Lunedì: Italiano, Matematica, Informatica (3ª–4ª). Venerdì: Storia, Inglese, Matematica (fine 11:10).
     var timetable: Timetable {
-        Timetable(className: "4C", title: "", slots: [
+        Timetable(className: "3B", title: "", slots: [
             slot(2, 1, "ITA", start: 490, end: 550),
             slot(2, 2, "MAT", start: 550, end: 610),
             slot(2, 3, "INF", span: 2, start: 610, end: 730),
@@ -32,7 +32,7 @@ struct WidgetFeedTests {
 
     func testEvent(_ id: Int, _ text: String, subject: String, day: String) -> AgendaEvent {
         AgendaEvent(evtId: id, evtCode: "AGNT", evtDatetimeBegin: "\(day)T00:00:00+01:00", evtDatetimeEnd: nil,
-                    isFullDay: true, notes: text, authorName: "DOCA ALFA", classDesc: "4C INFORMATICA",
+                    isFullDay: true, notes: text, authorName: "DOCA ALFA", classDesc: "3B INFORMATICA",
                     subjectId: nil, subjectDesc: subject)
     }
 

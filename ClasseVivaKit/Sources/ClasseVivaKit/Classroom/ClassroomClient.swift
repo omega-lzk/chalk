@@ -43,7 +43,7 @@ public struct ClassroomTask: Codable, Sendable, Hashable, Identifiable {
     /// Giorno di consegna (mezzanotte, ora italiana).
     public var dueDay: Date? { due.map { CVDate.calendar.startOfDay(for: $0) } }
 
-    /// Materia ricavata dal nome del corso ("4C Informatica 2026/27" → "Informatica").
+    /// Materia ricavata dal nome del corso ("3B Informatica 2026/27" → "Informatica").
     public var subject: String {
         let name = courseName.lowercased()
         let known = ["Informatica", "Sistemi e reti", "Telecomunicazioni", "TPSIT", "Matematica", "Italiano",

@@ -42,9 +42,9 @@
   - `public enum SinteticaPage { public static func parse(html: String) -> Double?; public static func isLogin(html: String) -> Bool }`
 
 - [ ] **Step 1: Write the failing tests** (Swift Testing, HTML inventato)
-  - `parsesIntegerHours`: `ore di assenza: 37  (3.50 %)` → 37.
+  - `parsesIntegerHours`: `ore di assenza: 21  (1.99 %)` → 21.
   - `parsesDecimalWithComma`: `ore di assenza: 12,5  (1,18 %)` → 12.5.
-  - `parsesNonBreakingSpaces`: `ore di assenza:&nbsp;37&nbsp;(&nbsp;3.50&nbsp;%&nbsp;)` → 37.
+  - `parsesNonBreakingSpaces`: `ore di assenza:&nbsp;21&nbsp;(&nbsp;1.99&nbsp;%&nbsp;)` → 21.
   - `parsesZero`: `ore di assenza: 0  (0.00 %)` → 0 (un vero zero è valido).
   - `missingPhraseIsNil`: pagina con `skeda_sintesi` ma senza la frase → nil.
   - `loginPageIsDetected`: HTML con titolo `Login CVV Classeviva` e senza `skeda_sintesi` → `isLogin` true; pagina con `skeda_sintesi` → false.

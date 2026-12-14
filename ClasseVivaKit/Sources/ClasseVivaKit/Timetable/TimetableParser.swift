@@ -49,7 +49,7 @@ public struct Timetable: Codable, Sendable, Equatable {
 public enum TimetableParser {
     public enum ParseError: Error { case unreadable }
 
-    /// "4C INFORMATICA" → "4C" (vedi `ClassCode.parse`).
+    /// "3B INFORMATICA" → "3B" (vedi `ClassCode.parse`).
     public static func classCode(from classDesc: String) -> String {
         ClassCode.parse(classDesc) ?? classDesc.trimmingCharacters(in: .whitespaces).uppercased()
     }
@@ -71,7 +71,7 @@ public enum TimetableParser {
 /// Esito della ricerca della classe in un PDF d'orario.
 public enum TimetableLookup: Sendable, Equatable {
     case found(Timetable)
-    /// `code` è la classe cercata ("4C").
+    /// `code` è la classe cercata ("3B").
     case notFound(code: String)
     /// Più etichette possibili per la stessa classe ("5AI", "5AT" per "5A"): nessuna scelta silenziosa.
     case ambiguous([String])

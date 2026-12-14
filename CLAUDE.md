@@ -45,7 +45,7 @@ Si parla in italiano.
   Si apre anche da metà pagina partendo dalla striscia in alto. Codice: `Features/Tomorrow/PullMenu.swift`,
   `ClasseVivaKit/.../Insights/SchoolDays.swift`, `PullMenuTracker.swift`. Spec e piano in `docs/superpowers/`.
 - **Orario**: PDF della circolare "orari" più recente in bacheca (allegato "…Classi…"); la classe viene dal `classDesc`
-  di agenda/lezioni dello studente ("4C INFORMATICA" → "4C"). Quindi ogni studente vede la sua classe.
+  di agenda/lezioni dello studente ("3B INFORMATICA" → "3B"). Quindi ogni studente vede la sua classe.
 - **Compiti assegnati**: stanno in `homeworks` (non in `agenda/all`), si trasformano in eventi AGHW nel giorno di scadenza e finiscono
   in Agenda e Oggi/Domani su iOS e iPadOS (`ClasseVivaClient.homework`, `HomeworkItem`).
 - **Ore di assenza**: il numero mostrato è quello ufficiale della scheda Sintetica (`docs/sintetica-ore-assenza.md`); la ricostruzione

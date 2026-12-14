@@ -172,7 +172,7 @@ scadenza l'app lo dice e si rifà l'accesso.
 ### Ore di assenza ufficiali (scheda Sintetica)
 
 `GET https://web.spaggiari.eu/tic/app/default/consultasingolo.php`, senza parametri, con la stessa sessione del libretto.
-Il totale è una frase nell'HTML ("ore di assenza: 37  (3.50 %)"), letta con una regola precisa (`SinteticaPage.parse`).
+Il totale è una frase nell'HTML ("ore di assenza: 21  (1.99 %)"), letta con una regola precisa (`SinteticaPage.parse`).
 Dettagli, regola, varianti e perché basta un GET: [`../sintetica-ore-assenza.md`](../sintetica-ore-assenza.md).
 
 Flusso (`LibrettoWebClient.officialAbsenceHours`): se non c'è sessione si fa il login web (con la CIE si lancia

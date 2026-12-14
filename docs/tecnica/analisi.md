@@ -77,7 +77,7 @@ Anche l'uso del nome e dell'API di un servizio altrui, pur senza scopo di lucro,
 | Categoria di un evento dall'elenco di parole nel testo | Una verifica senza le parole giuste finisce tra le annotazioni, un'annotazione con "pag" tra i compiti |
 | Materia di un'annotazione da docente e orario | Con un docente con più materie e un testo ambiguo può sbagliare (vince la più ore) |
 | Orario dal PDF di Index Education | Dipende dal formato dell'esportazione e dal modo in cui la scuola lo pubblica; funziona sulle classi viste, non c'è garanzia per altre scuole |
-| Monte ore e limite fissi (1056/264, 1024/256) | Corretti per il Volterra, **sbagliati altrove**: non c'è modo di cambiarli |
+| Monte ore e limite fissi (1056/264, 1024/256) | Corretti per la scuola di partenza, **sbagliati altrove**: non c'è modo di cambiarli |
 | Compiti da `homeworks` | Si usano solo testo, materia, docente e scadenza; non lo stato "fatto", l'ora né i messaggi |
 
 ### Accesso e sessioni
@@ -161,8 +161,8 @@ Letti `KeychainStore`, `LibrettoWebClient`, `GoogleOAuth`, `Redactor`, `Diagnost
 1. Fare **una release di prova** dalle Actions (con "Pubblica") e controllare che un'app con una build più vecchia mostri
    "Versione … disponibile" e che il link scarichi l'IPA.
 2. Provare con un account vero le funzioni non ancora verificate (sezione 2), almeno Bacheca (presa visione), Note e
-   Pagelle, e leggere cosa serve davvero agli studenti di altre classi: orario e monte ore sono i punti più legati al
-   Volterra.
+   Pagelle, e leggere cosa serve davvero agli studenti di altre classi: orario e monte ore sono i punti più legati alla
+   scuola di partenza.
 3. Rendere affidabile l'autotest della CI, o toglierlo dai controlli obbligatori, perché una CI rossa a ogni push
    nasconde i problemi veri.
 4. Decidere se il monte ore diventa un'impostazione (per scuola e per chi esce da religione) o se resta fisso e dichiarato.

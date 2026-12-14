@@ -4,7 +4,7 @@ import Foundation
 /// Tutto inventato (studente, docenti, voti): nessun dato reale finisce nel repository.
 /// Le date sono relative a `now`, così l'app sembra sempre "viva".
 public enum DemoData {
-    public static let className = "4C INFORMATICA"
+    public static let className = "3B INFORMATICA"
 
     /// `full`: volumi da anno scolastico vero (agenda fino a giugno, mesi di lezioni, tante circolari),
     /// per l'autotest della CI che cerca i blocchi dell'interfaccia.
@@ -34,16 +34,16 @@ public enum DemoData {
     // MARK: Orario (32 ore)
 
     private struct Teacher {
-        static let italiano = "ROSSI MARIA"
-        static let matematica = "BIANCHI LUCA"
-        static let informatica = "VERDI ANNA"
-        static let sistemi = "NERI PAOLO"
-        static let tpsit = "GALLI SARA"
-        static let telecom = "COSTA MARCO"
-        static let inglese = "FONTANA ELENA"
-        static let motorie = "RICCI GIORGIO"
-        static let religione = "MORETTI LUIGI"
-        static let labInfo = "SARTORI DAVIDE"
+        static let italiano = "DOCA ALFA"
+        static let matematica = "DOCB ALFA"
+        static let informatica = "DOCC ALFA"
+        static let sistemi = "DOCD ALFA"
+        static let tpsit = "DOCE ALFA"
+        static let telecom = "DOCF ALFA"
+        static let inglese = "DOCG ALFA"
+        static let motorie = "DOCH ALFA"
+        static let religione = "DOCI ALFA"
+        static let labInfo = "DOCL ALFA"
     }
 
     /// weekday → (sigla, ore, docenti, aula)
@@ -74,7 +74,7 @@ public enum DemoData {
                 hour += span
             }
         }
-        return ["className": "4C", "title": "Orario dal 15 settembre", "slots": slots]
+        return ["className": "3B", "title": "Orario dal 15 settembre", "slots": slots]
     }
 
     // MARK: Date
@@ -340,7 +340,7 @@ public enum DemoData {
         }
         func task(_ id: String, _ course: String, _ title: String, _ details: String?, _ date: Date, time: Int? = nil,
                   state: ClassroomTask.State = .created, late: Bool = false, grade: Double? = nil) -> ClassroomTask {
-            ClassroomTask(id: id, courseId: "demo-\(course)", courseName: "4C \(course)", title: title, details: details,
+            ClassroomTask(id: id, courseId: "demo-\(course)", courseName: "3B \(course)", title: title, details: details,
                           due: due(date, time), hasDueTime: time != nil, link: URL(string: "https://classroom.google.com/"),
                           state: state, late: late, maxPoints: 10, grade: grade)
         }

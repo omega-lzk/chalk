@@ -2,8 +2,8 @@ import Foundation
 
 /// La classe dello studente e il suo abbinamento alle etichette delle righe del PDF d'orario.
 ///
-/// Il registro scrive la classe in modi diversi ("4C INFORMATICA", "1^A", "1 A"); il PDF ha etichette come
-/// "1A", "1AG", "4CI", "5AT". Si confrontano solo lettere e cifre e non si sceglie mai a caso: se l'abbinamento
+/// Il registro scrive la classe in modi diversi ("3B INFORMATICA", "1^A", "1 A"); il PDF ha etichette come
+/// "1A", "1AG", "3BI", "5AT". Si confrontano solo lettere e cifre e non si sceglie mai a caso: se l'abbinamento
 /// non è sicuro lo si dice (`notFound`, `ambiguous`) e decide lo studente.
 public enum ClassCode {
     public enum Match: Sendable, Equatable {
@@ -16,13 +16,13 @@ public enum ClassCode {
 
     private static let separators: Set<Character> = [" ", "^", "°", "º", "ª", "-", "_", ".", "/"]
 
-    /// Numero e lettere della classe: "4C INFORMATICA" → "4C", "1^A" → "1A", "1 A" → "1A".
+    /// Numero e lettere della classe: "3B INFORMATICA" → "3B", "1^A" → "1A", "1 A" → "1A".
     /// `nil` se non c'è un numero seguito da almeno una lettera.
     public static func parse(_ classDesc: String) -> String? {
         split(classDesc)?.code
     }
 
-    /// Codice della classe e parole che lo seguono ("4C INFORMATICA" → "4C", ["INFORMATICA"]).
+    /// Codice della classe e parole che lo seguono ("3B INFORMATICA" → "3B", ["INFORMATICA"]).
     static func split(_ classDesc: String) -> (code: String, hint: [String])? {
         let chars = Array(classDesc.uppercased())
         guard var i = chars.firstIndex(where: isDigit) else { return nil }
@@ -42,12 +42,12 @@ public enum ClassCode {
         return (code + letters, hint)
     }
 
-    /// Solo lettere e cifre, maiuscole: "4C_INF" → "4CINF", "1^A" → "1A".
+    /// Solo lettere e cifre, maiuscole: "3B_INF" → "3BINF", "1^A" → "1A".
     public static func normalize(_ label: String) -> String {
         label.uppercased().filter { $0.isLetter || $0.isNumber }
     }
 
-    /// `label` (normalizzata) è il codice seguito solo da lettere: "1AG" per "1A", "4CI" per "4C"; non "1A2", non "11A".
+    /// `label` (normalizzata) è il codice seguito solo da lettere: "1AG" per "1A", "3BI" per "3B"; non "1A2", non "11A".
     static func isExtension(_ label: String, of code: String) -> Bool {
         !code.isEmpty && label.count > code.count && label.hasPrefix(code)
             && label.dropFirst(code.count).allSatisfy(\.isLetter)
@@ -62,14 +62,14 @@ public enum ClassCode {
         return first.hasPrefix(suffix) || initials.hasPrefix(suffix)
     }
 
-    /// Abbinamento della classe del registro ("4C INFORMATICA") alle etichette del PDF.
+    /// Abbinamento della classe del registro ("3B INFORMATICA") alle etichette del PDF.
     public static func match(classDesc: String, labels: [String]) -> Match {
         guard let parts = split(classDesc) else { return match(code: normalize(classDesc), labels: labels) }
         return match(code: parts.code, hint: parts.hint, labels: labels)
     }
 
     /// 1) etichetta uguale al codice → presa;
-    /// 2) altrimenti le etichette "codice + sole lettere" ("1AG", "4CI"): se una sola ha le lettere in più confermate
+    /// 2) altrimenti le etichette "codice + sole lettere" ("1AG", "3BI"): se una sola ha le lettere in più confermate
     ///    da `hint` → presa; se sono due o più → `.ambiguous`; una sola non confermata ("1AG" per "1A") → `.notFound`:
     ///    è quasi sempre un'altra classe, e mostrarne l'orario in silenzio è l'errore peggiore;
     /// 3) nessuna → `.notFound`.

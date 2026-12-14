@@ -20,7 +20,7 @@ nessuna parte.
 
 ```
 Lunedì 1
- 📌 Annotazione · Rossi           da sabato
+ 📌 Annotazione · Doca            da sabato
     Portare il libro di laboratorio
  📝 Verifica · Matematica
 ```
