@@ -49,7 +49,7 @@ enum Palette {
         }
     }
 
-    /// Verde fino al 15% di ore perse, poi arancio, rosso oltre il 25% (limite di legge).
+    /// Verde sotto il 15% di ore perse, arancio sotto il 25%, rosso dal 25% (limite di legge).
     static func absenceTint(_ ratio: Double?) -> Color {
         guard let ratio else { return .secondary }
         switch ratio {

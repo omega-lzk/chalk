@@ -46,7 +46,7 @@ Secondo `docs/riepilogo.md` **non sono ancora state verificate con un account ve
   senza rete: pianificazione dei calendari, notifiche, ore del giorno, abbinamento della classe all'orario, esito di un
   accesso a Google.
 - **Dati incerti trattati con cautela.** L'API non è documentata, quindi i campi sono opzionali, la decodifica è tollerante
-  (booleani come 0/1/stringhe, elementi malformati scartati uno per uno, cache vecchie ancora leggibili) e una richiesta
+  (booleani come 0/1/stringhe, cache vecchie ancora leggibili; elementi malformati scartati uno per uno solo nel libretto web) e una richiesta
   facoltativa che fallisce non butta via i dati di prima. L'app non mostra mai un numero inventato: le ore ufficiali sono
   "non disponibili" se la pagina non risponde, e le ore ricostruite sono state tolte perché non si potevano garantire.
 - **Mai a caso sulla classe.** L'orario sbagliato è il rischio peggiore: se la classe non si abbina con certezza, l'app
