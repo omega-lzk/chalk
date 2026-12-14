@@ -93,6 +93,7 @@ Tutti `Codable` e `Sendable`, con quasi ogni campo opzionale (l'API non è docum
 | `SchoolDays`, `FocusDay` | Giorni di scuola, `schoolDay(after:)`, `defaultFocus(now:…)` |
 | `PullMenuTracker`, `PullMenuItem` | Quale bottone del menu a tendina è evidenziato (`begin`, `update`, `release`) |
 | `GradeRounding`, `BestSubject`, `TargetGrade` | Arrotondamento al mezzo voto, migliore materia, voto per il 6 |
+| `AbsenceMonths`, `AbsenceMonth`, `AbsenceDay` | `months(absences:lessons:today:)`: i giorni di scuola dell'anno per mese, con lo stato di ciascuno (statistiche assenze) |
 | `AnnualHours`, `WeekHour` | Monte ore e limite (1056/264, 1024/256), `limitRatio` (25%); ore settimanali dell'orario |
 | `SubjectPalette`, `PaletteColor` | I 10 colori delle materie (chiaro e scuro), scelti da un hash stabile del nome |
 | `WidgetFeed` (+ `WidgetDay`, `WidgetLesson`, `WidgetTest`, `WidgetFocus`) | I dati del widget: `build(snapshot:resolver:now:)`, `focus(at:)`, `timelineDates(after:)`, `isStale(at:)` |
