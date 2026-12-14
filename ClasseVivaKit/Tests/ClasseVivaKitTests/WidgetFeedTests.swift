@@ -155,10 +155,10 @@ struct WidgetFeedTests {
     }
 
     @Test func appGroupFromInfoPlist() {
-        let info: [String: Any] = ["ALTAppGroups": ["group.other.app", "group.me.eurus.newreg.ABCDE12345"]]
+        let info: [String: Any] = ["ALTAppGroups": ["group.other.app", "group.me.massimojanconte.chalk.ABCDE12345"]]
         let groups = SharedContainer.candidates(infoDictionary: info, provisioningProfile: nil)
-        #expect(groups == ["group.me.eurus.newreg.ABCDE12345", "group.me.eurus.newreg"])
-        #expect(SharedContainer.candidates(infoDictionary: [:], provisioningProfile: nil) == ["group.me.eurus.newreg"])
+        #expect(groups == ["group.me.massimojanconte.chalk.ABCDE12345", "group.me.massimojanconte.chalk"])
+        #expect(SharedContainer.candidates(infoDictionary: [:], provisioningProfile: nil) == ["group.me.massimojanconte.chalk"])
     }
 
     @Test func appGroupFromProvisioningProfile() {
@@ -166,14 +166,14 @@ struct WidgetFeedTests {
         <?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
         <plist version="1.0"><dict><key>Entitlements</key><dict>
-        <key>com.apple.security.application-groups</key><array><string>group.me.eurus.newreg.XYZ</string></array>
+        <key>com.apple.security.application-groups</key><array><string>group.me.massimojanconte.chalk.XYZ</string></array>
         </dict></dict></plist>
         """
         var profile = Data([0x30, 0x82, 0x01, 0x00, 0xFF])
         profile.append(Data(plist.utf8))
         profile.append(Data([0x00, 0xA0, 0x82]))
-        #expect(SharedContainer.appGroups(inProvisioningProfile: profile) == ["group.me.eurus.newreg.XYZ"])
+        #expect(SharedContainer.appGroups(inProvisioningProfile: profile) == ["group.me.massimojanconte.chalk.XYZ"])
         #expect(SharedContainer.candidates(infoDictionary: nil, provisioningProfile: profile)
-            == ["group.me.eurus.newreg.XYZ", "group.me.eurus.newreg"])
+            == ["group.me.massimojanconte.chalk.XYZ", "group.me.massimojanconte.chalk"])
     }
 }

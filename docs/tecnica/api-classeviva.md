@@ -207,7 +207,7 @@ OAuth 2.0 per app installate con **PKCE**.
   (`forgetIfSameSession`), per non far risorgere o cancellare un accesso più recente.
 - Regola dello stesso account: se una funzione è già in uso, il nuovo accesso deve essere dello stesso account e non può
   scollegare niente (`GoogleLoginOutcome`).
-- Serve un Client ID dell'utente (tipo **iOS**, Bundle ID `me.eurus.newreg`) con le API attive nel suo progetto Google
+- Serve un Client ID dell'utente (tipo **iOS**, Bundle ID `me.massimojanconte.chalk`) con le API attive nel suo progetto Google
   Cloud, e la schermata di consenso pubblicata (in modalità "Test" Google revoca l'accesso ogni 7 giorni).
 
 ### Classroom (`ClassroomClient`, sola lettura)

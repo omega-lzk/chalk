@@ -120,7 +120,7 @@ riscritta per Android. Se la fase 0 mostra che è troppo, Classroom e Calendar r
 ## 6. Cosa si lascia a chi costruisce
 
 Struttura dei moduli e dei progetti, scelta delle librerie dei grafici e del PDF, mappa esatta delle icone, nome del
-pacchetto (proposta: lo stesso Bundle ID `me.eurus.newreg`), dettagli di navigazione e animazioni, organizzazione dei
+pacchetto (proposta: lo stesso Bundle ID `me.massimojanconte.chalk`), dettagli di navigazione e animazioni, organizzazione dei
 job di CI.
 
 ## 7. Da verificare in fase 0

@@ -96,7 +96,7 @@ struct GoogleCalendarLoginCard: View {
                     step(2, "In “API e servizi › Libreria” attiva **Google Classroom API**.")
                     step(3, "Nello stesso modo attiva anche **Google Calendar API**.")
                     step(4, "In “Schermata consenso OAuth” scegli *Esterno*, compila nome ed email, poi premi **Pubblica app** (non serve la verifica): in modalità “Test” Google scollega l'accesso ogni 7 giorni.")
-                    step(5, "In “Credenziali › Crea credenziali › ID client OAuth” scegli tipo **iOS** e come Bundle ID scrivi `me.eurus.newreg`. Se usi un ID client di tipo *App desktop*, incolla anche il suo client secret.")
+                    step(5, "In “Credenziali › Crea credenziali › ID client OAuth” scegli tipo **iOS** e come Bundle ID scrivi `me.massimojanconte.chalk`. Se usi un ID client di tipo *App desktop*, incolla anche il suo client secret.")
                     step(6, "Copia l'ID client qui sopra e premi **Accedi con Google**.")
                     Link("Apri Google Cloud Console", destination: URL(string: "https://console.cloud.google.com/apis/credentials")!)
                         .padding(.top, 4)

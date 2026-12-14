@@ -12,8 +12,9 @@ Si parla in italiano.
   Co-Authored-By o Claude-Session** e senza attribuzione a Claude nei commit e nelle PR.
 - **Nessun dato personale nel repository** (è pubblico): snapshot, PDF dell'orario, risposte grezze del server (`CLASSEVIVA_DUMP`), email personali.
   Nei test e nei commenti **niente nomi di docenti, né veri né inventati**: usa etichette come "DOCA".
-- Il nome dell'app nell'interfaccia è **Chalk**; "ClasseViva" indica solo il registro. I nomi interni (progetto, moduli, Bundle ID,
-  Portachiavi, cartelle dei dati) restano quelli di prima.
+- Il nome dell'app nell'interfaccia è **Chalk**; "ClasseViva" indica solo il registro. I nomi interni (progetto, moduli,
+  Portachiavi, cartelle dei dati) restano quelli di prima. Bundle ID: `me.massimojanconte.chalk` su iOS, Mac e Android
+  (widget `.widget`, App Group `group.me.massimojanconte.chalk`); fino alla release b94 su iOS e Mac era `me.eurus.newreg`.
 - Si lavora su **rami e pull request**: `main` non si tocca direttamente; si unisce solo quando l'utente lo dice.
 - Niente sottotitoli o testi superflui nell'interfaccia. Il tema scuro viene prima del chiaro.
 - Le giustificazioni si gestiscono in Assenze; in Agenda c'è solo il pulsante Giustifica sulle singole assenze.

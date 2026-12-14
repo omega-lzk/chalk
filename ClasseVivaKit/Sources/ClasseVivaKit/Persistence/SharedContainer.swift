@@ -2,14 +2,14 @@ import Foundation
 
 /// Il contenitore condiviso tra app e widget (App Group).
 /// Chi installa l'IPA con SideStore, AltStore o Sideloadly si ritrova un gruppo con un nome diverso
-/// (es. `group.me.eurus.newreg.ABCDE12345`): il nome si cerca quindi a runtime.
+/// (es. `group.me.massimojanconte.chalk.ABCDE12345`): il nome si cerca quindi a runtime.
 public enum SharedContainer {
-    public static let defaultGroup = "group.me.eurus.newreg"
+    public static let defaultGroup = "group.me.massimojanconte.chalk"
 
     /// I gruppi possibili, in ordine:
-    /// 1. `ALTAppGroups` nell'Info.plist (lo scrivono SideStore e AltStore), il primo che inizia per `group.me.eurus.newreg`;
+    /// 1. `ALTAppGroups` nell'Info.plist (lo scrivono SideStore e AltStore), il primo che inizia per `group.me.massimojanconte.chalk`;
     /// 2. i gruppi negli entitlements del profilo di provisioning incluso nell'app;
-    /// 3. `group.me.eurus.newreg`.
+    /// 3. `group.me.massimojanconte.chalk`.
     static func candidates(infoDictionary: [String: Any]?, provisioningProfile: Data?) -> [String] {
         var result: [String] = []
         if let groups = infoDictionary?["ALTAppGroups"] as? [String],

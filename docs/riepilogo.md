@@ -1,6 +1,6 @@
 # Riepilogo del progetto: Chalk per iPhone, iPad e Mac
 
-Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**; i nomi interni del progetto e dei moduli (ClasseViva, ClasseVivaKit, Bundle ID `me.eurus.newreg`) sono rimasti quelli di prima.
+Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**; i nomi interni del progetto e dei moduli (ClasseViva, ClasseVivaKit) sono rimasti quelli di prima. Bundle ID `me.massimojanconte.chalk` su tutte le piattaforme (fino alla release b94 su iOS e Mac era `me.eurus.newreg`).
 
 - **Prima fase:** ramo `main-1zi8sm`, unito a `main` con la PR #1 (37 commit, 56 file).
 - **Seconda fase (27 novembre 2026):** Oggi/Domani con il menu a tendina, Giustifica in Agenda e altro (PR #2).
@@ -13,7 +13,7 @@ Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**;
 
 ## 1. Dal Mac all'iPhone
 
-- Un solo progetto SwiftUI per Mac, iPhone e iPad. Bundle ID `me.eurus.newreg`.
+- Un solo progetto SwiftUI per Mac, iPhone e iPad. Bundle ID `me.massimojanconte.chalk`.
 - Su iPhone ci sono quattro schede (Oggi, Agenda, Classroom, Voti) più **Altro** (Assenze, Note, Pagelle, Bacheca, Impostazioni). Su iPad c'è la barra laterale, su Mac la finestra a colonne.
 - **Installazione:** IPA non firmata, compilata da GitHub Actions. Si installa con **SideStore + LocalDevVPN**, o con Sideloadly. Con un Apple ID gratuito va rinnovata ogni 7 giorni.
 - **Problemi risolti lungo la strada:**

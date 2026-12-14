@@ -28,7 +28,7 @@ APPEX="$APP/PlugIns/ClasseVivaWidget.appex"
 codesign -f -s - --entitlements Config/ClasseVivaWidget.entitlements "$APPEX"
 codesign -f -s - --entitlements Config/ClasseViva-iOS.entitlements "$APP"
 for bundle in "$APPEX" "$APP"; do
-  if ! codesign -d --entitlements - "$bundle" 2>&1 | grep -q "group.me.eurus.newreg"; then
+  if ! codesign -d --entitlements - "$bundle" 2>&1 | grep -q "group.me.massimojanconte.chalk"; then
     echo "::error::App Group mancante negli entitlements di $(basename "$bundle")"
     exit 1
   fi

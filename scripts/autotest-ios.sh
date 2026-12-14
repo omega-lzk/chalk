@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 DD="${DERIVED_DATA:-build/DD}"
 APP="$DD/Build/Products/Debug-iphonesimulator/ClasseViva.app"
-BUNDLE_ID="me.eurus.newreg"
+BUNDLE_ID="me.massimojanconte.chalk"
 LOG="build/autotest.txt"
 [[ -d "$APP" ]] || { echo "app iOS non compilata ($APP)"; exit 1; }
 

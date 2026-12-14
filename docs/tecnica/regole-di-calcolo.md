@@ -188,7 +188,7 @@ d'anno un orario di un'altra classe si scarta. Se il PDF non si legge o non c'è
 - `timelineDates`: il widget cambia a inizio e fine di ogni ora di oggi e domani e a ogni mezzanotte; c'è sempre almeno
   una data futura. Dati più vecchi di 2 giorni mostrano un'icona discreta (`isStale`).
 - Il nome dell'App Group si trova a runtime (`SharedContainer.resolve`): prima `ALTAppGroups` nell'Info.plist (lo scrivono
-  SideStore e AltStore), poi i gruppi del profilo di provisioning incluso, infine `group.me.eurus.newreg`.
+  SideStore e AltStore), poi i gruppi del profilo di provisioning incluso, infine `group.me.massimojanconte.chalk`.
 
 ## 7. Notifiche (iPhone e iPad)
 
