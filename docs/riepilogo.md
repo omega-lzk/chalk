@@ -74,7 +74,7 @@ Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**;
 - Con Google: Client ID (stessa guida di Classroom, più "attiva Google Calendar API") → "Accedi con Google" → "Sincronizza e inizia". Non chiede il permesso del Calendario di sistema.
 - L'app crea su Google due calendari, **"Chalk – Agenda"** e **"Chalk – Compiti"**, con gli stessi eventi e avvisi. Non tocca mai gli altri tuoi calendari né gli eventi che non ha creato lei.
 - **Un solo accesso Google** per Classroom e Calendario: serve lo stesso account. Per cambiarlo si scollegano prima le due funzioni in Impostazioni.
-- Cambiando posto, i calendari si tolgono dal vecchio solo dopo che il nuovo ha sincronizzato. "Esci e rimuovi i calendari" li toglie anche da Google (cancella il calendario intero, eventi aggiunti a mano compresi, come su Apple).
+- Cambiando posto, i calendari si tolgono dal vecchio solo dopo che il nuovo ha sincronizzato. "Esci e rimuovi i calendari" li toglie anche da Google (cancella il calendario intero, eventi aggiunti a mano compresi, come su Apple). Uscendo, Google si scollega sempre (anche Classroom, anche su Mac).
 - Il Mac non cambia. Spec e piano in `docs/superpowers/`.
 
 ### Agenda

@@ -446,7 +446,7 @@ final class AppState {
             // Una sincronizzazione già partita (Apple o Google) può ancora scrivere: la si aspetta, ma non all'infinito.
             await waitForCalendarSync()
             if calendar.hasAccess, let message = await removeAppleCalendars() { notRemoved.append(message) }
-            // Anche da Google; i token restano (come il Client ID), per Classroom e per un nuovo accesso.
+            // Anche da Google, finché è ancora collegato (si scollega più sotto).
             if googleCalendar != nil {
                 if let message = await removeGoogleCalendars() { notRemoved.append(message) }
             } else if GoogleCalendarSync.hasSavedCalendars() || calendarDestination == .google {
@@ -456,6 +456,12 @@ final class AppState {
         }
         #else
         if removeCalendars, calendar.hasAccess { try? await calendar.removeCalendars() }
+        #endif
+        // Google è collegato all'account che esce: chi entra dopo non deve vederne i compiti né usarne i calendari.
+        stopUsingGoogle(.classroom)
+        #if os(iOS)
+        stopUsingGoogle(.calendar)
+        defaults.removeObject(forKey: Prefs.calendarDestination)
         #endif
         defaults.removeObject(forKey: Prefs.onboardingDone)
         snapshot = Snapshot()

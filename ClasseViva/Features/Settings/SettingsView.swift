@@ -467,7 +467,7 @@ private struct AccountSettings: View {
             Button("Esci e rimuovi i calendari", role: .destructive) { Task { await state.logout(removeCalendars: true) } }
             Button("Esci e mantieni i calendari") { Task { await state.logout(removeCalendars: false) } }
         } message: {
-            Text("Le credenziali verranno cancellate dal Portachiavi.")
+            Text("Le credenziali verranno cancellate dal Portachiavi e Google verrà scollegato.")
         }
     }
 }
