@@ -107,7 +107,7 @@ resta l'ultimo valore, con la data ("aggiornato il …" se non è di oggi). Con 
   Chi fa l'attività alternativa resta a 264. Niente calcolo dall'orario e niente valore per scuola.
 - **Percentuale** = ore ÷ monte ore dell'utente (non quello impostato nel registro), **troncata** al primo decimale. L'anello
   è pieno al 25%, il limite oltre il quale l'anno non è valido (salvo deroghe, che l'app non applica).
-- **Colore**: verde fino al 15%, arancione fino al 25%, rosso oltre.
+- **Colore**: verde sotto il 15%, arancione sotto il 25%, rosso dal 25% in su (`Palette.absenceTint`).
 
 ### Stati della giustificazione (`AppState.justificationState`)
 
