@@ -565,9 +565,10 @@ final class AppState {
         if let fetched = try? await client.homework(from: start, to: end) {
             extra = fetched
         } else {
-            // Stesso filtro di `ClasseVivaClient.homework`.
+            // Solo quelli di `homeworks` (senza classe: gli AGHW di agenda/all ce l'hanno e sono già in `events`),
+            // con lo stesso filtro di `ClasseVivaClient.homework`.
             extra = snapshot.agenda.filter { event in
-                event.evtCode == "AGHW" && (event.begin.map { $0 >= start && $0 <= end } ?? false)
+                event.evtCode == "AGHW" && event.classDesc == nil && (event.begin.map { $0 >= start && $0 <= end } ?? false)
             }
         }
         let known = Set(events.map(\.evtId))
