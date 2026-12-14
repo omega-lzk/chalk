@@ -201,12 +201,13 @@ d'anno un orario di un'altra classe si scarta. Se il PDF non si legge o non c'è
   riaccendendolo non arriva una valanga.
 - Più di **3** novità dello stesso tipo arrivano in un solo riassunto ("4 nuovi voti"). Niente avvisi per voti annullati né
   per Religione. Le note dicono solo tipo e docente (aprirle le segnerebbe come lette); si avvisa solo per note e
-  circolari non lette.
+  circolari non lette. Con "Nascondi voto e tipo di nota" (`NotificationPrefs.hideDetails`, spento di default) i voti
+  dicono solo la materia e le note solo "Nuova nota", perché si leggono anche a schermo bloccato.
 - **Verifiche**: una notifica per giorno alle **18 del giorno prima**, per le verifiche di oggi e dei prossimi 7 giorni,
   scartando quelle già passate. È programmata con un orario fisso (`UNCalendarNotificationTrigger`), quindi arriva anche
   se iOS non risveglia l'app. Il titolo elenca le materie ("Domani: verifiche di Matematica, Inglese").
-- Con l'app in primo piano le notifiche non mostrano il banner; al tocco si apre la sezione giusta (per una verifica, il
-  giorno della verifica).
+- Con l'app in primo piano le novità non mostrano il banner (si vedono già), il promemoria delle verifiche sì; al tocco
+  si apre la sezione giusta (per una verifica, il giorno della verifica).
 
 ## 8. Sincronizzazione con i calendari
 

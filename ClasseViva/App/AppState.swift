@@ -106,6 +106,7 @@ enum Prefs {
     static let notifyNotes = "notifyNotes"
     static let notifyNotices = "notifyNotices"
     static let notifyTests = "notifyTests"
+    static let notifyHideDetails = "notifyHideDetails"
     /// Riga del PDF d'orario scelta a mano e classe del registro per cui vale (vedi `TimetableClassChoice`).
     static let timetableClassOverride = "timetableClassOverride"
     static let timetableClassOverrideClass = "timetableClassOverrideClass"
@@ -119,7 +120,8 @@ enum Prefs {
             notifyGrades: true,
             notifyNotes: true,
             notifyNotices: true,
-            notifyTests: true
+            notifyTests: true,
+            notifyHideDetails: false
         ])
     }
 }
@@ -905,7 +907,8 @@ final class AppState {
         NotificationPrefs(grades: defaults.bool(forKey: Prefs.notifyGrades),
                           notes: defaults.bool(forKey: Prefs.notifyNotes),
                           notices: defaults.bool(forKey: Prefs.notifyNotices),
-                          tests: defaults.bool(forKey: Prefs.notifyTests))
+                          tests: defaults.bool(forKey: Prefs.notifyTests),
+                          hideDetails: defaults.bool(forKey: Prefs.notifyHideDetails))
     }
 
     /// Il permesso si chiede una volta, la prima volta che l'app è pronta (mai in demo o nell'autotest).
