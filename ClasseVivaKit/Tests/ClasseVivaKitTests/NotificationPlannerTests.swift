@@ -114,6 +114,15 @@ struct NotificationPlannerTests {
         #expect(news.alerts == [LocalAlert(id: "note-NTCL-7", kind: .note, title: "Nuova nota disciplinare", body: "Doca Alfa")])
     }
 
+    @Test func hiddenDetailsLeaveOutGradeValueAndNoteKind() {
+        let prefs = NotificationPrefs(hideDetails: true)
+        let news = NotificationPlanner.news(snapshot: snapshot(grades: [grade(1)], notes: [note(7)]), ledger: seeded, prefs: prefs)
+        #expect(news.alerts == [
+            LocalAlert(id: "grade-1", kind: .grade, title: "Nuovo voto in Matematica"),
+            LocalAlert(id: "note-NTCL-7", kind: .note, title: "Nuova nota")
+        ])
+    }
+
     @Test func sameNoteIdInAnotherCategoryIsNew() {
         var ledger = seeded
         ledger.seenNotes = ["NTTE-7"]

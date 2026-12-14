@@ -145,7 +145,7 @@ Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**;
 - Notifiche locali, senza server: si controllano dopo ogni aggiornamento riuscito, anche in background.
 - Al primo aggiornamento tutto risulta già visto; più di 3 novità dello stesso tipo arrivano in un solo riassunto.
 - Le verifiche sono programmate alle 18 del giorno prima, quindi arrivano anche se iOS non risveglia l'app.
-- Un interruttore per tipo in Impostazioni › Notifiche. Toccando la notifica si apre la sezione giusta.
+- Un interruttore per tipo in Impostazioni › Notifiche, più "Nascondi voto e tipo di nota" per lo schermo bloccato. Toccando la notifica si apre la sezione giusta.
 - Spec in `docs/superpowers/specs/2026-11-28-notifiche-design.md`.
 
 ### Segnala un problema e versione nuova (iPhone e iPad)
