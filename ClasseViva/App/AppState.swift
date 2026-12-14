@@ -135,6 +135,8 @@ final class AppState {
         didSet { rebuildDerived() }
     }
     var isRefreshing = false
+    /// Cambia a ogni uscita: un aggiornamento partito prima non scrive i dati di chi è uscito (vedi `refresh()`).
+    @ObservationIgnored private var accountEpoch = 0
     var lastError: String?
     var lastSyncReport: SyncReport?
     var calendarError: String?
@@ -334,7 +336,7 @@ final class AppState {
 
     /// Salva la cache su disco, tranne in demo (non deve sovrascrivere i dati veri).
     private func persist(_ snapshot: Snapshot) {
-        guard !isDemo || isAutotest else { return }
+        guard !isDemo || isAutotest, phase != .loggedOut else { return }
         #if os(iOS)
         // Durante l'uscita (che può aspettare la sincronizzazione e Google) un aggiornamento ancora in corso
         // non deve riscrivere su disco e nel widget i dati di chi esce, già cancellati.
@@ -409,6 +411,7 @@ final class AppState {
         isLoggingOut = true
         defer { isLoggingOut = false }
         #endif
+        accountEpoch += 1
         stopScheduler()
         await client.logout()
         await libretto.setCredentials(nil)
@@ -419,6 +422,8 @@ final class AppState {
         librettoConfig = nil
         justifications = []
         KeychainStore.delete()
+        // Un salvataggio ancora in coda riscriverebbe il file appena cancellato.
+        await waitForPendingSave()
         SnapshotStore.clear()
         #if os(iOS)
         NotificationLedgerStore.clear()
@@ -466,7 +471,15 @@ final class AppState {
     func refresh() async {
         guard !isDemo, !isRefreshing, phase == .ready || phase == .calendarOnboarding else { return }
         isRefreshing = true
-        defer { isRefreshing = false }
+        let epoch = accountEpoch
+        defer {
+            isRefreshing = false
+            // Nel frattempo è uscito un account ed è entrato un altro: il suo `refresh()` era uscito subito
+            // per `isRefreshing`, quindi lo rifacciamo adesso.
+            if epoch != accountEpoch, phase == .ready || phase == .calendarOnboarding {
+                Task { await self.refresh() }
+            }
+        }
 
         let now = Date.now
         let range = CVDate.agendaRange(now: now)
@@ -509,6 +522,7 @@ final class AppState {
             }
             await updateTimetable(in: &next)
             next.updatedAt = now
+            guard epoch == accountEpoch else { return }
             snapshot = next
             persist(next)
             #if os(iOS)
@@ -518,6 +532,7 @@ final class AppState {
             await loadNoticeReplies()
             await refreshOfficialHours()
         } catch {
+            guard epoch == accountEpoch else { return }
             Log.write(.app, .error, "aggiornamento fallito: \(error.localizedDescription)")
             lastError = error.localizedDescription
             if case ClasseVivaError.invalidCredentials = error {
@@ -527,6 +542,7 @@ final class AppState {
             }
         }
 
+        guard epoch == accountEpoch else { return }
         await refreshClassroom()
         if phase == .ready { await syncCalendar() }
     }
@@ -1074,9 +1090,11 @@ final class AppState {
 
     func refreshClassroom() async {
         guard !isDemo, let classroom else { return }
+        let epoch = accountEpoch
         let since = CVDate.calendar.date(byAdding: .day, value: -30, to: CVDate.calendar.startOfDay(for: .now))!
         do {
             let tasks = try await classroom.tasks(since: since)
+            guard epoch == accountEpoch else { return }
             snapshot.classroom = tasks
             snapshot.classroomUpdatedAt = .now
             persist(snapshot)
@@ -1289,11 +1307,12 @@ final class AppState {
         guard !isDemo else { return }
         let pending = snapshot.notices.filter { $0.asksConfirmation && $0.isRead && needsConfirmation($0) }.prefix(15)
         guard !pending.isEmpty else { return }
+        let epoch = accountEpoch
         var replies = snapshot.noticeReplies
         for notice in pending {
             if let reply = try? await client.reply(to: notice) { replies[notice.pubId] = reply }
         }
-        guard replies != snapshot.noticeReplies else { return }
+        guard epoch == accountEpoch, replies != snapshot.noticeReplies else { return }
         snapshot.noticeReplies = replies
         persist(snapshot)
     }
