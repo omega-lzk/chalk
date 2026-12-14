@@ -113,6 +113,14 @@ se `isJustified == false`. Si può giustificare dall'app (`canJustify`) se la sc
 (`LibrettoConfig.allows`) e l'evento è da giustificare o rifiutato. Una giustificazione inviata risulta "approvata" quando
 l'evento corrispondente risulta giustificato.
 
+### Statistiche per mese (`AbsenceMonths`, iPhone e iPad)
+
+In Assenze, il pulsante in alto a destra apre un riquadro per mese dell'anno scolastico (settembre–agosto), con un punto
+per giorno di scuola. Un giorno passato conta se ha lezioni firmate o eventi del registro; un giorno futuro (o oggi senza
+dati) se è feriale, perché le vacanze non si conoscono. Colore del giorno, in ordine di priorità: assenza (rosso), uscita
+(azzurro), ritardo o ritardo breve (arancione), altrimenti presenza (verde); i giorni futuri sono grigi. Toccando il mese
+si vede l'elenco dei suoi eventi. I mesi senza giorni non compaiono.
+
 ### Ricostruzione delle ore: rimossa
 
 Prima del numero ufficiale l'app ricostruiva le ore dall'orario e dai campi `evtHPos` ed `evtValue` (`AbsenceStats`, con
