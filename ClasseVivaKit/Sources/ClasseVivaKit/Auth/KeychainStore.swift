@@ -27,6 +27,24 @@ public enum KeychainStore {
         delete(service: classeVivaService)
     }
 
+    #if os(iOS)
+    /// Su iPhone e iPad i segreti restano su questo dispositivo: non passano a un telefono nuovo con il backup.
+    /// Le voci salvate prima (solo "dopo il primo sblocco") si aggiornano qui, a ogni avvio (costa poco).
+    private static var accessibility: CFString { kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly }
+
+    /// Tutte le voci dell'app: credenziali, account genitore, sessione CIE, token Google.
+    private static let allServices = [classeVivaService, "ClasseViva.parent", "ClasseViva.cie", GoogleOAuth.keychainService]
+
+    public static func restrictToThisDevice() {
+        for service in allServices {
+            let attributes = [kSecAttrAccessible as String: accessibility]
+            SecItemUpdate(query(service: service) as CFDictionary, attributes as CFDictionary)
+        }
+    }
+    #else
+    private static var accessibility: CFString { kSecAttrAccessibleAfterFirstUnlock }
+    #endif
+
     // MARK: Generico
 
     private static func query(service: String) -> [String: Any] {
@@ -42,7 +60,7 @@ public enum KeychainStore {
         SecItemDelete(query(service: service) as CFDictionary)
         var q = query(service: service)
         q[kSecValueData as String] = data
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        q[kSecAttrAccessible as String] = accessibility
         let status = SecItemAdd(q as CFDictionary, nil)
         guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
     }

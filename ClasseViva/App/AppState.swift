@@ -310,6 +310,9 @@ final class AppState {
         NotificationRouter.shared.attach(self)
         #endif
         if snapshot.updatedAt != nil { updateWidget(snapshot) }
+        #if os(iOS)
+        KeychainStore.restrictToThisDevice()
+        #endif
         guard let credentials = KeychainStore.load() else {
             phase = .loggedOut
             return

@@ -108,7 +108,8 @@ per giorno. Le viste li chiedono giorno per giorno a ogni ridisegno, quindi sono
 | Impostazioni | `UserDefaults` (chiavi in `Prefs`) | Calendario, promemoria, notifiche, religione, Client ID di Google |
 
 Su iOS i file sono scritti con protezione "fino al primo sblocco", perché li legge anche l'aggiornamento in background a
-telefono bloccato. Alla disconnessione si cancellano snapshot, registro delle notifiche, widget, credenziali, sessione
+telefono bloccato. Le voci del Portachiavi su iOS sono "dopo il primo sblocco, solo questo dispositivo": non passano a un
+telefono nuovo con il backup (`KeychainStore.restrictToThisDevice()` aggiorna all'avvio quelle salvate prima). Alla disconnessione si cancellano snapshot, registro delle notifiche, widget, credenziali, sessione
 CIE e account genitore; il token Google e il Client ID restano (valgono per Classroom e Calendar).
 
 ### Concorrenza
