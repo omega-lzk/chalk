@@ -93,7 +93,7 @@ public enum NotificationPlanner {
     /// Senza voti annullati e senza Religione (si valuta con un giudizio ed è esclusa da tutta l'app).
     static func gradeAlerts(_ grades: [Grade]) -> [LocalAlert] {
         let grades = grades
-            .filter { $0.canceled != true && SubjectNames.base($0.subject) != "Religione" }
+            .filter { $0.canceled != true && !SubjectNames.isReligion($0.subject) }
             .sorted { ($0.date ?? .distantPast, $0.evtId) < ($1.date ?? .distantPast, $1.evtId) }
         guard !grades.isEmpty else { return [] }
         if grades.count > maxSingleAlerts {

@@ -92,6 +92,11 @@ struct NotificationPlannerTests {
         #expect(news.ledger.seenGrades == [1, 2])
     }
 
+    @Test func religionAbbreviationIsSilent() {
+        let grades = [grade(1, "IRC"), grade(2, "RC")]
+        #expect(NotificationPlanner.gradeAlerts(grades).isEmpty)
+    }
+
     @Test func disabledTypeIsMarkedSeenWithoutAlert() {
         let prefs = NotificationPrefs(grades: false, notes: true, notices: false, tests: true)
         let news = NotificationPlanner.news(snapshot: snapshot(grades: [grade(1)], notes: [note(2)], notices: [notice(3)]),
