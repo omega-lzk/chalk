@@ -48,9 +48,9 @@ più: un widget sulla Home e sulla schermata di blocco risponde con un'occhiata.
     `focus(at:)` sceglie giorno e ore da mostrare; `timelineDates(after:)` dà i momenti in cui il widget cambia;
     `isStale(at:)`. `WidgetFeedWriter` (actor) prepara e salva fuori dal thread principale.
   - `Persistence/SharedContainer.swift`: App Group trovato a runtime, nell'ordine
-    1. `ALTAppGroups` nell'Info.plist, il primo che inizia per `group.me.eurus.newreg` (SideStore/AltStore);
+    1. `ALTAppGroups` nell'Info.plist, il primo che inizia per `group.me.massimojanconte.chalk` (SideStore/AltStore);
     2. gruppi negli entitlements di `embedded.mobileprovision`;
-    3. `group.me.eurus.newreg`.
+    3. `group.me.massimojanconte.chalk`.
     Vale il primo per cui `containerURL` non è nil. `WidgetFeedStore` scrive `<gruppo>/widget.json` con
     `.completeFileProtectionUntilFirstUserAuthentication` (il widget legge anche a telefono bloccato); senza gruppo non fa niente.
   - `Insights/SubjectPalette.swift`: colori delle materie e delle verifiche come RGB. `Palette` dell'app li usa invariati.
@@ -61,7 +61,7 @@ più: un widget sulla Home e sulla schermata di blocco risponde con un'occhiata.
   statico con un'entrata a ogni inizio e fine ora di oggi e domani (quindi anche alla fine dell'ultima ora) e a mezzanotte,
   politica `.atEnd`; senza dati ricarica dopo 6 ore (ma l'app la sveglia appena salva).
 - **Progetto**: target `ClasseVivaWidget` (app extension, solo iOS: `SDKROOT = iphoneos`, `TARGETED_DEVICE_FAMILY = 1,2`,
-  bundle id `me.eurus.newreg.widget`, `Config/ClasseVivaWidget-Info.plist`, `Config/ClasseVivaWidget.entitlements`).
+  bundle id `me.massimojanconte.chalk.widget`, `Config/ClasseVivaWidget-Info.plist`, `Config/ClasseVivaWidget.entitlements`).
   Nel target dell'app: fase "Embed Foundation Extensions" e dipendenza dal widget con `platformFilter = ios`, così la
   build per Mac non lo tocca; `CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]` = `Config/ClasseViva-iOS.entitlements`.
 - **IPA** (`scripts/build-ipa.sh`): dopo l'archivio, firma ad-hoc con gli entitlements prima del widget e poi dell'app

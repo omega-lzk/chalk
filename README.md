@@ -102,7 +102,8 @@ Licenza [MIT](LICENSE). La documentazione di progetto è in [`docs/`](docs/): il
 | `scripts/` | Build senza Xcode, test, IPA, autotest, screenshot, generazione icona |
 | `docs/` | Riepilogo, pubblicazione delle release, note sulle API, specifiche e piani |
 
-I nomi interni (progetto, moduli, Bundle ID `me.eurus.newreg`) sono rimasti quelli di prima del nome Chalk.
+I nomi interni (progetto, moduli) sono rimasti quelli di prima del nome Chalk. Il Bundle ID è `me.massimojanconte.chalk`
+(fino alla release b94 era `me.eurus.newreg`: chi aveva quella versione installa la nuova come app separata, rifà l'accesso e cancella la vecchia).
 
 ### Da dove arrivano i dati
 
@@ -140,7 +141,7 @@ scripts/test.sh
 
 ### Widget e App Group
 
-Il widget legge i dati che l'app salva nell'App Group `group.me.eurus.newreg`. Con SideStore o AltStore il nome del
+Il widget legge i dati che l'app salva nell'App Group `group.me.massimojanconte.chalk`. Con SideStore o AltStore il nome del
 gruppo cambia e l'app lo trova da sola; finché l'app non si è aggiornata almeno una volta il widget mostra "Apri
 Chalk".
 
@@ -153,7 +154,7 @@ giustificazione si invia con un solo tocco, senza seconda conferma.
 
 ### Google Classroom e Calendar
 
-Serve un Client ID OAuth di tipo **iOS** con Bundle ID `me.eurus.newreg`, con la Google Classroom API attiva e, per
+Serve un Client ID OAuth di tipo **iOS** con Bundle ID `me.massimojanconte.chalk`, con la Google Classroom API attiva e, per
 Google Calendar (solo iPhone e iPad), anche la Google Calendar API. Lo stesso Client ID vale per Mac, iPhone e iPad.
 Pubblica la schermata di consenso: in modalità "Test" Google revoca l'accesso ogni 7 giorni.
 
@@ -164,10 +165,10 @@ Le release si fanno dalle Actions (IPA › Run workflow, con "Pubblica"): vedi `
 ### Debug
 
 ```bash
-/usr/bin/log stream --predicate 'subsystem == "me.eurus.newreg"' --level debug
+/usr/bin/log stream --predicate 'subsystem == "me.massimojanconte.chalk"' --level debug
 ```
 
 Con `open --env CLASSEVIVA_DUMP=1 ~/Library/Developer/ClasseViva/ClasseViva.app` le risposte grezze dell'API vengono
-salvate in `~/Library/Containers/me.eurus.newreg/Data/Library/Caches/ClasseViva/raw/`.
+salvate in `~/Library/Containers/me.massimojanconte.chalk/Data/Library/Caches/ClasseViva/raw/`.
 
 Se Spaggiari cambia gli header dell'API, aggiorna `ClasseVivaKit/Sources/ClasseVivaKit/API/APIConstants.swift`.

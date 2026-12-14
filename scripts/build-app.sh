@@ -8,7 +8,7 @@ ROOT=${0:A:h:h}
 # aggiunge attributi estesi al bundle e codesign fallisce ("detritus not allowed").
 OUT="${CLASSEVIVA_BUILD_DIR:-$HOME/Library/Developer/ClasseViva}"
 APP="$OUT/ClasseViva.app"
-BUNDLE_ID="me.eurus.newreg"
+BUNDLE_ID="me.massimojanconte.chalk"
 VERSION="0.1.0"
 
 cd "$ROOT"

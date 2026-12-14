@@ -120,8 +120,9 @@ In ordine di quanto conviene affrontarlo.
 6. **Niente test del target dell'app.** Tutto ciò che sta nelle viste e in `AppState` è coperto solo dall'autotest della
    CI, che misura i blocchi dell'interfaccia e non la correttezza.
 7. **Stringhe in italiano scritte nel codice**, senza localizzazione. Va bene per l'uso previsto.
-8. **Nomi interni** (progetto, moduli, Bundle ID `me.eurus.newreg`) restano quelli di prima del nome Chalk. Cambiarli ora
-   non dà vantaggi agli utenti e costerebbe il Client ID di Google, l'App Group e i dati salvati.
+8. **Nomi interni** (progetto, moduli) restano quelli di prima del nome Chalk. Il Bundle ID è passato da `me.eurus.newreg`
+   a `me.massimojanconte.chalk` dopo la release b94: per chi aveva la b94 è un'app nuova (accesso, impostazioni e App Group
+   ripartono da zero; il calendario Apple "Chalk" si ritrova per nome).
 
 ### La CI
 
