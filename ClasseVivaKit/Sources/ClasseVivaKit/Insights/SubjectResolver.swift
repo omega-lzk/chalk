@@ -12,8 +12,8 @@ public struct SubjectResolver: Sendable {
     /// Parole del testo che indicano una materia precisa quando il docente ne ha più di una.
     private static let keywords: [String: [String]] = [
         "Italiano": ["letteratura", "italiano", "grammatica", "tema", "antologia", "poesia"],
-        "Storia": ["storia", "storico"],
-        "Matematica": ["matematica", "equazion", "parabola", "funzion"],
+        "Storia": ["storia", "storico", "preistori"],
+        "Matematica": ["matematica", "equazion", "disequazion", "parabola", "funzion"],
         "Complementi di matematica": ["complementi"],
         "Informatica": ["informatica", "c++", "java", "python", "programm"],
         "Sistemi e reti": ["sistemi", "reti", "rete "],
