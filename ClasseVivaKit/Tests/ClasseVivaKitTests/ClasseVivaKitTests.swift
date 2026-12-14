@@ -385,6 +385,17 @@ struct WebSessionTests {
         let data = try JSONEncoder().encode(session)
         #expect(try JSONDecoder().decode([WebSessionCookie].self, from: data) == session)
     }
+
+    @Test func spaggiariDomainMustMatchWholeLabel() {
+        #expect(WebSessionCookie.isSpaggiari("spaggiari.eu"))
+        #expect(WebSessionCookie.isSpaggiari("web.spaggiari.eu"))
+        #expect(WebSessionCookie.isSpaggiari(".spaggiari.eu"))
+        #expect(WebSessionCookie.isSpaggiari("WEB.Spaggiari.EU"))
+        #expect(!WebSessionCookie.isSpaggiari("xspaggiari.eu"))
+        #expect(!WebSessionCookie.isSpaggiari("web.xspaggiari.eu"))
+        #expect(!WebSessionCookie.isSpaggiari("spaggiari.eu.example.com"))
+        #expect(!WebSessionCookie.isSpaggiari(""))
+    }
 }
 
 @Suite("Ore del giorno")
