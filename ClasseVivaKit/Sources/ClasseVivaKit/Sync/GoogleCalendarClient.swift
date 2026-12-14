@@ -46,6 +46,12 @@ public actor GoogleCalendarClient: GoogleCalendarAPI, GoogleTokenClient {
 
     // MARK: Regole pure (provate nei test)
 
+    /// 403 per limite di richieste o di quota: non vuol dire "non è tuo", si tratta come un errore.
+    static func isLimit(status: Int, reason: String?) -> Bool {
+        guard status == 403, let reason else { return false }
+        return ["rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded", "dailyLimitExceeded"].contains(reason)
+    }
+
     /// Attesa in secondi prima di riprovare, o `nil` se non si deve riprovare.
     /// `attempt` parte da 0 (la prima richiesta appena fallita): si fa 1 richiesta + 5 nuovi tentativi,
     /// con attese di 1, 2, 4, 8, 16 secondi. `random` (0...1) aggiunge fino al 25% di attesa in più, così le
@@ -55,7 +61,7 @@ public actor GoogleCalendarClient: GoogleCalendarAPI, GoogleTokenClient {
                            retryAfter: TimeInterval? = nil, random: Double = 0) -> TimeInterval? {
         guard attempt >= 0, attempt < maxAttempts else { return nil }
         let limited = [429, 500, 502, 503, 504].contains(status)
-            || (status == 403 && (reason == "rateLimitExceeded" || reason == "userRateLimitExceeded"))
+            || (isLimit(status: status, reason: reason) && reason != "quotaExceeded" && reason != "dailyLimitExceeded")
         guard limited else { return nil }
         let delay = pow(2, Double(attempt)) * (1 + 0.25 * min(max(random, 0), 1)) // 1, 2, 4, 8, 16 secondi
         guard let retryAfter, retryAfter > 0 else { return delay }
@@ -168,7 +174,8 @@ public actor GoogleCalendarClient: GoogleCalendarAPI, GoogleTokenClient {
                 try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
                 continue
             }
-            if allowing.contains(status) { return (data, status) }
+            // Un limite di richieste non è mai uno stato ammesso (per `isOurs` sarebbe "calendario non nostro").
+            if !Self.isLimit(status: status, reason: reason), allowing.contains(status) { return (data, status) }
             Log.write(.api, .error, "google calendar \(method) → \(status): \(failure?.error?.message ?? "-")")
             throw Self.failure(status: status, reason: reason, message: failure?.error?.message)
         }
@@ -198,7 +205,8 @@ public actor GoogleCalendarClient: GoogleCalendarAPI, GoogleTokenClient {
 
     // MARK: GoogleCalendarAPI
 
-    /// Un calendario è nostro solo se `GET calendars/{id}` risponde 2xx. 403, 404 e 410 = non esiste o non è nostro:
+    /// Un calendario è nostro solo se `GET calendars/{id}` risponde 2xx. 403, 404 e 410 = non esiste o non è nostro
+    /// (un 403 per limite di richieste no: quello è un errore, altrimenti se ne creerebbe un secondo):
     /// con `calendar.app.created` Google risponde 2xx solo per i calendari creati da questa app (con questo Client ID).
     private func isOurs(_ id: String) async throws -> Bool {
         let (data, status) = try await send("GET", "calendars/\(Self.segment(id))", allowing: [403, 404, 410])
