@@ -43,7 +43,11 @@ Nell'agenda la materia manca quasi sempre. In ordine:
 5. altrimenti le materie del docente pesano per le ore dell'orario; se l'orario non ne ha, per le ore firmate nelle
    lezioni (si ignorano "SOSTEGNO", "SUPPLENZA", "EDUCAZIONE CIVICA");
 6. con una sola candidata vince; con più, vince quella le cui **parole chiave** sono nel testo (per esempio "equazion" per
-   Matematica, "c++" per Informatica); altrimenti la più ore, a parità la prima in ordine alfabetico.
+   Matematica, "c++" per Informatica). Una parola chiave vale solo se inizia all'inizio di una parola del testo (la fine
+   può continuare: sono radici), quindi "tema" non scatta in "sistema". Tra le candidate con una parola chiave vince
+   quella con la parola chiave più lunga ("complementi di matematica" dà Complementi di matematica, non Matematica); a
+   parità la più ore, poi il nome in ordine alfabetico. Senza parole chiave: la più ore, a parità la prima in ordine
+   alfabetico.
 
 ### Nomi e colori delle materie (`SubjectNames`, `SubjectPalette`)
 
