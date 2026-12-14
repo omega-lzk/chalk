@@ -11,7 +11,8 @@ struct AbsenceStatsView: View {
     private static let dotsPerRow = 15
 
     var body: some View {
-        let months = AbsenceMonths.months(absences: state.snapshot.absences, lessons: state.snapshot.yearLessons, today: .now)
+        let months = AbsenceMonths.months(absences: state.snapshot.absences, lessons: state.snapshot.yearLessons, today: .now,
+                                          weekdays: state.schoolWeekdays)
             .filter { !$0.days.isEmpty }
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
