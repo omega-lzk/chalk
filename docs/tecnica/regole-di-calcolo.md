@@ -239,7 +239,7 @@ solo se vuoto.
 
 ## 9. Diagnostica
 
-- `Redactor` applica nell'ordine: email → `•@•`; UUID → `#`; `students/<codice>/` → `students/•/`; dopo `Bearer` e dopo
+- `Redactor` applica nell'ordine: email → `•@•`; UUID → `#`; `students/<codice>/` → `students/•/`; `notes/<4 maiuscole>/` → `notes/•/` (il tipo di nota); dopo `Bearer` e dopo
   token, pass, pwd, Authorization → `•`; codici utente e numeri di 6 o più cifre → `•`; esadecimali lunghi e sequenze di 4
   o più cifre → `#`; poi si taglia a 120 caratteri.
 - Il registro circolare tiene al massimo 300 righe e 7 giorni (`DiagnosticLog`). Il testo di "Segnala un problema" ha
