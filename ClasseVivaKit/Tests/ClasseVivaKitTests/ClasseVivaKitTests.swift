@@ -425,10 +425,10 @@ struct DayLessonsTests {
     @Test func mergesCoTeachers() {
         let result = DayLessons.build(signed: [
             lesson(1, hour: 3, subject: "INFORMATICA", teacher: "DOCC ALFA", topic: "Query SQL"),
-            lesson(2, hour: 3, subject: "INFORMATICA", teacher: "DOCL ALFA", topic: "Query SQL", type: "Compresenza")
+            lesson(2, hour: 3, subject: "INFORMATICA", teacher: "DOCE ALFA", topic: "Query SQL", type: "Compresenza")
         ])
         #expect(result.count == 1)
-        #expect(result[0].teachers == ["Docc Alfa", "Docl Alfa"])
+        #expect(result[0].teachers == ["Docc Alfa", "Doce Alfa"])
         #expect(result[0].topics == ["Query SQL"])
         #expect(result[0].kind == "Compresenza")
         #expect(result[0].hoursLabel == "3ª")
@@ -443,7 +443,7 @@ struct DayLessonsTests {
         ])
         #expect(separate.map(\.hoursLabel) == ["1ª–2ª", "3ª"])
         #expect(separate[0].subject == "Matematica")
-        let long = DayLessons.build(signed: [lesson(1, hour: 4, duration: 2, subject: "INGLESE", teacher: "DOCG ALFA")])
+        let long = DayLessons.build(signed: [lesson(1, hour: 4, duration: 2, subject: "INGLESE", teacher: "DOCF ALFA")])
         #expect(long.map(\.hoursLabel) == ["4ª–5ª"])
     }
 
