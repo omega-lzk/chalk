@@ -198,7 +198,7 @@ jobs:
           target: google_apis
           script: |
             adb install -r apk/app-debug.apk
-            adb shell monkey -p me.eurus.chalk -c android.intent.category.LAUNCHER 1
+            adb shell monkey -p me.massimojanconte.chalk -c android.intent.category.LAUNCHER 1
             sleep 20
             adb exec-out screencap -p > probe.png
             adb logcat -d -s AndroidRuntime:E DEBUG:F ChalkProbe:* > logcat.txt
