@@ -300,8 +300,83 @@ public struct NoticeReply: Codable, Sendable, Hashable {
     }
 }
 
+/// Una comunicazione aperta: il testo completo (spesso è tutto lì, senza allegati) e le risposte già date.
+public struct NoticeContent: Sendable, Hashable {
+    public var text: String?
+    public var reply: NoticeReply
+
+    public init(text: String? = nil, reply: NoticeReply = NoticeReply()) {
+        self.text = text
+        self.reply = reply
+    }
+}
+
 struct NoticeReadEnvelope: Decodable {
+    let item: Item?
     let reply: NoticeReply?
+
+    struct Item: Decodable {
+        let title: String?
+        let text: String?
+    }
+
+    var content: NoticeContent {
+        NoticeContent(text: NoticeText.plain(item?.text), reply: reply ?? NoticeReply())
+    }
+}
+
+/// Il testo delle comunicazioni a volte arriva in HTML (`<p>`, `<br>`, `&agrave;`): diventa testo semplice.
+public enum NoticeText {
+    public static func plain(_ raw: String?) -> String? {
+        guard var text = raw else { return nil }
+        if text.contains("<") {
+            text = text.replacingOccurrences(of: #"(?i)<br\s*/?>|</p\s*>|</div\s*>|</li\s*>"#, with: "\n",
+                                             options: .regularExpression)
+            text = text.replacingOccurrences(of: #"(?i)<li[^>]*>"#, with: "• ", options: .regularExpression)
+            text = text.replacingOccurrences(of: #"<[^>]+>"#, with: "", options: .regularExpression)
+        }
+        if text.contains("&") { text = decodeEntities(text) }
+        text = text.replacingOccurrences(of: "\r\n", with: "\n")
+        text = text.replacingOccurrences(of: #"[ \t]+\n"#, with: "\n", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
+    }
+
+    private static let entities: [String: String] = [
+        "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " ",
+        "agrave": "à", "egrave": "è", "eacute": "é", "igrave": "ì", "ograve": "ò", "ugrave": "ù",
+        "Agrave": "À", "Egrave": "È", "Eacute": "É", "Igrave": "Ì", "Ograve": "Ò", "Ugrave": "Ù",
+        "rsquo": "’", "lsquo": "‘", "rdquo": "”", "ldquo": "“", "ndash": "–", "mdash": "—", "hellip": "…",
+        "euro": "€", "deg": "°",
+    ]
+
+    private static func decodeEntities(_ text: String) -> String {
+        var result = ""
+        var rest = Substring(text)
+        while let amp = rest.firstIndex(of: "&") {
+            result += rest[..<amp]
+            let after = rest[rest.index(after: amp)...]
+            if let semi = after.prefix(10).firstIndex(of: ";") {
+                let name = String(after[..<semi])
+                var decoded: String?
+                if name.hasPrefix("#x") || name.hasPrefix("#X") {
+                    decoded = UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
+                } else if name.hasPrefix("#") {
+                    decoded = UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
+                } else {
+                    decoded = entities[name]
+                }
+                if let decoded {
+                    result += decoded
+                    rest = after[after.index(after: semi)...]
+                    continue
+                }
+            }
+            result += "&"
+            rest = after
+        }
+        return result + rest
+    }
 }
 
 struct NoticeboardEnvelope: Decodable { let items: [Notice] }

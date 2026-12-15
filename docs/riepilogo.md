@@ -127,6 +127,9 @@ Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**;
 ### Bacheca
 - **Presa visione** con un tocco, senza conferma. **Aderisci** compare solo se la circolare chiede l'adesione, con la conferma: è un impegno (uscita, corso…), non un "letto".
 - Filtro "Da confermare". Pallino arancione sulle comunicazioni ancora in sospeso.
+- **iOS e iPadOS**: toccando una comunicazione si apre il dettaglio con il testo completo (anche quelle senza allegati);
+  aprirla la segna come letta. Nella lista degli allegati si vede solo il numero (📎 2): toccandolo, o dal dettaglio,
+  si apre un popup con gli allegati, che si aprono in anteprima. Su Mac la Bacheca resta com'era (allegati sotto il titolo).
 
 ### Orario e aggiornamenti
 - **Orario:** viene dal PDF della circolare "orari" più recente in bacheca (non gli orari di ricevimento o segreteria); si provano tutti gli allegati "…Classi…", poi gli altri PDF. La classe viene dal registro dello studente ("3B INFORMATICA", "1^A", "1 A" → "3B", "1A"), quindi ogni compagno vede la sua classe.

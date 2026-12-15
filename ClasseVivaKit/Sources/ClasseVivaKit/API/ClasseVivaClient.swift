@@ -244,8 +244,13 @@ public actor ClasseVivaClient {
 
     /// Apre la comunicazione (la segna come letta) e restituisce cosa è già stato risposto.
     public func reply(to notice: Notice) async throws -> NoticeReply {
+        try await open(notice).reply
+    }
+
+    /// Apre la comunicazione (la segna come letta): testo completo e risposte già date.
+    public func open(_ notice: Notice) async throws -> NoticeContent {
         let data = try await studentData("noticeboard/read/\(notice.evtCode)/\(notice.pubId)/101", method: "POST")
-        return (try? JSONDecoder().decode(NoticeReadEnvelope.self, from: data))?.reply ?? NoticeReply()
+        return (try? JSONDecoder().decode(NoticeReadEnvelope.self, from: data))?.content ?? NoticeContent()
     }
 
     public enum NoticeAnswer: Sendable {
