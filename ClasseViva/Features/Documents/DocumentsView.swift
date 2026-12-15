@@ -29,9 +29,9 @@ struct DocumentsView: View {
                 }
                 ForEach(reports) { report in
                     row(title: report.title, symbol: "safari.fill", busy: false) {
-                        if let url = report.url { openURL(url) }
+                        if let url = report.url, url.isHTTPS { openURL(url) }
                     }
-                    .disabled(report.url == nil)
+                    .disabled(report.url?.isHTTPS != true)
                 }
             }
             .pagePadding()

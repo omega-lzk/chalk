@@ -43,7 +43,11 @@ Nell'agenda la materia manca quasi sempre. In ordine:
 5. altrimenti le materie del docente pesano per le ore dell'orario; se l'orario non ne ha, per le ore firmate nelle
    lezioni (si ignorano "SOSTEGNO", "SUPPLENZA", "EDUCAZIONE CIVICA");
 6. con una sola candidata vince; con più, vince quella le cui **parole chiave** sono nel testo (per esempio "equazion" per
-   Matematica, "c++" per Informatica); altrimenti la più ore, a parità la prima in ordine alfabetico.
+   Matematica, "c++" per Informatica). Una parola chiave vale solo se inizia all'inizio di una parola del testo (la fine
+   può continuare: sono radici), quindi "tema" non scatta in "sistema". Tra le candidate con una parola chiave vince
+   quella con la parola chiave più lunga ("complementi di matematica" dà Complementi di matematica, non Matematica); a
+   parità la più ore, poi il nome in ordine alfabetico. Senza parole chiave: la più ore, a parità la prima in ordine
+   alfabetico.
 
 ### Nomi e colori delle materie (`SubjectNames`, `SubjectPalette`)
 
@@ -98,12 +102,12 @@ Nell'agenda la materia manca quasi sempre. In ordine:
 L'app mostra il **totale letto dalla scheda Sintetica** del registro web: mai una stima. Se la pagina non risponde
 resta l'ultimo valore, con la data ("aggiornato il …" se non è di oggi). Con un account genitore non si legge.
 
-- **Monte ore fisso** (`AnnualHours`, regolamento dell'ITT Volterra): 1056 ore e massimo **264** di assenza (25%) per chi
+- **Monte ore fisso** (`AnnualHours`, regolamento della scuola): 1056 ore e massimo **264** di assenza (25%) per chi
   frequenta religione; 1024 e **256** per chi esce da scuola durante l'ora (la domanda si fa una sola volta, nell'onboarding).
   Chi fa l'attività alternativa resta a 264. Niente calcolo dall'orario e niente valore per scuola.
 - **Percentuale** = ore ÷ monte ore dell'utente (non quello impostato nel registro), **troncata** al primo decimale. L'anello
   è pieno al 25%, il limite oltre il quale l'anno non è valido (salvo deroghe, che l'app non applica).
-- **Colore**: verde fino al 15%, arancione fino al 25%, rosso oltre.
+- **Colore**: verde sotto il 15%, arancione sotto il 25%, rosso dal 25% in su (`Palette.absenceTint`).
 
 ### Stati della giustificazione (`AppState.justificationState`)
 
@@ -159,11 +163,11 @@ questi file) e si riuniscono i frammenti attaccati. Poi (`Grid`):
 
 ### Quale riga è la classe (`ClassCode`)
 
-Il registro scrive la classe in modi diversi ("4C INFORMATICA", "1^A", "1 A"); il PDF ha etichette come "1A", "1AG",
-"4CI". Si confrontano solo lettere e cifre maiuscole e **non si sceglie mai a caso**:
+Il registro scrive la classe in modi diversi ("3B INFORMATICA", "1^A", "1 A"); il PDF ha etichette come "1A", "1AG",
+"3BI". Si confrontano solo lettere e cifre maiuscole e **non si sceglie mai a caso**:
 
 1. etichetta uguale al codice → presa ("1A" prende "1A", non "1AG");
-2. altrimenti le etichette "codice più sole lettere" ("1AG", "4CI"): una sola con le lettere in più **confermate** dalle
+2. altrimenti le etichette "codice più sole lettere" ("1AG", "3BI"): una sola con le lettere in più **confermate** dalle
    parole dopo il codice nel registro ("I" o "INF" per "INFORMATICA") → presa; due o più → ambigua; una sola non confermata
    → non trovata, perché mostrare in silenzio l'orario di un'altra classe è l'errore peggiore;
 3. nessuna → non trovata.
@@ -184,7 +188,7 @@ d'anno un orario di un'altra classe si scarta. Se il PDF non si legge o non c'è
 - `timelineDates`: il widget cambia a inizio e fine di ogni ora di oggi e domani e a ogni mezzanotte; c'è sempre almeno
   una data futura. Dati più vecchi di 2 giorni mostrano un'icona discreta (`isStale`).
 - Il nome dell'App Group si trova a runtime (`SharedContainer.resolve`): prima `ALTAppGroups` nell'Info.plist (lo scrivono
-  SideStore e AltStore), poi i gruppi del profilo di provisioning incluso, infine `group.me.eurus.newreg`.
+  SideStore e AltStore), poi i gruppi del profilo di provisioning incluso, infine `group.me.massimojanconte.chalk`.
 
 ## 7. Notifiche (iPhone e iPad)
 
@@ -197,12 +201,13 @@ d'anno un orario di un'altra classe si scarta. Se il PDF non si legge o non c'è
   riaccendendolo non arriva una valanga.
 - Più di **3** novità dello stesso tipo arrivano in un solo riassunto ("4 nuovi voti"). Niente avvisi per voti annullati né
   per Religione. Le note dicono solo tipo e docente (aprirle le segnerebbe come lette); si avvisa solo per note e
-  circolari non lette.
+  circolari non lette. Con "Nascondi voto e tipo di nota" (`NotificationPrefs.hideDetails`, spento di default) i voti
+  dicono solo la materia e le note solo "Nuova nota", perché si leggono anche a schermo bloccato.
 - **Verifiche**: una notifica per giorno alle **18 del giorno prima**, per le verifiche di oggi e dei prossimi 7 giorni,
   scartando quelle già passate. È programmata con un orario fisso (`UNCalendarNotificationTrigger`), quindi arriva anche
   se iOS non risveglia l'app. Il titolo elenca le materie ("Domani: verifiche di Matematica, Inglese").
-- Con l'app in primo piano le notifiche non mostrano il banner; al tocco si apre la sezione giusta (per una verifica, il
-  giorno della verifica).
+- Con l'app in primo piano le novità non mostrano il banner (si vedono già), il promemoria delle verifiche sì; al tocco
+  si apre la sezione giusta (per una verifica, il giorno della verifica).
 
 ## 8. Sincronizzazione con i calendari
 
@@ -235,7 +240,7 @@ solo se vuoto.
 
 ## 9. Diagnostica
 
-- `Redactor` applica nell'ordine: email → `•@•`; UUID → `#`; `students/<codice>/` → `students/•/`; dopo `Bearer` e dopo
+- `Redactor` applica nell'ordine: email → `•@•`; UUID → `#`; `students/<codice>/` → `students/•/`; `notes/<4 maiuscole>/` → `notes/•/` (il tipo di nota); dopo `Bearer` e dopo
   token, pass, pwd, Authorization → `•`; codici utente e numeri di 6 o più cifre → `•`; esadecimali lunghi e sequenze di 4
   o più cifre → `#`; poi si taglia a 120 caratteri.
 - Il registro circolare tiene al massimo 300 righe e 7 giorni (`DiagnosticLog`). Il testo di "Segnala un problema" ha

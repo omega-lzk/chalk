@@ -18,7 +18,7 @@ struct NotificationPlannerTests {
     }
 
     func note(_ id: Int, category: String = "NTCL", read: Bool = false) -> DisciplinaryNote {
-        DisciplinaryNote(evtId: id, evtDate: "2026-11-20", evtText: nil, authorName: "ROSSI MARIO", readStatus: read,
+        DisciplinaryNote(evtId: id, evtDate: "2026-11-20", evtText: nil, authorName: "DOCA ALFA", readStatus: read,
                          warningType: nil, category: category)
     }
 
@@ -30,7 +30,7 @@ struct NotificationPlannerTests {
 
     func test(_ id: Int, _ begin: String, subject: String? = nil) -> AgendaEvent {
         AgendaEvent(evtId: id, evtCode: "AGNT", evtDatetimeBegin: begin, evtDatetimeEnd: nil, isFullDay: false,
-                    notes: "Verifica scritta", authorName: "ROSSI MARIO", classDesc: "4C INFORMATICA",
+                    notes: "Verifica scritta", authorName: "DOCA ALFA", classDesc: "3B INFORMATICA",
                     subjectId: nil, subjectDesc: subject)
     }
 
@@ -92,6 +92,11 @@ struct NotificationPlannerTests {
         #expect(news.ledger.seenGrades == [1, 2])
     }
 
+    @Test func religionAbbreviationIsSilent() {
+        let grades = [grade(1, "IRC"), grade(2, "RC")]
+        #expect(NotificationPlanner.gradeAlerts(grades).isEmpty)
+    }
+
     @Test func disabledTypeIsMarkedSeenWithoutAlert() {
         let prefs = NotificationPrefs(grades: false, notes: true, notices: false, tests: true)
         let news = NotificationPlanner.news(snapshot: snapshot(grades: [grade(1)], notes: [note(2)], notices: [notice(3)]),
@@ -106,7 +111,16 @@ struct NotificationPlannerTests {
 
     @Test func noteAlertHasTeacherButNoText() {
         let news = NotificationPlanner.news(snapshot: snapshot(notes: [note(7)]), ledger: seeded, prefs: NotificationPrefs())
-        #expect(news.alerts == [LocalAlert(id: "note-NTCL-7", kind: .note, title: "Nuova nota disciplinare", body: "Rossi Mario")])
+        #expect(news.alerts == [LocalAlert(id: "note-NTCL-7", kind: .note, title: "Nuova nota disciplinare", body: "Doca Alfa")])
+    }
+
+    @Test func hiddenDetailsLeaveOutGradeValueAndNoteKind() {
+        let prefs = NotificationPrefs(hideDetails: true)
+        let news = NotificationPlanner.news(snapshot: snapshot(grades: [grade(1)], notes: [note(7)]), ledger: seeded, prefs: prefs)
+        #expect(news.alerts == [
+            LocalAlert(id: "grade-1", kind: .grade, title: "Nuovo voto in Matematica"),
+            LocalAlert(id: "note-NTCL-7", kind: .note, title: "Nuova nota")
+        ])
     }
 
     @Test func sameNoteIdInAnotherCategoryIsNew() {

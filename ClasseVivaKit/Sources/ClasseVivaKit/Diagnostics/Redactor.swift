@@ -2,6 +2,7 @@ import Foundation
 
 /// Toglie dai log ciò che può identificare lo studente, prima di scriverli ovunque.
 /// - `students/<codice>/` → `students/•/`
+/// - `notes/<tipo>/` (4 lettere maiuscole, per esempio il tipo di nota) → `notes/•/`
 /// - email → `•@•`
 /// - dopo token, pass, pwd, Authorization (e `Bearer`) → `•`
 /// - codici utente (`S1234567X`, numeri di 6 o più cifre) → `•`
@@ -25,6 +26,7 @@ public enum Redactor {
         Rule(#"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"#, "•@•"),
         Rule(#"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"#, "#"),
         Rule(#"(?i)(students/)[^/\s?]+"#, "$1•"),
+        Rule(#"(notes/)[A-Z]{4}\b"#, "$1•"),
         Rule(#"(?i)\b(bearer\s+)[^\s"',;&]+"#, "$1•"),
         Rule(#"(?i)\b((?:[a-z_\-]*token|pass(?:word)?|pwd|authorization)["']?\s*[:=]\s*["']?)(?:bearer\s+)?[^\s"',;&]+"#, "$1•"),
         Rule(#"\b[A-Z]?\d{6,}[A-Z]?\b"#, "•"),

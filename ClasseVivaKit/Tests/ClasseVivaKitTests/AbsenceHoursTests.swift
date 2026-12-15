@@ -9,7 +9,7 @@ private func slot(_ weekday: Int, _ hour: Int, _ span: Int, _ code: String) -> T
 
 /// Lunedì: ITA 1-2, MAT 3, REL 4, INF 5-6 (6 ore). Martedì: STO 1, ING 2, SIS 3-4, TEL 5 e, sempre
 /// alla 5ª, L.INF per metà classe (5 ore, ma 6 celle). In tutto 11 ore distinte, 12 sommando le celle.
-private let week = Timetable(className: "4C", title: "Orario", slots: [
+private let week = Timetable(className: "3B", title: "Orario", slots: [
     slot(2, 1, 2, "ITA"), slot(2, 3, 1, "MAT"), slot(2, 4, 1, "REL"), slot(2, 5, 2, "INF"),
     slot(3, 1, 1, "STO"), slot(3, 2, 1, "ING"), slot(3, 3, 2, "SISTRETI"), slot(3, 5, 1, "TEL"), slot(3, 5, 1, "L.INF")
 ])

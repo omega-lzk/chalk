@@ -46,7 +46,7 @@ Secondo `docs/riepilogo.md` **non sono ancora state verificate con un account ve
   senza rete: pianificazione dei calendari, notifiche, ore del giorno, abbinamento della classe all'orario, esito di un
   accesso a Google.
 - **Dati incerti trattati con cautela.** L'API non è documentata, quindi i campi sono opzionali, la decodifica è tollerante
-  (booleani come 0/1/stringhe, elementi malformati scartati uno per uno, cache vecchie ancora leggibili) e una richiesta
+  (booleani come 0/1/stringhe, cache vecchie ancora leggibili; elementi malformati scartati uno per uno solo nel libretto web) e una richiesta
   facoltativa che fallisce non butta via i dati di prima. L'app non mostra mai un numero inventato: le ore ufficiali sono
   "non disponibili" se la pagina non risponde, e le ore ricostruite sono state tolte perché non si potevano garantire.
 - **Mai a caso sulla classe.** L'orario sbagliato è il rischio peggiore: se la classe non si abbina con certezza, l'app
@@ -77,7 +77,7 @@ Anche l'uso del nome e dell'API di un servizio altrui, pur senza scopo di lucro,
 | Categoria di un evento dall'elenco di parole nel testo | Una verifica senza le parole giuste finisce tra le annotazioni, un'annotazione con "pag" tra i compiti |
 | Materia di un'annotazione da docente e orario | Con un docente con più materie e un testo ambiguo può sbagliare (vince la più ore) |
 | Orario dal PDF di Index Education | Dipende dal formato dell'esportazione e dal modo in cui la scuola lo pubblica; funziona sulle classi viste, non c'è garanzia per altre scuole |
-| Monte ore e limite fissi (1056/264, 1024/256) | Corretti per il Volterra, **sbagliati altrove**: non c'è modo di cambiarli |
+| Monte ore e limite fissi (1056/264, 1024/256) | Corretti per la scuola di partenza, **sbagliati altrove**: non c'è modo di cambiarli |
 | Compiti da `homeworks` | Si usano solo testo, materia, docente e scadenza; non lo stato "fatto", l'ora né i messaggi |
 
 ### Accesso e sessioni
@@ -120,8 +120,9 @@ In ordine di quanto conviene affrontarlo.
 6. **Niente test del target dell'app.** Tutto ciò che sta nelle viste e in `AppState` è coperto solo dall'autotest della
    CI, che misura i blocchi dell'interfaccia e non la correttezza.
 7. **Stringhe in italiano scritte nel codice**, senza localizzazione. Va bene per l'uso previsto.
-8. **Nomi interni** (progetto, moduli, Bundle ID `me.eurus.newreg`) restano quelli di prima del nome Chalk. Cambiarli ora
-   non dà vantaggi agli utenti e costerebbe il Client ID di Google, l'App Group e i dati salvati.
+8. **Nomi interni** (progetto, moduli) restano quelli di prima del nome Chalk. Il Bundle ID è passato da `me.eurus.newreg`
+   a `me.massimojanconte.chalk` dopo la release b94: per chi aveva la b94 è un'app nuova (accesso, impostazioni e App Group
+   ripartono da zero; il calendario Apple "Chalk" si ritrova per nome).
 
 ### La CI
 
@@ -161,8 +162,8 @@ Letti `KeychainStore`, `LibrettoWebClient`, `GoogleOAuth`, `Redactor`, `Diagnost
 1. Fare **una release di prova** dalle Actions (con "Pubblica") e controllare che un'app con una build più vecchia mostri
    "Versione … disponibile" e che il link scarichi l'IPA.
 2. Provare con un account vero le funzioni non ancora verificate (sezione 2), almeno Bacheca (presa visione), Note e
-   Pagelle, e leggere cosa serve davvero agli studenti di altre classi: orario e monte ore sono i punti più legati al
-   Volterra.
+   Pagelle, e leggere cosa serve davvero agli studenti di altre classi: orario e monte ore sono i punti più legati alla
+   scuola di partenza.
 3. Rendere affidabile l'autotest della CI, o toglierlo dai controlli obbligatori, perché una CI rossa a ogni push
    nasconde i problemi veri.
 4. Decidere se il monte ore diventa un'impostazione (per scuola e per chi esce da religione) o se resta fisso e dichiarato.

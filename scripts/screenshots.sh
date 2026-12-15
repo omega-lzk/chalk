@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 OUT="${1:-build/screenshots}"
 DD="${DERIVED_DATA:-build/DD}"
-BUNDLE_ID="me.eurus.newreg"
+BUNDLE_ID="me.massimojanconte.chalk"
 SECTIONS=(tomorrow agenda homework grades absences notes documents noticeboard)
 mkdir -p "$OUT"
 

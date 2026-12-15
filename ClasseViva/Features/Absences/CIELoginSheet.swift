@@ -88,20 +88,21 @@ private struct WebLoginView {
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         let onSession: ([WebSessionCookie]) -> Void
-        private var delivered = false
+        /// L'ultima sessione consegnata: si consegna di nuovo solo se è diversa (un nuovo accesso nella stessa pagina).
+        private var delivered: [WebSessionCookie]?
 
         init(onSession: @escaping ([WebSessionCookie]) -> Void) { self.onSession = onSession }
 
         /// Arrivati in una pagina di ClasseViva che non è il login: la sessione dovrebbe esserci.
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            guard !delivered, let url = webView.url, url.host()?.hasSuffix("spaggiari.eu") == true else { return }
+            guard let url = webView.url, let host = url.host(), WebSessionCookie.isSpaggiari(host) else { return }
             let path = url.path().lowercased()
             guard !path.contains("login"), !path.contains("auth") else { return }
             let store = webView.configuration.websiteDataStore.httpCookieStore
             Task {
                 let cookies = await store.allCookies()
-                guard !delivered, let session = WebSessionCookie.session(from: cookies) else { return }
-                delivered = true
+                guard let session = WebSessionCookie.session(from: cookies), session != delivered else { return }
+                delivered = session
                 onSession(session)
             }
         }

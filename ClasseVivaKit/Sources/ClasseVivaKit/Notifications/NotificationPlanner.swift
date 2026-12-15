@@ -6,12 +6,15 @@ public struct NotificationPrefs: Sendable, Equatable {
     public var notes: Bool
     public var notices: Bool
     public var tests: Bool
+    /// Niente valore del voto né tipo e docente della nota: si leggono anche a schermo bloccato.
+    public var hideDetails: Bool
 
-    public init(grades: Bool = true, notes: Bool = true, notices: Bool = true, tests: Bool = true) {
+    public init(grades: Bool = true, notes: Bool = true, notices: Bool = true, tests: Bool = true, hideDetails: Bool = false) {
         self.grades = grades
         self.notes = notes
         self.notices = notices
         self.tests = tests
+        self.hideDetails = hideDetails
     }
 }
 
@@ -84,16 +87,17 @@ public enum NotificationPlanner {
         }
 
         var alerts: [LocalAlert] = []
-        if prefs.grades { alerts += gradeAlerts(newGrades) }
-        if prefs.notes { alerts += noteAlerts(newNotes.filter { !$0.isRead }) }
+        if prefs.grades { alerts += gradeAlerts(newGrades, hideValue: prefs.hideDetails) }
+        if prefs.notes { alerts += noteAlerts(newNotes.filter { !$0.isRead }, hideKind: prefs.hideDetails) }
         if prefs.notices { alerts += noticeAlerts(newNotices.filter { !$0.isRead }) }
         return NotificationNews(alerts: alerts, ledger: ledger)
     }
 
     /// Senza voti annullati e senza Religione (si valuta con un giudizio ed è esclusa da tutta l'app).
-    static func gradeAlerts(_ grades: [Grade]) -> [LocalAlert] {
+    /// `hideValue`: solo la materia, senza il voto.
+    static func gradeAlerts(_ grades: [Grade], hideValue: Bool = false) -> [LocalAlert] {
         let grades = grades
-            .filter { $0.canceled != true && SubjectNames.base($0.subject) != "Religione" }
+            .filter { $0.canceled != true && !SubjectNames.isReligion($0.subject) }
             .sorted { ($0.date ?? .distantPast, $0.evtId) < ($1.date ?? .distantPast, $1.evtId) }
         guard !grades.isEmpty else { return [] }
         if grades.count > maxSingleAlerts {
@@ -101,19 +105,23 @@ public enum NotificationPlanner {
                                title: "\(grades.count) nuovi voti", body: uniqueList(grades.map(\.subject)))]
         }
         return grades.map { grade in
-            let title = value(of: grade).map { "Nuovo voto in \(grade.subject): \($0)" } ?? "Nuovo voto in \(grade.subject)"
+            let shown = hideValue ? nil : value(of: grade)
+            let title = shown.map { "Nuovo voto in \(grade.subject): \($0)" } ?? "Nuovo voto in \(grade.subject)"
             return LocalAlert(id: "grade-\(grade.evtId)", kind: .grade, title: title)
         }
     }
 
     /// Solo il tipo e il docente: il testo arriva aprendo la nota, che così risulterebbe letta.
-    static func noteAlerts(_ notes: [DisciplinaryNote]) -> [LocalAlert] {
+    /// `hideKind`: solo "Nuova nota", senza il tipo (disciplinare, richiamo…) né il docente.
+    static func noteAlerts(_ notes: [DisciplinaryNote], hideKind: Bool = false) -> [LocalAlert] {
         guard !notes.isEmpty else { return [] }
         if notes.count > maxSingleAlerts {
             return [LocalAlert(id: "notes-\(notes.map(\.evtId).max() ?? 0)", kind: .note, title: "\(notes.count) nuove note")]
         }
         return notes.map { note in
-            LocalAlert(id: "note-\(NotificationLedger.key(for: note))", kind: .note, title: title(of: note), body: note.teacherName)
+            hideKind
+                ? LocalAlert(id: "note-\(NotificationLedger.key(for: note))", kind: .note, title: "Nuova nota")
+                : LocalAlert(id: "note-\(NotificationLedger.key(for: note))", kind: .note, title: title(of: note), body: note.teacherName)
         }
     }
 

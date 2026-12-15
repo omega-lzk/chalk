@@ -227,9 +227,16 @@ public struct WebSessionCookie: Codable, Sendable, Equatable {
         return HTTPCookie(properties: properties)
     }
 
+    /// "spaggiari.eu" o un suo sottodominio ("web.spaggiari.eu", ".spaggiari.eu"): non "xspaggiari.eu".
+    public static func isSpaggiari(_ host: String) -> Bool {
+        var host = host.lowercased()
+        if host.hasPrefix(".") { host.removeFirst() }
+        return host == "spaggiari.eu" || host.hasSuffix(".spaggiari.eu")
+    }
+
     /// I cookie che servono: quelli di web.spaggiari.eu, con la sessione PHP dentro.
     public static func session(from cookies: [HTTPCookie]) -> [WebSessionCookie]? {
-        let mine = cookies.filter { $0.domain.hasSuffix("spaggiari.eu") }.map(WebSessionCookie.init)
+        let mine = cookies.filter { isSpaggiari($0.domain) }.map(WebSessionCookie.init)
         return mine.contains { $0.name == "PHPSESSID" } ? mine : nil
     }
 }

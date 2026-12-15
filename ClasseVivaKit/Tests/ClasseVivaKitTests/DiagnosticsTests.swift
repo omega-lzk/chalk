@@ -11,6 +11,12 @@ struct RedactorTests {
             == "libretto GET students/•/justifications → 401")
     }
 
+    @Test func noteTypeIsHidden() {
+        #expect(Redactor.redact("GET /rest/v1/students/S1234567X/notes/NTCL/read/4567 → 200")
+            == "GET /rest/v1/students/•/notes/•/read/# → 200")
+        #expect(Redactor.redact("notes/all → 200") == "notes/all → 200")
+    }
+
     @Test func userCodesAndIdsAreHidden() {
         #expect(Redactor.redact("login S1234567X ok") == "login • ok")
         #expect(Redactor.redact("nota 12345678 letta") == "nota • letta")

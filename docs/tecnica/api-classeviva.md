@@ -2,7 +2,9 @@
 
 L'app parla con quattro servizi. Nessuno ha una documentazione pubblica affidabile: **l'API di ClasseViva non è
 ufficiale**. Il formato è ricostruito da progetti della comunità e da risposte vere (si salvano con `CLASSEVIVA_DUMP=1`,
-vedi in fondo). Per questo quasi ogni campo dei modelli è opzionale e la decodifica è tollerante.
+vedi in fondo). Per questo quasi ogni campo dei modelli è opzionale. La decodifica tollerante, che scarta un elemento malformato
+senza perdere gli altri (`Lossy`), c'è solo nel libretto web: in `/rest/v1` un elemento con un campo obbligatorio nullo
+fa fallire l'intero elenco (e quell'aggiornamento).
 
 | Servizio | Indirizzo | Usato per |
 |---|---|---|
@@ -170,7 +172,7 @@ scadenza l'app lo dice e si rifà l'accesso.
 ### Ore di assenza ufficiali (scheda Sintetica)
 
 `GET https://web.spaggiari.eu/tic/app/default/consultasingolo.php`, senza parametri, con la stessa sessione del libretto.
-Il totale è una frase nell'HTML ("ore di assenza: 37  (3.50 %)"), letta con una regola precisa (`SinteticaPage.parse`).
+Il totale è una frase nell'HTML ("ore di assenza: 21  (1.99 %)"), letta con una regola precisa (`SinteticaPage.parse`).
 Dettagli, regola, varianti e perché basta un GET: [`../sintetica-ore-assenza.md`](../sintetica-ore-assenza.md).
 
 Flusso (`LibrettoWebClient.officialAbsenceHours`): se non c'è sessione si fa il login web (con la CIE si lancia
@@ -205,7 +207,7 @@ OAuth 2.0 per app installate con **PKCE**.
   (`forgetIfSameSession`), per non far risorgere o cancellare un accesso più recente.
 - Regola dello stesso account: se una funzione è già in uso, il nuovo accesso deve essere dello stesso account e non può
   scollegare niente (`GoogleLoginOutcome`).
-- Serve un Client ID dell'utente (tipo **iOS**, Bundle ID `me.eurus.newreg`) con le API attive nel suo progetto Google
+- Serve un Client ID dell'utente (tipo **iOS**, Bundle ID `me.massimojanconte.chalk`) con le API attive nel suo progetto Google
   Cloud, e la schermata di consenso pubblicata (in modalità "Test" Google revoca l'accesso ogni 7 giorni).
 
 ### Classroom (`ClassroomClient`, sola lettura)

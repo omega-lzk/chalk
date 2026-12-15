@@ -292,6 +292,7 @@ private struct NotificationSettings: View {
     @AppStorage(Prefs.notifyNotes) private var notes = true
     @AppStorage(Prefs.notifyNotices) private var notices = true
     @AppStorage(Prefs.notifyTests) private var tests = true
+    @AppStorage(Prefs.notifyHideDetails) private var hideDetails = false
     @State private var denied = false
     @Environment(\.openURL) private var openURL
 
@@ -314,6 +315,9 @@ private struct NotificationSettings: View {
                 Toggle("Nuove note", isOn: $notes)
                 Toggle("Nuove circolari", isOn: $notices)
                 Toggle("Verifiche del giorno dopo", isOn: $tests)
+            }
+            Section {
+                Toggle("Nascondi voto e tipo di nota", isOn: $hideDetails)
             }
         }
         .formStyle(.grouped)
@@ -467,7 +471,7 @@ private struct AccountSettings: View {
             Button("Esci e rimuovi i calendari", role: .destructive) { Task { await state.logout(removeCalendars: true) } }
             Button("Esci e mantieni i calendari") { Task { await state.logout(removeCalendars: false) } }
         } message: {
-            Text("Le credenziali verranno cancellate dal Portachiavi.")
+            Text("Le credenziali verranno cancellate dal Portachiavi e Google verrà scollegato.")
         }
     }
 }

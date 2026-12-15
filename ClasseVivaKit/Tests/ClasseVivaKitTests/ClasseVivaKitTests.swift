@@ -27,7 +27,7 @@ struct DecodingTests {
         #expect(agenda[0].category == .homework) // AGHW
         #expect(agenda[0].firstLine == "Esercizi pag. 42 n. 1-10")
         #expect(agenda[1].category == .test)
-        #expect(agenda[1].teacherName == "Verdi Anna")
+        #expect(agenda[1].teacherName == "Docc Alfa")
         #expect(agenda[2].category == .note)
     }
 
@@ -35,11 +35,11 @@ struct DecodingTests {
     @Test func categoriesFromText() {
         func event(_ notes: String) -> AgendaEvent {
             AgendaEvent(evtId: 1, evtCode: "AGNT", evtDatetimeBegin: "2026-09-24T00:00:00+02:00", evtDatetimeEnd: nil,
-                        isFullDay: true, notes: notes, authorName: "ROSSI MARIO", classDesc: "4C INFORMATICA",
+                        isFullDay: true, notes: notes, authorName: "DOCA ALFA", classDesc: "3B INFORMATICA",
                         subjectId: nil, subjectDesc: nil)
         }
         #expect(event("TEST PRATICO DI C++, argomenti: sintassi").category == .test)
-        #expect(event("Interrogazione Conte (la parabola)").category == .test)
+        #expect(event("Interrogazione DOCA (la parabola)").category == .test)
         #expect(event("Esercizi pag 356 n°214,215").category == .homework)
         #expect(event("Letteratura Es 2,3,4,7 pag 657").category == .homework)
         #expect(event("Compito di letteratura Svolgere es 18").category == .homework)
@@ -110,7 +110,7 @@ struct SyncPlannerTests {
     }
 
     private func task(_ id: String, due: String, state: ClassroomTask.State? = nil) -> ClassroomTask {
-        ClassroomTask(id: id, courseId: "c", courseName: "4C Informatica", title: "Relazione", details: nil,
+        ClassroomTask(id: id, courseId: "c", courseName: "3B Informatica", title: "Relazione", details: nil,
                       due: CVDate.day(due), hasDueTime: false, link: nil, state: state, late: false,
                       maxPoints: nil, grade: nil)
     }
@@ -127,7 +127,7 @@ struct SyncPlannerTests {
 
     @Test func teacherIsUsedWhenSubjectIsUnknown() {
         let specs = SyncPlanner.specs(from: agenda, options: SyncOptions())
-        #expect(specs[1].title.hasPrefix("📝 Verdi Anna:"))
+        #expect(specs[1].title.hasPrefix("📝 Docc Alfa:"))
     }
 
     @Test func classroomTasksGoToHomeworkCalendar() {
@@ -188,8 +188,8 @@ struct SyncPlannerTests {
 
 @Suite("Orario e materie")
 struct InsightsTests {
-    /// Orario minimo della 4C: lunedì 1ª Lab. informatica, 2ª Storia, 3ª Italiano.
-    let timetable = Timetable(className: "4C", title: "Orario", slots: [
+    /// Orario minimo della 3B: lunedì 1ª Lab. informatica, 2ª Storia, 3ª Italiano.
+    let timetable = Timetable(className: "3B", title: "Orario", slots: [
         TimetableSlot(weekday: 2, hour: 1, span: 1, code: "L.INF", teachers: ["DOCA", "DOCB"], room: "LIG", start: 490, end: 540),
         TimetableSlot(weekday: 2, hour: 2, span: 1, code: "STO", teachers: ["DOCC"], room: "2_33", start: 540, end: 590),
         TimetableSlot(weekday: 2, hour: 3, span: 1, code: "ITA", teachers: ["DOCC"], room: "2_33", start: 600, end: 660),
@@ -198,7 +198,7 @@ struct InsightsTests {
 
     private func event(_ notes: String, author: String, begin: String, fullDay: Bool) -> AgendaEvent {
         AgendaEvent(evtId: 1, evtCode: "AGNT", evtDatetimeBegin: begin, evtDatetimeEnd: nil, isFullDay: fullDay,
-                    notes: notes, authorName: author, classDesc: "4C INFORMATICA", subjectId: nil, subjectDesc: nil)
+                    notes: notes, authorName: author, classDesc: "3B INFORMATICA", subjectId: nil, subjectDesc: nil)
     }
 
     @Test func subjectNames() {
@@ -208,7 +208,7 @@ struct InsightsTests {
         #expect(SubjectNames.name(forCode: "MAT. CMPL") == "Complementi di matematica")
         #expect(SubjectNames.name(forClasseViva: "LINGUA E LETTERATURA ITALIANA") == "Italiano")
         #expect(SubjectNames.base("Lab. informatica") == "Informatica")
-        #expect(TimetableParser.classCode(from: "4C INFORMATICA") == "4C")
+        #expect(TimetableParser.classCode(from: "3B INFORMATICA") == "3B")
     }
 
     @Test func teacherMatching() {
@@ -229,6 +229,35 @@ struct InsightsTests {
         #expect(resolver.subject(for: event("Letteratura Es 2,3 pag 657", author: "DOCC BETA",
                                             begin: "2026-09-17T00:00:00+02:00", fullDay: true)) == "Italiano")
         #expect(resolver.subject(for: event("x", author: "SCONOSCIUTO", begin: "2026-09-17T00:00:00+02:00", fullDay: true)) == nil)
+    }
+}
+
+@Suite("Materia dalle parole chiave")
+struct SubjectKeywordTests {
+    private func event(_ text: String, author: String) -> AgendaEvent {
+        AgendaEvent(evtId: 1, evtCode: "AGNT", evtDatetimeBegin: "2026-09-17T00:00:00+02:00", evtDatetimeEnd: nil, isFullDay: true,
+                    notes: text, authorName: author, classDesc: "3B INFORMATICA", subjectId: nil, subjectDesc: nil)
+    }
+
+    @Test func keywordMustStartAWord() {
+        // "tema" (Italiano) è dentro "sistema": conta solo "storia".
+        let timetable = Timetable(className: "3B", title: "Orario", slots: [
+            TimetableSlot(weekday: 2, hour: 1, span: 1, code: "STO", teachers: ["DOCA"], room: nil, start: 490, end: 540),
+            TimetableSlot(weekday: 2, hour: 2, span: 2, code: "ITA", teachers: ["DOCA"], room: nil, start: 540, end: 640)
+        ])
+        let resolver = SubjectResolver(timetable: timetable, lessons: [])
+        let verifica = event("Verifica di storia sul sistema feudale", author: "DOCA ALFA")
+        for _ in 0..<20 { #expect(resolver.subject(for: verifica) == "Storia") }
+    }
+
+    @Test func longestKeywordWins() {
+        let timetable = Timetable(className: "3B", title: "Orario", slots: [
+            TimetableSlot(weekday: 2, hour: 1, span: 3, code: "MAT", teachers: ["DOCB"], room: nil, start: 490, end: 640),
+            TimetableSlot(weekday: 3, hour: 1, span: 1, code: "MAT. CMPL", teachers: ["DOCB"], room: nil, start: 490, end: 540)
+        ])
+        let resolver = SubjectResolver(timetable: timetable, lessons: [])
+        let verifica = event("Verifica di complementi di matematica", author: "DOCB BETA")
+        for _ in 0..<20 { #expect(resolver.subject(for: verifica) == "Complementi di matematica") }
     }
 }
 
@@ -356,18 +385,37 @@ struct WebSessionTests {
         let data = try JSONEncoder().encode(session)
         #expect(try JSONDecoder().decode([WebSessionCookie].self, from: data) == session)
     }
+
+    @Test func onlyHTTPSLinksAreOpened() {
+        #expect(URL(string: "https://classroom.google.com/c/1")!.isHTTPS)
+        #expect(URL(string: "HTTPS://example.com")!.isHTTPS)
+        #expect(!URL(string: "http://example.com")!.isHTTPS)
+        #expect(!URL(string: "tel:+390000000")!.isHTTPS)
+        #expect(!URL(string: "file:///etc/hosts")!.isHTTPS)
+    }
+
+    @Test func spaggiariDomainMustMatchWholeLabel() {
+        #expect(WebSessionCookie.isSpaggiari("spaggiari.eu"))
+        #expect(WebSessionCookie.isSpaggiari("web.spaggiari.eu"))
+        #expect(WebSessionCookie.isSpaggiari(".spaggiari.eu"))
+        #expect(WebSessionCookie.isSpaggiari("WEB.Spaggiari.EU"))
+        #expect(!WebSessionCookie.isSpaggiari("xspaggiari.eu"))
+        #expect(!WebSessionCookie.isSpaggiari("web.xspaggiari.eu"))
+        #expect(!WebSessionCookie.isSpaggiari("spaggiari.eu.example.com"))
+        #expect(!WebSessionCookie.isSpaggiari(""))
+    }
 }
 
 @Suite("Ore del giorno")
 struct DayLessonsTests {
     private func lesson(_ id: Int, hour: Int, duration: Int = 1, subject: String, teacher: String,
                         topic: String? = nil, type: String = "Lezione") -> Lesson {
-        Lesson(evtId: id, evtDate: "2026-11-23", classDesc: "4C INFORMATICA", evtCode: "LSF0", evtHPos: hour,
+        Lesson(evtId: id, evtDate: "2026-11-23", classDesc: "3B INFORMATICA", evtCode: "LSF0", evtHPos: hour,
                evtDuration: duration, authorName: teacher, subjectId: nil, subjectDesc: subject,
                lessonType: type, lessonArg: topic)
     }
 
-    private func slot(_ hour: Int, span: Int = 1, code: String, teacher: String = "ROSSI MARIA") -> TimetableSlot {
+    private func slot(_ hour: Int, span: Int = 1, code: String, teacher: String = "DOCA BETA") -> TimetableSlot {
         let start = 8 * 60 + 10 + (hour - 1) * 60
         return TimetableSlot(weekday: 2, hour: hour, span: span, code: code, teachers: [teacher], room: nil,
                              start: start, end: start + span * 60)
@@ -376,11 +424,11 @@ struct DayLessonsTests {
     /// Docente e compresenza firmano la stessa ora: una riga con due docenti e gli argomenti di entrambi.
     @Test func mergesCoTeachers() {
         let result = DayLessons.build(signed: [
-            lesson(1, hour: 3, subject: "INFORMATICA", teacher: "VERDI ANNA", topic: "Query SQL"),
-            lesson(2, hour: 3, subject: "INFORMATICA", teacher: "SARTORI DAVIDE", topic: "Query SQL", type: "Compresenza")
+            lesson(1, hour: 3, subject: "INFORMATICA", teacher: "DOCC ALFA", topic: "Query SQL"),
+            lesson(2, hour: 3, subject: "INFORMATICA", teacher: "DOCE ALFA", topic: "Query SQL", type: "Compresenza")
         ])
         #expect(result.count == 1)
-        #expect(result[0].teachers == ["Verdi Anna", "Sartori Davide"])
+        #expect(result[0].teachers == ["Docc Alfa", "Doce Alfa"])
         #expect(result[0].topics == ["Query SQL"])
         #expect(result[0].kind == "Compresenza")
         #expect(result[0].hoursLabel == "3ª")
@@ -389,29 +437,29 @@ struct DayLessonsTests {
     /// Due ore della stessa materia (firmate una per una o con durata 2) diventano un blocco "1ª–2ª".
     @Test func joinsConsecutiveHours() {
         let separate = DayLessons.build(signed: [
-            lesson(1, hour: 1, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Logaritmi"),
-            lesson(2, hour: 2, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Logaritmi"),
-            lesson(3, hour: 3, subject: "STORIA", teacher: "ROSSI MARIA")
+            lesson(1, hour: 1, subject: "MATEMATICA", teacher: "DOCB ALFA", topic: "Logaritmi"),
+            lesson(2, hour: 2, subject: "MATEMATICA", teacher: "DOCB ALFA", topic: "Logaritmi"),
+            lesson(3, hour: 3, subject: "STORIA", teacher: "DOCA BETA")
         ])
         #expect(separate.map(\.hoursLabel) == ["1ª–2ª", "3ª"])
         #expect(separate[0].subject == "Matematica")
-        let long = DayLessons.build(signed: [lesson(1, hour: 4, duration: 2, subject: "INGLESE", teacher: "FONTANA ELENA")])
+        let long = DayLessons.build(signed: [lesson(1, hour: 4, duration: 2, subject: "INGLESE", teacher: "DOCF ALFA")])
         #expect(long.map(\.hoursLabel) == ["4ª–5ª"])
     }
 
     /// Argomenti diversi sulle due ore restano due righe.
     @Test func keepsDifferentTopicsApart() {
         let result = DayLessons.build(signed: [
-            lesson(1, hour: 1, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Correzione verifica"),
-            lesson(2, hour: 2, subject: "MATEMATICA", teacher: "BIANCHI LUCA", topic: "Logaritmi")
+            lesson(1, hour: 1, subject: "MATEMATICA", teacher: "DOCB ALFA", topic: "Correzione verifica"),
+            lesson(2, hour: 2, subject: "MATEMATICA", teacher: "DOCB ALFA", topic: "Logaritmi")
         ])
         #expect(result.count == 2)
     }
 
     /// Oggi: le ore già firmate più quelle ancora da fare, prese dall'orario.
     @Test func fillsPlannedHours() {
-        let timetable = Timetable(className: "4C", title: "", slots: [slot(1, span: 2, code: "ITA"), slot(3, code: "MAT")])
-        let result = DayLessons.build(signed: [lesson(1, hour: 1, subject: "LINGUA E LETTERATURA ITALIANA", teacher: "ROSSI MARIA")],
+        let timetable = Timetable(className: "3B", title: "", slots: [slot(1, span: 2, code: "ITA"), slot(3, code: "MAT")])
+        let result = DayLessons.build(signed: [lesson(1, hour: 1, subject: "LINGUA E LETTERATURA ITALIANA", teacher: "DOCA BETA")],
                                       planned: timetable.slots(on: 2), timetable: timetable, weekday: 2)
         #expect(result.map(\.hoursLabel) == ["1ª", "2ª", "3ª"])
         #expect(result.map(\.isPlanned) == [false, true, true])
@@ -422,8 +470,8 @@ struct DayLessonsTests {
 
     /// Blocco di tre ore con solo l'ora centrale firmata (es. supplenza): due righe grigie separate, 1ª e 3ª.
     @Test func splitsPlannedBlockAroundSignedHour() {
-        let timetable = Timetable(className: "4C", title: "", slots: [slot(1, span: 3, code: "ITA")])
-        let result = DayLessons.build(signed: [lesson(1, hour: 2, subject: "MATEMATICA", teacher: "BIANCHI LUCA", type: "Supplenza")],
+        let timetable = Timetable(className: "3B", title: "", slots: [slot(1, span: 3, code: "ITA")])
+        let result = DayLessons.build(signed: [lesson(1, hour: 2, subject: "MATEMATICA", teacher: "DOCB ALFA", type: "Supplenza")],
                                       planned: timetable.slots(on: 2), timetable: timetable, weekday: 2)
         #expect(result.map(\.hoursLabel) == ["1ª", "2ª", "3ª"])
         #expect(result.map(\.isPlanned) == [true, false, true])

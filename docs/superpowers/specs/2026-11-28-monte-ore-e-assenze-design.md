@@ -13,7 +13,7 @@ Sottostimare è l'errore pericoloso: uno studente potrebbe credersi al sicuro e 
 
 ## Monte ore (`AnnualHours`)
 
-Fonte: PTOF del Volterra, "L'orario settimanale è di 32 ore (33 ore per le classi seconde) in 5 giorni".
+Fonte: piano dell'offerta formativa della scuola, 32 ore settimanali (33 per le classi seconde) in 5 giorni.
 
 - **Ore settimanali** = coppie (giorno, ora) distinte dell'orario (`Timetable.weeklyHours`). Prima si sommavano le
   celle, quindi due celle nella stessa ora (classe divisa, compresenza scritta due volte) contavano due volte.
@@ -32,12 +32,12 @@ Fonte: PTOF del Volterra, "L'orario settimanale è di 32 ore (33 ore per le clas
 L'orario non si usa per il monte ore se:
 
 - manca;
-- è di un'altra classe (prima parola di `Timetable.className` diversa da quella di `classDesc`, "4C INFORMATICA" → "4C");
+- è di un'altra classe (prima parola di `Timetable.className` diversa da quella di `classDesc`, "3B INFORMATICA" → "3B");
 - ha ore settimanali fuori da 20…40 (lettura sbagliata del PDF);
 - è dichiarato provvisorio nel titolo ("provvisori…") e ha meno di 30 ore (orario ridotto delle prime settimane).
 
 In questi casi si usa l'**ultimo valore valido della stessa classe** (salvato in `UserDefaults`, chiave
-`lastWeeklyHours`; provenienza `.timetable`), altrimenti il **ripiego del PTOF**: 32 ore, 33 se la classe è una seconda
+`lastWeeklyHours`; provenienza `.timetable`), altrimenti il **ripiego del piano della scuola**: 32 ore, 33 se la classe è una seconda
 (`classDesc` inizia per "2"), con 1 ora di religione (provenienza `.fallback`: nell'interfaccia "~").
 
 Con un orario di un'altra classe anche il conteggio delle assenze lo ignora (non dice quali ore ha perso lo studente).
@@ -46,7 +46,7 @@ Con un orario di un'altra classe anche il conteggio delle assenze lo ignora (non
 con un campo numerico. Il valore scritto (100…2000) è il monte ore dello studente e si usa così com'è, anche per chi
 esce durante religione. Il valore indovinato è mostrato come "Automatico (~1056 h)".
 
-### Numeri della demo (4C, invariati)
+### Numeri della demo (3B, invariati)
 
 32 ore, 1 di religione → 1056/264; chi esce durante religione 1024/256.
 
@@ -124,7 +124,7 @@ l'entrata alla 2ª senza `evtValue` passa da 1 a 2 ore (stimata).
 4. **Religione per chi esce**: il registro segna un'uscita (ABU0) quando lo studente esce per religione? `evtValue`
    comprende l'ora di religione?
 5. **Ritardo breve (ABR1)**: vale 0 ore secondo il regolamento?
-6. **Monte ore**: 32 ore × 33 = 1056 per la 4C reale; verificare che l'orario letto dal PDF dia 32 ore (non 31 o 33 per
+6. **Monte ore**: 32 ore × 33 = 1056 per una classe vera; verificare che l'orario letto dal PDF dia 32 ore (non 31 o 33 per
    celle doppie o mancanti) e 33 per una seconda.
 7. **Orario provvisorio**: com'è scritto il titolo del PDF provvisorio di settembre (contiene "provvisorio"?).
 8. **Firme in ritardo**: i giorni di assenza recenti con firme incomplete appaiono come "~" finché i docenti non firmano.

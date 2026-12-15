@@ -35,7 +35,7 @@ Verificato il 29/11/2026 con un account studente, in sola lettura. Gli esempi us
 ```html
 <td colspan=17 class="griglia_sep_gray">
 <p  align="center">   <font class="graytext" style="">  dalle firme nel registro risultano (la percentuale è calcolata rispetto al monte ore annuale) </font>
-<p class="double" align="center" style="">  ore di assenza: 37  (3.50 %)
+<p class="double" align="center" style="">  ore di assenza: 21  (1.99 %)
 </td>
 ```
 

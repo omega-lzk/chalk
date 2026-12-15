@@ -11,13 +11,13 @@ struct WidgetFeedTests {
     }
 
     func slot(_ weekday: Int, _ hour: Int, _ code: String, span: Int = 1, start: Int, end: Int) -> TimetableSlot {
-        TimetableSlot(weekday: weekday, hour: hour, span: span, code: code, teachers: ["ROSSI"], room: nil,
+        TimetableSlot(weekday: weekday, hour: hour, span: span, code: code, teachers: ["DOCA"], room: nil,
                       start: start, end: end)
     }
 
     /// Lunedì: Italiano, Matematica, Informatica (3ª–4ª). Venerdì: Storia, Inglese, Matematica (fine 11:10).
     var timetable: Timetable {
-        Timetable(className: "4C", title: "", slots: [
+        Timetable(className: "3B", title: "", slots: [
             slot(2, 1, "ITA", start: 490, end: 550),
             slot(2, 2, "MAT", start: 550, end: 610),
             slot(2, 3, "INF", span: 2, start: 610, end: 730),
@@ -32,7 +32,7 @@ struct WidgetFeedTests {
 
     func testEvent(_ id: Int, _ text: String, subject: String, day: String) -> AgendaEvent {
         AgendaEvent(evtId: id, evtCode: "AGNT", evtDatetimeBegin: "\(day)T00:00:00+01:00", evtDatetimeEnd: nil,
-                    isFullDay: true, notes: text, authorName: "ROSSI MARIO", classDesc: "4C INFORMATICA",
+                    isFullDay: true, notes: text, authorName: "DOCA ALFA", classDesc: "3B INFORMATICA",
                     subjectId: nil, subjectDesc: subject)
     }
 
@@ -131,6 +131,18 @@ struct WidgetFeedTests {
         #expect(feed.timelineDates(after: date(2026, 11, 28, 10), calendar: cal).first == date(2026, 11, 29))
     }
 
+    @Test func timelineHasEndOfDayWithoutTimes() {
+        // Ore senza orari: il widget passa a "Domani" alle 14:00 (`defaultEndOfDay`), quindi serve quella data.
+        let lessons = [WidgetLesson(hour: 1, span: 1, subject: "Storia", start: nil, end: nil, hasTest: false)]
+        let feed = WidgetFeed(generatedAt: date(2026, 11, 27, 7), updatedAt: date(2026, 11, 27, 7),
+                              weekdays: SchoolDays.defaultWeekdays,
+                              days: [WidgetDay(date: date(2026, 11, 27), lessons: lessons, tests: []),
+                                     WidgetDay(date: date(2026, 11, 30), lessons: lessons, tests: [])])
+        let dates = feed.timelineDates(after: date(2026, 11, 27, 9), calendar: cal)
+        #expect(dates.first == date(2026, 11, 27, 14))
+        #expect(feed.focus(at: date(2026, 11, 27, 14), calendar: cal)?.title == "Lunedì")
+    }
+
     @Test func feedRoundTrip() throws {
         let feed = makeFeed(now: date(2026, 11, 27, 9))
         let data = try JSONEncoder().encode(feed)
@@ -143,10 +155,10 @@ struct WidgetFeedTests {
     }
 
     @Test func appGroupFromInfoPlist() {
-        let info: [String: Any] = ["ALTAppGroups": ["group.other.app", "group.me.eurus.newreg.ABCDE12345"]]
+        let info: [String: Any] = ["ALTAppGroups": ["group.other.app", "group.me.massimojanconte.chalk.ABCDE12345"]]
         let groups = SharedContainer.candidates(infoDictionary: info, provisioningProfile: nil)
-        #expect(groups == ["group.me.eurus.newreg.ABCDE12345", "group.me.eurus.newreg"])
-        #expect(SharedContainer.candidates(infoDictionary: [:], provisioningProfile: nil) == ["group.me.eurus.newreg"])
+        #expect(groups == ["group.me.massimojanconte.chalk.ABCDE12345", "group.me.massimojanconte.chalk"])
+        #expect(SharedContainer.candidates(infoDictionary: [:], provisioningProfile: nil) == ["group.me.massimojanconte.chalk"])
     }
 
     @Test func appGroupFromProvisioningProfile() {
@@ -154,14 +166,14 @@ struct WidgetFeedTests {
         <?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
         <plist version="1.0"><dict><key>Entitlements</key><dict>
-        <key>com.apple.security.application-groups</key><array><string>group.me.eurus.newreg.XYZ</string></array>
+        <key>com.apple.security.application-groups</key><array><string>group.me.massimojanconte.chalk.XYZ</string></array>
         </dict></dict></plist>
         """
         var profile = Data([0x30, 0x82, 0x01, 0x00, 0xFF])
         profile.append(Data(plist.utf8))
         profile.append(Data([0x00, 0xA0, 0x82]))
-        #expect(SharedContainer.appGroups(inProvisioningProfile: profile) == ["group.me.eurus.newreg.XYZ"])
+        #expect(SharedContainer.appGroups(inProvisioningProfile: profile) == ["group.me.massimojanconte.chalk.XYZ"])
         #expect(SharedContainer.candidates(infoDictionary: nil, provisioningProfile: profile)
-            == ["group.me.eurus.newreg.XYZ", "group.me.eurus.newreg"])
+            == ["group.me.massimojanconte.chalk.XYZ", "group.me.massimojanconte.chalk"])
     }
 }

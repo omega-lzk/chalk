@@ -110,7 +110,7 @@ struct JustifySheet: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annulla") { dismiss() }
+                    Button("Annulla") { dismiss() }.disabled(isSending)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if isSending {
@@ -168,6 +168,7 @@ struct JustifySheet: View {
     }
 
     private func send() async {
+        guard !isSending else { return }
         isSending = true
         error = nil
         defer { isSending = false }

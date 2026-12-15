@@ -68,8 +68,10 @@ public actor ClasseVivaClient {
         let urlSession = self.urlSession
         let task = Task { try await Self.performLogin(credentials, urlSession: urlSession) }
         loginTask = task
-        defer { loginTask = nil }
+        // Dopo un `logout()` il login in corso non è più il nostro: non azzera quello nuovo né rimette la sessione.
+        defer { if loginTask == task { loginTask = nil } }
         let session = try await task.value
+        guard loginTask == task else { throw ClasseVivaError.notLoggedIn }
         self.session = session
         return session
     }

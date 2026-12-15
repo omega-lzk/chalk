@@ -1,6 +1,6 @@
 # Riepilogo del progetto: Chalk per iPhone, iPad e Mac
 
-Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**; i nomi interni del progetto e dei moduli (ClasseViva, ClasseVivaKit, Bundle ID `me.eurus.newreg`) sono rimasti quelli di prima.
+Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**; i nomi interni del progetto e dei moduli (ClasseViva, ClasseVivaKit) sono rimasti quelli di prima. Bundle ID `me.massimojanconte.chalk` su tutte le piattaforme (fino alla release b94 su iOS e Mac era `me.eurus.newreg`).
 
 - **Prima fase:** ramo `main-1zi8sm`, unito a `main` con la PR #1 (37 commit, 56 file).
 - **Seconda fase (27 novembre 2026):** Oggi/Domani con il menu a tendina, Giustifica in Agenda e altro (PR #2).
@@ -13,7 +13,7 @@ Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**;
 
 ## 1. Dal Mac all'iPhone
 
-- Un solo progetto SwiftUI per Mac, iPhone e iPad. Bundle ID `me.eurus.newreg`.
+- Un solo progetto SwiftUI per Mac, iPhone e iPad. Bundle ID `me.massimojanconte.chalk`.
 - Su iPhone ci sono quattro schede (Oggi, Agenda, Classroom, Voti) più **Altro** (Assenze, Note, Pagelle, Bacheca, Impostazioni). Su iPad c'è la barra laterale, su Mac la finestra a colonne.
 - **Installazione:** IPA non firmata, compilata da GitHub Actions. Si installa con **SideStore + LocalDevVPN**, o con Sideloadly. Con un Apple ID gratuito va rinnovata ogni 7 giorni.
 - **Problemi risolti lungo la strada:**
@@ -74,7 +74,7 @@ Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**;
 - Con Google: Client ID (stessa guida di Classroom, più "attiva Google Calendar API") → "Accedi con Google" → "Sincronizza e inizia". Non chiede il permesso del Calendario di sistema.
 - L'app crea su Google due calendari, **"Chalk – Agenda"** e **"Chalk – Compiti"**, con gli stessi eventi e avvisi. Non tocca mai gli altri tuoi calendari né gli eventi che non ha creato lei.
 - **Un solo accesso Google** per Classroom e Calendario: serve lo stesso account. Per cambiarlo si scollegano prima le due funzioni in Impostazioni.
-- Cambiando posto, i calendari si tolgono dal vecchio solo dopo che il nuovo ha sincronizzato. "Esci e rimuovi i calendari" li toglie anche da Google (cancella il calendario intero, eventi aggiunti a mano compresi, come su Apple).
+- Cambiando posto, i calendari si tolgono dal vecchio solo dopo che il nuovo ha sincronizzato. "Esci e rimuovi i calendari" li toglie anche da Google (cancella il calendario intero, eventi aggiunti a mano compresi, come su Apple). Uscendo, Google si scollega sempre (anche Classroom, anche su Mac).
 - Il Mac non cambia. Spec e piano in `docs/superpowers/`.
 
 ### Agenda
@@ -107,9 +107,9 @@ Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**;
 - **Grafico della media generale**: su iPhone e iPad è una linea continua senza i punti (sul Mac restano), che segue l'andamento delle medie delle materie.
 
 ### Assenze e libretto web
-- **Monte ore fisso** (regolamento del Volterra, uguale per tutte le classi): **1056, massimo 264** per chi frequenta religione; **1024, massimo 256** per chi esce durante l'ora. Niente calcolo dall'orario, niente 33 ore per le seconde, niente valore personalizzato (`AnnualHours`).
+- **Monte ore fisso** (regolamento della scuola, uguale per tutte le classi): **1056, massimo 264** per chi frequenta religione; **1024, massimo 256** per chi esce durante l'ora. Niente calcolo dall'orario, niente 33 ore per le seconde, niente valore personalizzato (`AnnualHours`).
 - **Ore di assenza ufficiali**: il numero mostrato è il totale letto dalla scheda Sintetica del registro web (`docs/sintetica-ore-assenza.md`), con percentuale e limite dell'utente; mai una stima, mai 0 se la pagina non risponde (resta l'ultimo valore, con la data). Non si legge con l'account genitore. La ricostruzione delle ore dall'orario (`AbsenceStats`, `LegacyAbsenceCount`, tetto per giorno, stima prudente) è stata rimossa perché non più mostrata: si recupera dal commit `4e700a6`. Dettagli storici in `docs/superpowers/specs/2026-11-28-monte-ore-e-assenze-design.md` (superata sul monte ore).
-- **Religione**: la domanda "Esci da scuola durante l'ora di religione?" (Sì/No) si fa una volta sola nell'onboarding su iPhone e iPad (chiave `religionAsked`), non è più nelle Impostazioni; senza risposta vale No. Con "Sì" l'ora di religione è esclusa dai conteggi, ma solo quando è davvero religione.
+- **Religione**: la domanda "Esci da scuola durante l'ora di religione?" (Sì/No) si fa una volta sola nell'onboarding, su tutte le piattaforme (Mac compreso, chiave `religionAsked`), e non si può saltare; la scelta si cambia sempre in Impostazioni › Account (Aderente / Non aderente e, per chi non aderisce, "Resto a scuola" o "Esco da scuola"), anche su Mac; senza risposta vale No. Con "Sì" l'ora di religione è esclusa dai conteggi, ma solo quando è davvero religione.
 - **Libretto web**, nel menu Assenze (e il pulsante Giustifica in Agenda):
   - giustificazioni anche in anticipo, con il pulsante **Nuova giustificazione**: su iPhone e iPad è una bolla in basso al centro, sopra la barra delle schede; su Mac sta nella barra degli strumenti;
   - su iPhone e iPad i riquadri Assenze, Ritardi e Uscite aprono l'elenco di quel tipo, con la bolla di stato e il tasto Giustifica per quelli mancanti;
@@ -129,8 +129,8 @@ Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**;
 - Filtro "Da confermare". Pallino arancione sulle comunicazioni ancora in sospeso.
 
 ### Orario e aggiornamenti
-- **Orario:** viene dal PDF della circolare "orari" più recente in bacheca (non gli orari di ricevimento o segreteria); si provano tutti gli allegati "…Classi…", poi gli altri PDF. La classe viene dal registro dello studente ("4C INFORMATICA", "1^A", "1 A" → "4C", "1A"), quindi ogni compagno vede la sua classe.
-  - Mai l'orario di un'altra classe in silenzio: "1A" non prende "1AG"; "4C INFORMATICA" prende "4CI" perché la "I" la conferma l'indirizzo.
+- **Orario:** viene dal PDF della circolare "orari" più recente in bacheca (non gli orari di ricevimento o segreteria); si provano tutti gli allegati "…Classi…", poi gli altri PDF. La classe viene dal registro dello studente ("3B INFORMATICA", "1^A", "1 A" → "3B", "1A"), quindi ogni compagno vede la sua classe.
+  - Mai l'orario di un'altra classe in silenzio: "1A" non prende "1AG"; "3B INFORMATICA" prende "3BI" perché la "I" la conferma l'indirizzo.
   - Se la classe non si trova o è ambigua (es. "5AI" e "5AT"), la scheda Orario lo dice; su iPhone e iPad c'è "Scegli la classe" (anche in Impostazioni › Account). La scelta vale finché non cambia la classe nel registro.
   - Al cambio d'anno l'orario della classe vecchia si scarta.
 - **Aggiornamenti:**
@@ -145,7 +145,7 @@ Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**;
 - Notifiche locali, senza server: si controllano dopo ogni aggiornamento riuscito, anche in background.
 - Al primo aggiornamento tutto risulta già visto; più di 3 novità dello stesso tipo arrivano in un solo riassunto.
 - Le verifiche sono programmate alle 18 del giorno prima, quindi arrivano anche se iOS non risveglia l'app.
-- Un interruttore per tipo in Impostazioni › Notifiche. Toccando la notifica si apre la sezione giusta.
+- Un interruttore per tipo in Impostazioni › Notifiche, più "Nascondi voto e tipo di nota" per lo schermo bloccato. Toccando la notifica si apre la sezione giusta.
 - Spec in `docs/superpowers/specs/2026-11-28-notifiche-design.md`.
 
 ### Segnala un problema e versione nuova (iPhone e iPad)

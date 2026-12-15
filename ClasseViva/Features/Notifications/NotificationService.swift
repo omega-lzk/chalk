@@ -121,8 +121,10 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        // L'app è aperta: le novità si vedono già.
-        completionHandler([])
+        // L'app è aperta: le novità si vedono già, ma il promemoria delle verifiche (delle 18) no.
+        let kind = (notification.request.content.userInfo[LocalNotifications.kindKey] as? String)
+            .flatMap(LocalAlert.Kind.init(rawValue:))
+        completionHandler(kind == .test ? [.banner, .list, .sound] : [])
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,

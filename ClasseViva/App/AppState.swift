@@ -106,6 +106,7 @@ enum Prefs {
     static let notifyNotes = "notifyNotes"
     static let notifyNotices = "notifyNotices"
     static let notifyTests = "notifyTests"
+    static let notifyHideDetails = "notifyHideDetails"
     /// Riga del PDF d'orario scelta a mano e classe del registro per cui vale (vedi `TimetableClassChoice`).
     static let timetableClassOverride = "timetableClassOverride"
     static let timetableClassOverrideClass = "timetableClassOverrideClass"
@@ -119,7 +120,8 @@ enum Prefs {
             notifyGrades: true,
             notifyNotes: true,
             notifyNotices: true,
-            notifyTests: true
+            notifyTests: true,
+            notifyHideDetails: false
         ])
     }
 }
@@ -135,6 +137,10 @@ final class AppState {
         didSet { rebuildDerived() }
     }
     var isRefreshing = false
+    /// Cambia a ogni uscita: un aggiornamento partito prima non scrive i dati di chi è uscito (vedi `refresh()`).
+    @ObservationIgnored private var accountEpoch = 0
+    /// Un `refresh()` chiesto mentre ne girava già uno (vedi il `defer` di `refresh()`).
+    @ObservationIgnored private var refreshMissed = false
     var lastError: String?
     var lastSyncReport: SyncReport?
     var calendarError: String?
@@ -306,6 +312,9 @@ final class AppState {
         NotificationRouter.shared.attach(self)
         #endif
         if snapshot.updatedAt != nil { updateWidget(snapshot) }
+        #if os(iOS)
+        KeychainStore.restrictToThisDevice()
+        #endif
         guard let credentials = KeychainStore.load() else {
             phase = .loggedOut
             return
@@ -334,7 +343,7 @@ final class AppState {
 
     /// Salva la cache su disco, tranne in demo (non deve sovrascrivere i dati veri).
     private func persist(_ snapshot: Snapshot) {
-        guard !isDemo || isAutotest else { return }
+        guard !isDemo || isAutotest, phase != .loggedOut else { return }
         #if os(iOS)
         // Durante l'uscita (che può aspettare la sincronizzazione e Google) un aggiornamento ancora in corso
         // non deve riscrivere su disco e nel widget i dati di chi esce, già cancellati.
@@ -409,6 +418,8 @@ final class AppState {
         isLoggingOut = true
         defer { isLoggingOut = false }
         #endif
+        accountEpoch += 1
+        refreshMissed = false
         stopScheduler()
         await client.logout()
         await libretto.setCredentials(nil)
@@ -419,6 +430,8 @@ final class AppState {
         librettoConfig = nil
         justifications = []
         KeychainStore.delete()
+        // Un salvataggio ancora in coda riscriverebbe il file appena cancellato.
+        await waitForPendingSave()
         SnapshotStore.clear()
         #if os(iOS)
         NotificationLedgerStore.clear()
@@ -435,7 +448,7 @@ final class AppState {
             // Una sincronizzazione già partita (Apple o Google) può ancora scrivere: la si aspetta, ma non all'infinito.
             await waitForCalendarSync()
             if calendar.hasAccess, let message = await removeAppleCalendars() { notRemoved.append(message) }
-            // Anche da Google; i token restano (come il Client ID), per Classroom e per un nuovo accesso.
+            // Anche da Google, finché è ancora collegato (si scollega più sotto).
             if googleCalendar != nil {
                 if let message = await removeGoogleCalendars() { notRemoved.append(message) }
             } else if GoogleCalendarSync.hasSavedCalendars() || calendarDestination == .google {
@@ -445,6 +458,12 @@ final class AppState {
         }
         #else
         if removeCalendars, calendar.hasAccess { try? await calendar.removeCalendars() }
+        #endif
+        // Google è collegato all'account che esce: chi entra dopo non deve vederne i compiti né usarne i calendari.
+        stopUsingGoogle(.classroom)
+        #if os(iOS)
+        stopUsingGoogle(.calendar)
+        defaults.removeObject(forKey: Prefs.calendarDestination)
         #endif
         defaults.removeObject(forKey: Prefs.onboardingDone)
         snapshot = Snapshot()
@@ -464,9 +483,22 @@ final class AppState {
     // MARK: Dati
 
     func refresh() async {
-        guard !isDemo, !isRefreshing, phase == .ready || phase == .calendarOnboarding else { return }
+        guard !isDemo, phase == .ready || phase == .calendarOnboarding else { return }
+        guard !isRefreshing else {
+            refreshMissed = true
+            return
+        }
         isRefreshing = true
-        defer { isRefreshing = false }
+        refreshMissed = false
+        let epoch = accountEpoch
+        defer {
+            isRefreshing = false
+            // Nel frattempo è uscito un account ed è entrato un altro: il suo `refresh()` era uscito subito
+            // per `isRefreshing`, quindi lo rifacciamo adesso (solo se qualcuno l'ha chiesto dopo l'uscita).
+            if epoch != accountEpoch, refreshMissed, phase == .ready || phase == .calendarOnboarding {
+                Task { await self.refresh() }
+            }
+        }
 
         let now = Date.now
         let range = CVDate.agendaRange(now: now)
@@ -509,6 +541,7 @@ final class AppState {
             }
             await updateTimetable(in: &next)
             next.updatedAt = now
+            guard epoch == accountEpoch else { return }
             snapshot = next
             persist(next)
             #if os(iOS)
@@ -518,6 +551,7 @@ final class AppState {
             await loadNoticeReplies()
             await refreshOfficialHours()
         } catch {
+            guard epoch == accountEpoch else { return }
             Log.write(.app, .error, "aggiornamento fallito: \(error.localizedDescription)")
             lastError = error.localizedDescription
             if case ClasseVivaError.invalidCredentials = error {
@@ -527,16 +561,27 @@ final class AppState {
             }
         }
 
+        guard epoch == accountEpoch else { return }
         await refreshClassroom()
         if phase == .ready { await syncCalendar() }
     }
 
     /// L'agenda del registro. Su iPhone e iPad si aggiungono i compiti assegnati (`homeworks`, se la richiesta
-    /// fallisce resta l'agenda com'era): così compaiono in Oggi/Domani e in Agenda.
+    /// fallisce restano quelli già nello snapshot, così non spariscono dall'agenda né dal Calendario):
+    /// compaiono in Oggi/Domani e in Agenda.
     private func fetchAgenda(from start: Date, to end: Date) async throws -> [AgendaEvent] {
         let events = try await client.agenda(from: start, to: end)
         #if os(iOS)
-        guard let extra = try? await client.homework(from: start, to: end) else { return events }
+        let extra: [AgendaEvent]
+        if let fetched = try? await client.homework(from: start, to: end) {
+            extra = fetched
+        } else {
+            // Solo quelli di `homeworks` (senza classe: gli AGHW di agenda/all ce l'hanno e sono già in `events`),
+            // con lo stesso filtro di `ClasseVivaClient.homework`.
+            extra = snapshot.agenda.filter { event in
+                event.evtCode == "AGHW" && event.classDesc == nil && (event.begin.map { $0 >= start && $0 <= end } ?? false)
+            }
+        }
         let known = Set(events.map(\.evtId))
         return events + extra.filter { !known.contains($0.evtId) }
         #else
@@ -837,6 +882,8 @@ final class AppState {
     }
 
     func backgroundRefresh() async {
+        // Subito il prossimo giro: se iOS chiude l'app allo scadere, resta programmato (la richiesta sostituisce la precedente).
+        if phase != .launching { scheduleBackgroundRefresh() }
         if phase == .launching {
             await bootstrap()
         } else {
@@ -860,7 +907,8 @@ final class AppState {
         NotificationPrefs(grades: defaults.bool(forKey: Prefs.notifyGrades),
                           notes: defaults.bool(forKey: Prefs.notifyNotes),
                           notices: defaults.bool(forKey: Prefs.notifyNotices),
-                          tests: defaults.bool(forKey: Prefs.notifyTests))
+                          tests: defaults.bool(forKey: Prefs.notifyTests),
+                          hideDetails: defaults.bool(forKey: Prefs.notifyHideDetails))
     }
 
     /// Il permesso si chiede una volta, la prima volta che l'app è pronta (mai in demo o nell'autotest).
@@ -1074,9 +1122,11 @@ final class AppState {
 
     func refreshClassroom() async {
         guard !isDemo, let classroom else { return }
+        let epoch = accountEpoch
         let since = CVDate.calendar.date(byAdding: .day, value: -30, to: CVDate.calendar.startOfDay(for: .now))!
         do {
             let tasks = try await classroom.tasks(since: since)
+            guard epoch == accountEpoch else { return }
             snapshot.classroom = tasks
             snapshot.classroomUpdatedAt = .now
             persist(snapshot)
@@ -1289,11 +1339,12 @@ final class AppState {
         guard !isDemo else { return }
         let pending = snapshot.notices.filter { $0.asksConfirmation && $0.isRead && needsConfirmation($0) }.prefix(15)
         guard !pending.isEmpty else { return }
+        let epoch = accountEpoch
         var replies = snapshot.noticeReplies
         for notice in pending {
             if let reply = try? await client.reply(to: notice) { replies[notice.pubId] = reply }
         }
-        guard replies != snapshot.noticeReplies else { return }
+        guard epoch == accountEpoch, replies != snapshot.noticeReplies else { return }
         snapshot.noticeReplies = replies
         persist(snapshot)
     }
@@ -1411,6 +1462,8 @@ final class AppState {
             librettoConfig = nil
             librettoError = LibrettoError.webSessionExpired.localizedDescription
         } catch {
+            // Vista chiusa durante il caricamento: l'annullamento non deve cancellare la configurazione.
+            guard !Task.isCancelled else { return }
             Log.write(.app, .error, "libretto web: \(error.localizedDescription)")
             librettoConfig = nil
             librettoError = error.localizedDescription

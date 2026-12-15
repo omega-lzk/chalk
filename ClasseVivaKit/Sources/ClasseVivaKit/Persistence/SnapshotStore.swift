@@ -52,7 +52,7 @@ public struct Snapshot: Codable, Sendable, Equatable {
         updatedAt = try? c.decodeIfPresent(Date.self, forKey: .updatedAt)
     }
 
-    /// "4C INFORMATICA", dall'agenda o dalle lezioni.
+    /// "3B INFORMATICA", dall'agenda o dalle lezioni.
     public var classDesc: String? {
         agenda.lazy.compactMap(\.classDesc).first ?? yearLessons.lazy.compactMap(\.classDesc).first
     }

@@ -185,6 +185,11 @@ public struct WidgetFeed: Codable, Sendable, Hashable {
                     if let date = calendar.date(byAdding: .minute, value: minute, to: day.date) { dates.insert(date) }
                 }
             }
+            // Anche senza orari delle ore: oggi il widget passa a "Domani" a fine giornata (vedi `focus`).
+            if calendar.isDate(day.date, inSameDayAs: today),
+               let end = calendar.date(byAdding: .minute, value: day.lastEnd ?? Self.defaultEndOfDay, to: today) {
+                dates.insert(end)
+            }
         }
         return dates.filter { $0 > now }.sorted()
     }

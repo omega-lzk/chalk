@@ -32,7 +32,7 @@ enum SyntheticTimetable {
             for c in 0..<columns {
                 let center = left + CGFloat(c) * width + width / 2 - 1
                 runs.append(TextRun(text: row.code, rect: CGRect(x: center - 10, y: y + 6, width: 20, height: 8)))
-                runs.append(TextRun(text: "ROSSI", rect: CGRect(x: center - 10, y: y - 6, width: 20, height: 8)))
+                runs.append(TextRun(text: "DOCA ALFA", rect: CGRect(x: center - 10, y: y - 6, width: 20, height: 8)))
             }
         }
         return runs
@@ -50,15 +50,15 @@ struct TimetableClassTests {
     @Test func parseClassDesc() {
         #expect(ClassCode.parse("1^A") == "1A")
         #expect(ClassCode.parse("1 A") == "1A")
-        #expect(ClassCode.parse("4C INFORMATICA") == "4C")
+        #expect(ClassCode.parse("3B INFORMATICA") == "3B")
         #expect(ClassCode.parse("1° A") == "1A")
         #expect(ClassCode.parse("1AG GRAFICA") == "1AG")
         #expect(ClassCode.parse("INFORMATICA") == nil)
-        #expect(TimetableParser.classCode(from: "4C INFORMATICA") == "4C")
+        #expect(TimetableParser.classCode(from: "3B INFORMATICA") == "3B")
     }
 
     @Test func normalizeLabels() {
-        #expect(ClassCode.normalize("4C_INF") == "4CINF")
+        #expect(ClassCode.normalize("3B_INF") == "3BINF")
         #expect(ClassCode.normalize("1^a") == "1A")
     }
 
@@ -80,9 +80,9 @@ struct TimetableClassTests {
     }
 
     @Test func specializationLetterFromRegister() {
-        #expect(ClassCode.match(classDesc: "4C INFORMATICA", labels: ["4B", "4CI", "4D"]) == .found("4CI"))
+        #expect(ClassCode.match(classDesc: "3B INFORMATICA", labels: ["4B", "3BI", "4D"]) == .found("3BI"))
         #expect(ClassCode.match(classDesc: "5A INFORMATICA", labels: ["5AI", "5AT"]) == .found("5AI"))
-        #expect(ClassCode.match(classDesc: "4C_INF", labels: ["4C INF"]) == .found("4C INF"))
+        #expect(ClassCode.match(classDesc: "3B_INF", labels: ["3B INF"]) == .found("3B INF"))
     }
 
     // MARK: Documento
@@ -102,7 +102,7 @@ struct TimetableClassTests {
         #expect(timetable.title == "Orario dal 1 dicembre")
         #expect(timetable.weekdays == [2, 3, 4])
         #expect(timetable.slots.count == 9)
-        #expect(timetable.slots.allSatisfy { $0.code == "MAT" && $0.teachers == ["ROSSI"] })
+        #expect(timetable.slots.allSatisfy { $0.code == "MAT" && $0.teachers == ["DOCA ALFA"] })
         let first = try #require(timetable.slots(on: 2).first)
         #expect(first.hour == 1)
         #expect(first.start == 480)
@@ -123,11 +123,11 @@ struct TimetableClassTests {
     }
 
     @Test func choiceMissingFromNewPDFFallsBackToAutomatic() {
-        let document = SyntheticTimetable.document([("4C", "INF")])
-        guard case .found(let timetable) = document.lookup(classDesc: "4C INFORMATICA", choice: "4CX") else {
+        let document = SyntheticTimetable.document([("3B", "INF")])
+        guard case .found(let timetable) = document.lookup(classDesc: "3B INFORMATICA", choice: "3BX") else {
             Issue.record("classe non trovata"); return
         }
-        #expect(timetable.className == "4C")
+        #expect(timetable.className == "3B")
     }
 
     // MARK: Ricerca fra più PDF
@@ -199,12 +199,12 @@ struct TimetableClassTests {
     }
 
     @Test func savedTimetableIsDiscardedForAnotherClass() {
-        let old = Timetable(className: "4C", title: "", slots: [])
-        #expect(old.belongs(to: "4C INFORMATICA", choice: nil))
+        let old = Timetable(className: "3B", title: "", slots: [])
+        #expect(old.belongs(to: "3B INFORMATICA", choice: nil))
         #expect(!old.belongs(to: "5C INFORMATICA", choice: nil))
 
-        let lab = Timetable(className: "4CI", title: "", slots: [])
-        #expect(lab.belongs(to: "4C INFORMATICA", choice: nil))
+        let lab = Timetable(className: "3BI", title: "", slots: [])
+        #expect(lab.belongs(to: "3B INFORMATICA", choice: nil))
         #expect(!Timetable(className: "1AG", title: "", slots: []).belongs(to: "1A", choice: nil))
 
         let chosen = Timetable(className: "5AT", title: "", slots: [])

@@ -32,7 +32,7 @@ extension Timetable {
     }
 }
 
-/// Monte ore annuo e limite di assenze: valori fissi del regolamento del Volterra, uguali per tutte le classi
+/// Monte ore annuo e limite di assenze: valori fissi del regolamento della scuola per cui è nata l'app, uguali per tutte le classi
 /// (niente calcolo dall'orario, niente 33 ore per le seconde, niente valore personalizzato).
 ///
 /// - Chi frequenta religione: monte ore 1056, massimo 264 ore di assenza (25%).

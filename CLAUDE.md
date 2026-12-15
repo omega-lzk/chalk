@@ -12,8 +12,9 @@ Si parla in italiano.
   Co-Authored-By o Claude-Session** e senza attribuzione a Claude nei commit e nelle PR.
 - **Nessun dato personale nel repository** (è pubblico): snapshot, PDF dell'orario, risposte grezze del server (`CLASSEVIVA_DUMP`), email personali.
   Nei test e nei commenti **niente nomi di docenti, né veri né inventati**: usa etichette come "DOCA".
-- Il nome dell'app nell'interfaccia è **Chalk**; "ClasseViva" indica solo il registro. I nomi interni (progetto, moduli, Bundle ID,
-  Portachiavi, cartelle dei dati) restano quelli di prima.
+- Il nome dell'app nell'interfaccia è **Chalk**; "ClasseViva" indica solo il registro. I nomi interni (progetto, moduli,
+  Portachiavi, cartelle dei dati) restano quelli di prima. Bundle ID: `me.massimojanconte.chalk` su iOS, Mac e Android
+  (widget `.widget`, App Group `group.me.massimojanconte.chalk`); fino alla release b94 su iOS e Mac era `me.eurus.newreg`.
 - Si lavora su **rami e pull request**: `main` non si tocca direttamente; si unisce solo quando l'utente lo dice.
 - Niente sottotitoli o testi superflui nell'interfaccia. Il tema scuro viene prima del chiaro.
 - Le giustificazioni si gestiscono in Assenze; in Agenda c'è solo il pulsante Giustifica sulle singole assenze.
@@ -45,7 +46,7 @@ Si parla in italiano.
   Si apre anche da metà pagina partendo dalla striscia in alto. Codice: `Features/Tomorrow/PullMenu.swift`,
   `ClasseVivaKit/.../Insights/SchoolDays.swift`, `PullMenuTracker.swift`. Spec e piano in `docs/superpowers/`.
 - **Orario**: PDF della circolare "orari" più recente in bacheca (allegato "…Classi…"); la classe viene dal `classDesc`
-  di agenda/lezioni dello studente ("4C INFORMATICA" → "4C"). Quindi ogni studente vede la sua classe.
+  di agenda/lezioni dello studente ("3B INFORMATICA" → "3B"). Quindi ogni studente vede la sua classe.
 - **Compiti assegnati**: stanno in `homeworks` (non in `agenda/all`), si trasformano in eventi AGHW nel giorno di scadenza e finiscono
   in Agenda e Oggi/Domani su iOS e iPadOS (`ClasseVivaClient.homework`, `HomeworkItem`).
 - **Ore di assenza**: il numero mostrato è quello ufficiale della scheda Sintetica (`docs/sintetica-ore-assenza.md`); la ricostruzione
