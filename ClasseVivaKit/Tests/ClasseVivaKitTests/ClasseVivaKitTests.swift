@@ -503,6 +503,37 @@ struct NoticeAndSupportTests {
         #expect(!old.asksConfirmation)
     }
 
+    @Test func noticeContent() throws {
+        let read = #"{"item":{"title":"ORARIO","text":"Orario in vigore<br>dal 14 dicembre"},"reply":{"replSign":false}}"#
+        let content = try JSONDecoder().decode(NoticeReadEnvelope.self, from: Data(read.utf8)).content
+        #expect(content.text == "Orario in vigore\ndal 14 dicembre")
+        #expect(content.reply.replSign == false)
+        // Senza item (o senza testo) resta solo la risposta.
+        let bare = try JSONDecoder().decode(NoticeReadEnvelope.self, from: Data(#"{"reply":{}}"#.utf8)).content
+        #expect(bare.text == nil)
+    }
+
+    @Test func noticePlainText() {
+        #expect(NoticeText.plain("<p>Si comunica che l&#39;uscita &egrave; rinviata.</p><p>Grazie &amp; saluti</p>")
+                == "Si comunica che l'uscita è rinviata.\nGrazie & saluti")
+        #expect(NoticeText.plain("<ul><li>uno</li><li>due</li></ul>") == "• uno\n• due")
+        #expect(NoticeText.plain("Righe\r\n\r\n\r\n\r\nseparate") == "Righe\n\nseparate")
+        #expect(NoticeText.plain("A & B, 5 < 6") == "A & B, 5 < 6")
+        #expect(NoticeText.plain("&#x20AC; 10 &unknown; fine") == "€ 10 &unknown; fine")
+        #expect(NoticeText.plain("  <br> ") == nil)
+        #expect(NoticeText.plain(nil) == nil)
+    }
+
+    @Test func snapshotKeepsNoticeTexts() throws {
+        var snapshot = Snapshot()
+        snapshot.noticeTexts = [7: "Testo"]
+        let decoded = try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(snapshot))
+        #expect(decoded.noticeTexts == [7: "Testo"])
+        // Le cache vecchie senza il campo restano leggibili.
+        let old = try JSONDecoder().decode(Snapshot.self, from: Data("{}".utf8))
+        #expect(old.noticeTexts.isEmpty)
+    }
+
     @Test func supportLessons() {
         func lesson(type: String, subject: String) -> Lesson {
             Lesson(evtId: 1, evtDate: "2026-11-23", classDesc: nil, evtCode: "LSF0", evtHPos: 1, evtDuration: 1,

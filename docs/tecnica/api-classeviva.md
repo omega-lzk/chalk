@@ -73,7 +73,7 @@ Tutti sotto `students/{studentId}/`.
 | `GET absences/details` | `{"events": [Absence]}` | `absences()` |
 | `GET lessons/{giorno}` o `lessons/{da}/{a}` | `{"lessons": [Lesson]}` | `lessons(on:)`, `lessons(from:to:)` |
 | `GET noticeboard` | `{"items": [Notice]}` | `noticeboard()` |
-| `POST noticeboard/read/{evtCode}/{pubId}/101` | `{"reply": {…}}` | `reply(to:)`, `markRead(_:)` |
+| `POST noticeboard/read/{evtCode}/{pubId}/101` | `{"item": {"title", "text"}, "reply": {…}}` | `open(_:)` → `NoticeContent`, `reply(to:)`, `markRead(_:)` |
 | `POST` lo stesso, con corpo `{"sign": true}` o `{"join": true}` | come sopra, poi si rilegge | `answer(_:with:)` |
 | `GET noticeboard/attach/{evtCode}/{pubId}/{n}` | il file (di solito PDF) | `attachment(of:number:)` |
 | `GET periods` | `{"periods": [Period]}` | `periods()` |
@@ -101,7 +101,9 @@ Tutti sotto `students/{studentId}/`.
   mostrato. `webJustifStatus == 1` vuol dire giustificazione inviata dal libretto web e in attesa.
 - **Lezioni**: `evtHPos` e `evtDuration` dicono ora e durata; `lessonType` ("Lezione", "Laboratorio", "Compresenza",
   "Sostegno"…). L'ora di sostegno si riconosce da `lessonType` o `subjectDesc`.
-- **Bacheca**: per scaricare un allegato la circolare deve essere stata aperta, altrimenti il server risponde 404 "item
+- **Bacheca**: il testo completo della comunicazione (`item.text`) arriva solo aprendola; a volte è HTML
+  (`<p>`, `<br>`, `&egrave;`) e `NoticeText.plain` lo riduce a testo semplice. Si salva in `Snapshot.noticeTexts`.
+  Per scaricare un allegato la circolare deve essere stata aperta, altrimenti il server risponde 404 "item
   must first be read": `attachment(of:number:)` la segna prima come letta. Le risposte (`replSign`, `replJoin`,
   `replText`) arrivano solo aprendo la circolare e possono essere booleani, 0/1 o "0"/"1" (`NoticeReply`). `needSign`,
   `needJoin`, `needReply` e `needFile` dicono cosa chiede; l'app sa confermare solo presa visione e adesione.

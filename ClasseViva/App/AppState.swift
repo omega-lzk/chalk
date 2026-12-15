@@ -1369,6 +1369,31 @@ final class AppState {
         persist(snapshot)
     }
 
+    /// Apre la comunicazione sul registro (risulta letta) e ne tiene testo e risposte già date.
+    func open(_ notice: Notice) async throws {
+        guard !isDemo else { return }
+        let epoch = accountEpoch
+        let content = try await client.open(notice)
+        guard epoch == accountEpoch else { return }
+        if let text = content.text { snapshot.noticeTexts[notice.pubId] = text }
+        if notice.asksConfirmation { snapshot.noticeReplies[notice.pubId] = content.reply }
+        if let index = snapshot.notices.firstIndex(where: { $0.pubId == notice.pubId }) {
+            snapshot.notices[index].readStatus = true
+        }
+        persist(snapshot)
+    }
+
+    /// Scarica l'allegato in una cartella temporanea, con l'estensione giusta, e restituisce dove si trova.
+    func download(_ attachment: Notice.Attachment, of notice: Notice) async throws -> URL {
+        let data = try await client.attachment(of: notice, number: attachment.attachNum)
+        try AttachmentFile.validate(data)
+        let name = AttachmentFile.name(attachment.fileName, fallback: "allegato-\(notice.pubId)", data: data)
+        let url = FileManager.default.temporaryDirectory.appending(path: name)
+        try data.write(to: url)
+        markNoticeRead(notice)
+        return url
+    }
+
     // MARK: Note
 
     var unreadNotes: Int { snapshot.notes.filter { !$0.isRead }.count }

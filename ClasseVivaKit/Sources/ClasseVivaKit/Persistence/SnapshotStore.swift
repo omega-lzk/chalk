@@ -12,6 +12,8 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var notices: [Notice] = []
     /// Risposte già date alle comunicazioni che chiedono presa visione o adesione, per `pubId`.
     public var noticeReplies: [Int: NoticeReply] = [:]
+    /// Testo completo delle comunicazioni già aperte, per `pubId` (arriva solo aprendole).
+    public var noticeTexts: [Int: String] = [:]
     public var periods: [Period] = []
     public var notes: [DisciplinaryNote] = []
     public var documents: [SchoolDocument] = []
@@ -39,6 +41,7 @@ public struct Snapshot: Codable, Sendable, Equatable {
         yearLessons = (try? c.decodeIfPresent([Lesson].self, forKey: .yearLessons)) ?? []
         notices = (try? c.decodeIfPresent([Notice].self, forKey: .notices)) ?? []
         noticeReplies = (try? c.decodeIfPresent([Int: NoticeReply].self, forKey: .noticeReplies)) ?? [:]
+        noticeTexts = (try? c.decodeIfPresent([Int: String].self, forKey: .noticeTexts)) ?? [:]
         periods = (try? c.decodeIfPresent([Period].self, forKey: .periods)) ?? []
         notes = (try? c.decodeIfPresent([DisciplinaryNote].self, forKey: .notes)) ?? []
         documents = (try? c.decodeIfPresent([SchoolDocument].self, forKey: .documents)) ?? []

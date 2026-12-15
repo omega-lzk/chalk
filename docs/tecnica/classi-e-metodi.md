@@ -17,7 +17,7 @@ Legenda: **actor** = isolato, da usare con `await`; **puro** = senza rete né di
 |---|---|
 | `APIConstants` | Tutto ciò che identifica il client: `baseURL`, `userAgent`, `devApiKey`, `tokenRefreshMargin` (120 s). Primo posto da guardare se l'API smette di rispondere |
 | `CVDate` | Date nel formato di ClasseViva, sempre in Europe/Rome. `calendar` (unico, settimana da lunedì), `day(_:)`, `dateTime(_:)`, `compact(_:)` (→ `20251014`), `schoolYearStart/End(containing:)`, `agendaRange(now:pastDays:)` (da 30 giorni fa al 31 agosto, mai fuori dall'anno) |
-| `ClasseVivaClient` **actor** | Client di `/rest/v1`. `login`, `restore(credentials:session:)`, `logout`, `session`. Rinnova il token da solo (un login alla volta; 401 → rilogin e un nuovo tentativo). Metodi: `agenda(from:to:)`, `homework(from:to:)`, `grades()`, `absences()`, `lessons(on:)`, `lessons(from:to:)`, `noticeboard()`, `periods()`, `card()`, `attachment(of:number:)` (segna prima la circolare come letta), `markRead(_:)`, `reply(to:)`, `answer(_:with:)` con `NoticeAnswer` (`.sign(Bool)`, `.join`). Estensione: `notes()`, `read(_ note:)`, `documents()`, `file(of:)` |
+| `ClasseVivaClient` **actor** | Client di `/rest/v1`. `login`, `restore(credentials:session:)`, `logout`, `session`. Rinnova il token da solo (un login alla volta; 401 → rilogin e un nuovo tentativo). Metodi: `agenda(from:to:)`, `homework(from:to:)`, `grades()`, `absences()`, `lessons(on:)`, `lessons(from:to:)`, `noticeboard()`, `periods()`, `card()`, `attachment(of:number:)` (segna prima la circolare come letta), `markRead(_:)`, `reply(to:)`, `open(_:)` (testo e risposte, `NoticeContent`), `answer(_:with:)` con `NoticeAnswer` (`.sign(Bool)`, `.join`). Estensione: `notes()`, `read(_ note:)`, `documents()`, `file(of:)` |
 | `ClasseVivaError` | `notLoggedIn`, `invalidCredentials`, `multipleProfiles`, `http(status:message:)`, `decoding`, `network`, con messaggi in italiano |
 
 ### `API/Models.swift` e `NotesAndDocuments.swift`: i modelli
@@ -164,7 +164,7 @@ Tutti `Codable` e `Sendable`, con quasi ogni campo opzionale (l'API non è docum
 | Dati derivati | `snapshot` (il `didSet` richiama `rebuildDerived`), `subject(for:)`, `lessons(on:)`, `items(on:)`, `tasks(dueOn:)`, `absences(on:)`, `grades`, `shownDay`, `focusDay`, `nextSchoolDay`, `officialAbsence` |
 | Calendario | `syncCalendar()` (una alla volta), `calendarDestination`, `setCalendarDestination(_:removeFromPrevious:)`, `removeCalendarsFromCurrentDestination()` (iOS) |
 | Google | `classroomRequest()`, `finishClassroomLogin(callback:request:)`, `disconnectClassroom()`, `googleLoginRequest(features:)`, `finishGoogleLogin(callback:request:)`, `disconnectGoogle()` |
-| Bacheca e note | `answer(_:with:)`, `needsConfirmation(_:)`, `noticesToConfirm`, `markNoticeRead(_:)`, `read(_ note:)`, `unreadNotes` |
+| Bacheca e note | `answer(_:with:)`, `open(_ notice:)`, `download(_:of:)`, `needsConfirmation(_:)`, `noticesToConfirm`, `markNoticeRead(_:)`, `read(_ note:)`, `unreadNotes` |
 | Giustificazioni | `loadLibretto()`, `justificationState(_:)`, `canJustify(_:)`, `submitJustification(_:)`, `deleteJustification(_:)`, `useParentAccount(_:)`, `signOutParent()`, `useCIESession(_:)`, `signOutCIE()`, `librettoAccess` |
 | Compiti | `isDone(_:)`, `toggleDone(_:)`, `missingTasks` |
 | Notifiche (iOS) | `requestNotificationPermission()`, `rescheduleTestReminders()`, `open(_:identifier:)` |
@@ -185,7 +185,7 @@ Colori con variante scura e chiara (`Palette`: stati, materie, voti, assenze), f
 | `Grades/` | `GradesView`: riepilogo, grafico generale, materie e dettaglio con grafico |
 | `Absences/` | `AbsencesView` (ore ufficiali, riquadri, giustificazioni inviate, bolla "Nuova giustificazione" su iOS), `AbsenceRow` (riga condivisa), `AbsenceListView` (elenco per tipo, iOS), `JustifySheet`, `CIELoginSheet`, `ParentLoginSheet` |
 | `Homework/` | `HomeworkView` (Classroom) e `ClassroomSetupCard` |
-| `Notes/`, `Documents/`, `Noticeboard/` | Note, pagelle, bacheca (allegati con anteprima, presa visione e adesione) |
+| `Notes/`, `Documents/`, `Noticeboard/` | Note, pagelle, bacheca (su iOS dettaglio con testo e popup degli allegati, `NoticeDetailView`, `NoticeAttachmentsSheet`; `NoticeActions` per presa visione e adesione) |
 | `Onboarding/` | `LoginView`, `CalendarOnboardingView` (religione, dove salvare gli eventi), `GoogleCalendarLoginCard` (iOS) |
 | `Settings/` | `SettingsView` (Calendario, Notifiche, Classroom, Account), `SupportViews` (aggiornamenti, segnalazione, ingranaggio), `UpdateModel` (controllo versione, iOS) |
 | `Notifications/` | `LocalNotifications` (permesso, notifiche, promemoria) e `NotificationRouter` (tocco sulla notifica), solo iOS |

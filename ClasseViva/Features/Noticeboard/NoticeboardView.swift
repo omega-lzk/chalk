@@ -1,19 +1,19 @@
 import ClasseVivaKit
-import QuickLook
 import SwiftUI
 
 struct NoticeboardView: View {
     @Environment(AppState.self) private var state
     @State private var query = ""
     @State private var category: String? = nil
+    @State private var onlyToConfirm = false
+    #if os(iOS)
+    /// Comunicazione aperta nel dettaglio e comunicazione di cui si mostrano gli allegati nel popup.
+    @State private var opened: Notice?
+    @State private var attachmentsOf: Notice?
+    #else
     @State private var opening: Int?
     @State private var error: String?
-    @State private var preview: URL?
-    @State private var onlyToConfirm = false
-    @State private var answering: Int?
-    /// Circolare di cui si sta confermando l'adesione.
-    @State private var joining: Notice?
-    @Environment(\.isCompact) private var isCompact
+    #endif
 
     private var categories: [String] {
         Array(Set(state.snapshot.notices.compactMap { $0.cntCategory?.capitalizedFirst })).sorted()
@@ -63,19 +63,20 @@ struct NoticeboardView: View {
         }
         .searchable(text: $query, prompt: "Cerca nelle comunicazioni")
         .navigationTitle("Bacheca")
-        .quickLookPreview($preview)
-        .confirmationDialog("Confermi l'adesione?", isPresented: Binding(get: { joining != nil }, set: { if !$0 { joining = nil } }),
-                            titleVisibility: .visible, presenting: joining) { notice in
-            Button("Aderisci") { send(notice, .join) }
-            Button("Annulla", role: .cancel) {}
-        } message: { notice in
-            Text(notice.title)
+        #if os(iOS)
+        .navigationDestination(item: $opened) { notice in
+            NoticeDetailView(notice: notice)
         }
+        .sheet(item: $attachmentsOf) { notice in
+            NoticeAttachmentsSheet(notice: notice)
+        }
+        #else
         .alert("Operazione non riuscita", isPresented: .constant(error != nil)) {
             Button("OK") { error = nil }
         } message: {
             Text(error ?? "")
         }
+        #endif
     }
 
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -98,101 +99,77 @@ struct NoticeboardView: View {
                         if let date = notice.date {
                             Text(Fmt.long(date)).font(.caption).foregroundStyle(.secondary)
                         }
+                        #if os(iOS)
+                        Spacer(minLength: 0)
+                        attachmentCount(notice)
+                        #endif
                     }
+                    #if os(iOS)
+                    Text(notice.title)
+                        .font(.headline.weight(notice.isRead ? .regular : .semibold))
+                    #else
                     Text(notice.title)
                         .font(.headline.weight(notice.isRead ? .regular : .semibold))
                         .textSelection(.enabled)
+                    #endif
                     if notice.asksConfirmation || notice.needReply == true || notice.needFile == true {
-                        actions(notice)
+                        NoticeActions(notice: notice)
                     }
-                    if let attachments = notice.attachments, !attachments.isEmpty {
-                        let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                                               : AnyLayout(HStackLayout(spacing: 8))
-                        layout {
-                            ForEach(attachments) { attachment in
-                                Button {
-                                    open(notice, attachment)
-                                } label: {
-                                    if opening == attachment.attachNum + notice.pubId * 100 {
-                                        ProgressView().controlSize(.small)
-                                    } else {
-                                        Label(attachment.fileName ?? "Allegato \(attachment.attachNum)", systemImage: "doc.richtext")
-                                    }
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                            }
-                        }
-                    }
+                    #if os(macOS)
+                    attachmentButtons(notice)
+                    #endif
                 }
                 Spacer(minLength: 0)
             }
         }
+        #if os(iOS)
+        // Toccando la scheda si apre la comunicazione; i pulsanti dentro restano indipendenti.
+        .contentShape(Rectangle())
+        .onTapGesture { opened = notice }
+        .accessibilityAddTraits(.isButton)
+        #endif
     }
 
-    /// Presa visione con un tocco, senza conferma (è solo "ho letto"). Aderisci solo se la circolare lo chiede,
-    /// con la conferma: è un impegno (uscita, corso…) e un tocco sbagliato iscrive.
-    @ViewBuilder private func actions(_ notice: Notice) -> some View {
-        let reply = state.snapshot.noticeReplies[notice.pubId]
-        HStack(spacing: 8) {
-            if notice.needSign == true {
-                if reply?.replSign == true {
-                    done("Presa visione confermata")
-                } else {
-                    actionButton(notice, "Presa visione", symbol: "checkmark.seal", prominent: true) {
-                        send(notice, .sign(true))
+    #if os(iOS)
+    /// Solo quanti sono: si aprono nel popup, toccando il numero o dalla comunicazione.
+    @ViewBuilder private func attachmentCount(_ notice: Notice) -> some View {
+        if let count = notice.attachments?.count, count > 0 {
+            Button {
+                attachmentsOf = notice
+            } label: {
+                Label("\(count)", systemImage: "paperclip")
+                    .font(.caption.weight(.semibold))
+                    .monospacedDigit()
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .accessibilityLabel(count == 1 ? "1 allegato" : "\(count) allegati")
+        }
+    }
+    #endif
+
+    #if os(macOS)
+    @ViewBuilder private func attachmentButtons(_ notice: Notice) -> some View {
+        if let attachments = notice.attachments, !attachments.isEmpty {
+            HStack(spacing: 8) {
+                ForEach(attachments) { attachment in
+                    Button {
+                        open(notice, attachment)
+                    } label: {
+                        if opening == attachment.attachNum + notice.pubId * 100 {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Label(attachment.fileName ?? "Allegato \(attachment.attachNum)", systemImage: "doc.richtext")
+                        }
                     }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
             }
-            if notice.needJoin == true {
-                if reply?.replJoin == true {
-                    done("Adesione confermata")
-                } else {
-                    actionButton(notice, "Aderisci", symbol: "hand.raised", prominent: false) {
-                        joining = notice
-                    }
-                }
-            }
-            if notice.needReply == true || notice.needFile == true {
-                Pill(text: "Risposta dal sito ClasseViva", tint: .secondary)
-            }
         }
     }
 
-    @ViewBuilder private func actionButton(_ notice: Notice, _ title: String, symbol: String, prominent: Bool,
-                                           action: @escaping () -> Void) -> some View {
-        let button = Button(action: action) {
-            if answering == notice.pubId {
-                ProgressView().controlSize(.small)
-            } else {
-                Label(title, systemImage: symbol)
-            }
-        }
-        .tint(Palette.warning)
-        .controlSize(.small)
-        .disabled(answering != nil)
-        if prominent { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
-    }
-
-    private func done(_ text: String) -> some View {
-        Label(text, systemImage: "checkmark.seal.fill")
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(Palette.positive)
-    }
-
-    private func send(_ notice: Notice, _ answer: ClasseVivaClient.NoticeAnswer) {
-        answering = notice.pubId
-        Task {
-            defer { answering = nil }
-            do {
-                try await state.answer(notice, with: answer)
-            } catch {
-                self.error = error.localizedDescription
-            }
-        }
-    }
-
-    /// Scarica l'allegato in una cartella temporanea e lo apre con l'app predefinita (su iOS in anteprima).
+    /// Scarica l'allegato in una cartella temporanea e lo apre con l'app predefinita.
     private func open(_ notice: Notice, _ attachment: Notice.Attachment) {
         guard !state.isDemo else {
             error = "Nella demo gli allegati non sono disponibili."
@@ -202,22 +179,13 @@ struct NoticeboardView: View {
         Task {
             defer { opening = nil }
             do {
-                let data = try await state.client.attachment(of: notice, number: attachment.attachNum)
-                try AttachmentFile.validate(data)
-                let name = AttachmentFile.name(attachment.fileName, fallback: "allegato-\(notice.pubId)", data: data)
-                let url = FileManager.default.temporaryDirectory.appending(path: name)
-                try data.write(to: url)
-                state.markNoticeRead(notice)
-                #if os(macOS)
-                NSWorkspace.shared.open(url)
-                #else
-                preview = url
-                #endif
+                NSWorkspace.shared.open(try await state.download(attachment, of: notice))
             } catch {
                 self.error = error.localizedDescription
             }
         }
     }
+    #endif
 }
 
 #if DEBUG
