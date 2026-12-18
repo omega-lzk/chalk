@@ -202,7 +202,13 @@ struct NoticeboardView: View {
                 let data = try await state.client.attachment(of: notice, number: attachment.attachNum)
                 try AttachmentFile.validate(data)
                 let name = AttachmentFile.name(attachment.fileName, fallback: "allegato-\(notice.pubId)", data: data)
-                let url = FileManager.default.temporaryDirectory.appending(path: name)
+                // Su Android 9-12 la cartella temporanea non è quella dell'app: si usa la cache, condivisa con il FileProvider.
+                #if os(Android)
+                let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
+                #else
+                let folder = FileManager.default.temporaryDirectory
+                #endif
+                let url = folder.appending(path: name)
                 try data.write(to: url)
                 state.markNoticeRead(notice)
                 #if os(macOS)
