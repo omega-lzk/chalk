@@ -62,7 +62,7 @@ public struct DiagnosticReport: Sendable, Equatable {
 
     public struct Status: Sendable, Equatable {
         public var loggedIn: Bool
-        /// Come si accede al libretto web: "studente", "genitore", "CIE" o "non disponibile".
+        /// Come si accede al libretto web: "studente", "genitore", "CIE", "non ancora caricato" o "non disponibile".
         public var libretto: String
         public var calendarAuthorized: Bool
         public var lastUpdate: Date?

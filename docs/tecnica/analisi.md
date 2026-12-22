@@ -109,7 +109,7 @@ In ordine di quanto conviene affrontarlo.
    libretto, calendari, notifiche e preferenze. Funziona e si legge, ma ogni modifica rischia di toccare altro. Candidati
    naturali a diventare oggetti a parte: l'accesso a Google, il libretto web (CIE e genitore), la sincronizzazione del
    calendario.
-2. **Un errore su una richiesta obbligatoria ferma tutto l'aggiornamento.** Agenda, voti, assenze, bacheca e periodi fanno
+2. **Su Mac un errore su una richiesta obbligatoria ferma tutto l'aggiornamento** (su iOS non più). Agenda, voti, assenze, bacheca e periodi fanno
    fallire `refresh()` se una sola non risponde. Una politica "aggiorna quello che si può" darebbe più dati utili.
 3. **Compilazione condizionale diffusa** (circa 100 `#if os(...)` nell'app): è il prezzo di tenere il Mac fermo. Se il Mac
    dovesse allinearsi, molti sparirebbero.
