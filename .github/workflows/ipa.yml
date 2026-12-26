@@ -5,6 +5,8 @@ name: IPA
 # Il file si scarica dalla pagina del run, sezione Artifacts.
 # Il numero di build dell'app è il numero del run. Con "pubblica" l'IPA va anche nelle Releases di questo
 # repository (tag b<numero>): l'app controlla da lì se c'è una versione nuova. Non serve nessun token a parte.
+# Con "sostituisci" (es. b94) l'IPA si costruisce da main e prende il posto di ClasseViva.ipa in quella release,
+# senza crearne una nuova (testo, tag e altri file restano).
 on:
   workflow_dispatch:
     inputs:
@@ -14,6 +16,10 @@ on:
         default: false
       note:
         description: "Note della versione"
+        type: string
+        default: ""
+      sostituisci:
+        description: "Tag di una release esistente in cui sostituire l'IPA (es. b94), costruito da main"
         type: string
         default: ""
   push:
@@ -34,6 +40,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sostituisci != '' && 'main' || '' }}
 
       - name: Xcode
         run: |
@@ -44,7 +52,7 @@ jobs:
       - name: Build IPA
         env:
           RUN_NUMBER: ${{ github.run_number }}
-        run: SHORT_SHA="${GITHUB_SHA::7}" scripts/build-ipa.sh build
+        run: SHORT_SHA="$(git rev-parse --short=7 HEAD)" scripts/build-ipa.sh build
 
       - uses: actions/upload-artifact@v4
         with:
@@ -69,3 +77,13 @@ jobs:
           URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/ClasseViva.ipa"
           echo "### Pubblicata Chalk $VERSION ($RUN_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
           echo "$URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sostituisci l'IPA in una release esistente
+        if: github.event_name == 'workflow_dispatch' && inputs.sostituisci != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.sostituisci }}
+        run: |
+          gh release upload "$TAG" build/ClasseViva.ipa --repo "$GITHUB_REPOSITORY" --clobber
+          echo "### IPA sostituito nella release $TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/ClasseViva.ipa" >> "$GITHUB_STEP_SUMMARY"
