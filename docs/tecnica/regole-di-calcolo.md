@@ -80,9 +80,12 @@ Nell'agenda la materia manca quasi sempre. In ordine:
   di 1 la scala è 100, altrimenti 1; un peso mancante o 0 vale come pieno.
 - **Media generale**: come ClasseViva, la media **delle medie** delle materie (ogni materia pesa uguale, qualunque sia il
   numero dei voti). Il vecchio calcolo (media di tutti i voti) dava 6,59 dove ClasseViva mostrava 6,18; questa è la regola di ClasseViva, ma la corrispondenza esatta va ancora confrontata con un account vero.
-- **Arrotondamento al mezzo voto** (`GradeRounding.halfStep`): prima al decimo, poi al mezzo voto **superiore**
-  (5,45 → 5,5; 5,55 → 6; 5,2 → 5,5). Nell'anello la media vera sotto il 6 resta del colore del 5 anche se il numero
-  mostrato è 6.
+- **Cifre mostrate** (iPhone e iPad): la media di una materia ha **un decimale, troncato** e non arrotondato
+  (`GradeRounding.truncatedToTenth`: 4,75 → 4,7; 5,96 → 5,9), così sotto il 6 non si legge mai 6,0; la media generale ne ha
+  due. Vale solo per il testo: calcoli, colori e riempimento dell'anello usano la media vera.
+- **Arrotondamento al mezzo voto** (`GradeRounding.halfStep`), ormai solo nell'anello su **Mac**: prima al decimo, poi al
+  mezzo voto **superiore** (5,45 → 5,5; 5,55 → 6; 5,2 → 5,5). La media vera sotto il 6 resta del colore del 5 anche se il
+  numero mostrato è 6.
 - **Colori**: rosso sotto il 5, giallo per i voti che iniziano per 5, verde dal 6 in su.
 - **Migliore materia** (iPhone e iPad): conta solo chi ha almeno **3 voti** che fanno media; se nessuno li ha (inizio
   periodo) si guardano tutte; a parità vince la prima.

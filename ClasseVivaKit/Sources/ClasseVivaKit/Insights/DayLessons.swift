@@ -130,6 +130,12 @@ public enum DayLessons {
 // MARK: - Voti
 
 public enum GradeRounding {
+    /// Troncata (non arrotondata) al primo decimale, solo per mostrarla: 4,75 → 4,7; 5,96 → 5,9.
+    public static func truncatedToTenth(_ value: Double) -> Double {
+        ((value * 10) + 1e-9).rounded(.down) / 10
+    }
+
+    /// Solo per l'anello su Mac.
     /// Al mezzo voto, senza più e meno: prima al decimo, poi al mezzo voto superiore.
     /// 5,45 → 5,5 → 5,5; 5,55 → 5,6 → 6; 5,04 → 5,0 → 5; 5,2 → 5,5.
     public static func halfStep(_ value: Double) -> Double {

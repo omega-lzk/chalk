@@ -98,10 +98,10 @@ Repository `omega-lzk/chalk` (pubblico, licenza MIT). L'app si chiama **Chalk**;
 
 ### Voti
 - **Media generale come ClasseViva:** la media delle medie delle materie, con i pesi dei voti in percentuale e senza i voti segnati come "non fa media". Prima l'app dava 6,59 contro il 6,18 di ClasseViva.
-- Nella lista delle materie c'è un **anello** con la media arrotondata:
-  - **arrotondamento:** prima al decimo, poi al mezzo voto superiore (5,45 → 5,5; 5,55 → 6);
+- Nella lista delle materie c'è un **anello** con la media della materia:
+  - **numero mostrato:** su iPhone e iPad la media vera con un solo decimale, troncato (4,75 → 4,7), anche nel dettaglio e nel riquadro "Migliore"; la media generale resta a due decimali. Su Mac l'anello è ancora arrotondato al mezzo voto superiore (5,55 → 6);
   - **riempimento:** l'anello si riempie fino al voto, quindi 10 è il cerchio pieno;
-  - **colore:** rosso sotto il 5, giallo per i voti che iniziano per 5, verde dal 6 in su; se la media vera è sotto il 6, l'anello resta giallo anche quando il numero mostrato è 6.
+  - **colore:** rosso sotto il 5, giallo per i voti che iniziano per 5, verde dal 6 in su; si guarda sempre la media vera.
 - **Religione è sempre esclusa.**
 - **TPSIT** è una materia sola: il nome lungo del registro ora viene riconosciuto.
 - **Grafico della media generale**: su iPhone e iPad è una linea continua senza i punti (sul Mac restano), che segue l'andamento delle medie delle materie.

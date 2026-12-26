@@ -166,7 +166,7 @@ private struct SummaryStrip: View {
         Group {
             TileRow(spacing: 12) {
                 tile(Fmt.average(overall), "Media generale", tint: Palette.grade(overall))
-                tile(best.map { Fmt.average($0.average) } ?? "–", best.map { "Migliore · \($0.name)" } ?? "Migliore materia",
+                tile(best.map { Fmt.subjectAverage($0.average) } ?? "–", best.map { "Migliore · \($0.name)" } ?? "Migliore materia",
                      tint: Palette.grade(best?.average))
                 tile("\(below.count)", below.isEmpty ? "Nessuna insufficienza" : "Sotto il 6",
                      tint: below.isEmpty ? Palette.grade(7) : Palette.grade(5))
@@ -392,7 +392,7 @@ private struct SubjectDetail: View {
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(Fmt.average(subject.average))
+                        Text(Fmt.subjectAverage(subject.average))
                             .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(Palette.grade(subject.average).gradient)
                         Text("media").font(.caption).foregroundStyle(.secondary)
