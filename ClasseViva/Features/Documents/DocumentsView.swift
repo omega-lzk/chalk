@@ -79,7 +79,13 @@ struct DocumentsView: View {
                 let data = try await state.client.file(of: document)
                 try AttachmentFile.validate(data)
                 let name = AttachmentFile.name(document.title, fallback: "documento", data: data)
-                let url = FileManager.default.temporaryDirectory.appending(path: name)
+                // Su Android 9-12 la cartella temporanea non è quella dell'app: si usa la cache, condivisa con il FileProvider.
+                #if os(Android)
+                let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
+                #else
+                let folder = FileManager.default.temporaryDirectory
+                #endif
+                let url = folder.appending(path: name)
                 try data.write(to: url)
                 #if os(macOS)
                 NSWorkspace.shared.open(url)

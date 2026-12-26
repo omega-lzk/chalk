@@ -63,7 +63,8 @@ struct AndroidCalendarBackend: CalendarBackend {
         event.startDate = spec.start
         event.endDate = spec.isAllDay ? spec.start : spec.end
         event.availability = spec.isAllDay ? .free : .busy
-        event.alarms = spec.alarmOffset.map { [CalendarAlarm(relativeOffset: $0)] } ?? []
+        // SkipCalendar vuole l'anticipo in minuti, SyncPlanner lo dà in secondi.
+        event.alarms = spec.alarmOffset.map { [CalendarAlarm(relativeOffset: $0 / 60)] } ?? []
     }
 
     private static func marker(in notes: String?) -> URL? {
