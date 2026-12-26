@@ -73,7 +73,9 @@ Parte all'apertura, al ritorno nell'app dopo più di 10 minuti, a mano, e in bac
 
 1. Si chiedono in parallelo: agenda (e su iOS i compiti assegnati), voti, assenze, lezioni dall'inizio dell'anno,
    bacheca, periodi, scheda dello studente, note e documenti. Lezioni, scheda dello studente, note e documenti sono facoltativi (`try?`): se falliscono
-   resta il valore di prima. Le altre fanno fallire l'aggiornamento.
+   resta il valore di prima. Su iOS vale lo stesso per le altre cinque (agenda, voti, assenze, bacheca, periodi), ma si dice
+   quali non sono arrivate e `updatedAt` non cambia; l'aggiornamento fallisce solo se mancano tutte e cinque. Su Mac ne
+   basta una per farlo fallire.
 2. Si costruisce un nuovo `Snapshot` (copia del vecchio con i campi aggiornati) e si cerca l'orario in bacheca
    (`updateTimetable`).
 3. `snapshot = next` (il `didSet` ricalcola i dati derivati, `rebuildDerived`) e `persist(next)` scrive su disco in un
@@ -83,7 +85,9 @@ Parte all'apertura, al ritorno nell'app dopo più di 10 minuti, a mano, e in bac
    (`refreshOfficialHours`, che non fa mai fallire l'aggiornamento).
 6. Classroom (se collegato) e poi la sincronizzazione del Calendario (se la fase è `ready`).
 
-Se il login risponde "credenziali non valide" l'app esce da sola (`logout`) e lo dice nella schermata di accesso.
+Se il login risponde "credenziali non valide" l'app esce da sola (`logout`) e lo dice nella schermata di accesso. Su iOS esce
+solo se la password è rifiutata ancora dopo almeno 10 minuti (`passwordRejectedAt`): l'uscita cancella tutti i dati, e con il
+server in difficoltà un rifiuto isolato può non dipendere dalla password.
 
 ### Dati derivati
 

@@ -36,9 +36,12 @@ public actor ClasseVivaClient {
     private var credentials: Credentials?
     public private(set) var session: Session?
     private var loginTask: Task<Session, Error>?
+    /// Attese prima di ripetere una lettura (GET) finita con un errore temporaneo del server; vuoto = nessun nuovo tentativo.
+    private let retryDelays: [Duration]
 
-    public init(urlSession: URLSession = .shared) {
+    public init(urlSession: URLSession = .shared, retryDelays: [Duration] = []) {
         self.urlSession = urlSession
+        self.retryDelays = retryDelays
     }
 
     // MARK: Autenticazione
@@ -133,7 +136,11 @@ public actor ClasseVivaClient {
         return body.info ?? body.message
     }
 
+    /// Errori che di solito passano da soli: il server a volte risponde 500 a una richiesta a caso tra quelle in parallelo.
+    private static let temporaryStatuses: Set<Int> = [500, 502, 503, 504]
+
     /// Chiamata autenticata sotto `students/{id}/`; al primo 401 rifà il login e riprova.
+    /// Le GET si ripetono anche dopo un errore temporaneo del server (`retryDelays`); le POST mai, possono scrivere.
     /// Per le estensioni del client in altri file.
     func rawStudentData(_ path: String, method: String = "GET") async throws -> Data {
         try await studentData(path, method: method)
@@ -141,7 +148,9 @@ public actor ClasseVivaClient {
 
     private func studentData(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
         var session = try await validSession()
-        for attempt in 0..<2 {
+        var renewed = false
+        var delays = method == "GET" ? retryDelays[...] : []
+        while true {
             var request = Self.baseRequest(path: "students/\(session.studentId)/\(path)", method: method)
             request.setValue(session.token, forHTTPHeaderField: "Z-Auth-Token")
             request.httpBody = body
@@ -151,16 +160,19 @@ public actor ClasseVivaClient {
                 Log.write(.api, .debug, "\(method) \(path) → \(response.statusCode) (\(data.count) byte)")
                 Self.dump(data, path: path, contentType: response.value(forHTTPHeaderField: "Content-Type"))
                 return data
-            case 401 where attempt == 0:
+            case 401 where !renewed:
+                renewed = true
                 Log.write(.api, .info, "\(path) → 401, rinnovo il token")
                 session = try await relogin()
+            case let status where Self.temporaryStatuses.contains(status) && !delays.isEmpty:
+                Log.write(.api, .info, "\(method) \(path) → \(status), riprovo")
+                try await Task.sleep(for: delays.removeFirst())
             default:
                 let message = Self.serverMessage(data)
                 Log.write(.api, .error, "\(method) \(path) → \(response.statusCode): \(message ?? "-")")
                 throw ClasseVivaError.http(status: response.statusCode, message: message)
             }
         }
-        throw ClasseVivaError.notLoggedIn
     }
 
     /// Con la variabile d'ambiente CLASSEVIVA_DUMP=1 salva le risposte grezze nella cache

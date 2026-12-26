@@ -144,7 +144,11 @@ struct ReportProblemView: View {
         switch state.librettoAccess {
         case .cie: "CIE"
         case .parent: "genitore"
-        case .student: state.librettoConfig != nil ? "studente" : "non disponibile"
+        // Si carica solo aprendo Agenda o Assenze: finché non ci si passa non è un guasto.
+        case .student:
+            if state.librettoConfig != nil { "studente" }
+            else if state.librettoError != nil { "non disponibile" }
+            else { "non ancora caricato" }
         }
     }
 }

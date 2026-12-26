@@ -49,6 +49,7 @@ e versione sono lì. Il timeout di ogni richiesta è 30 secondi.
   (`APIConstants.tokenRefreshMargin`) rifacendo il login con le credenziali tenute in memoria: non c'è un refresh token.
 - Se una richiesta riceve **401**, si rifà il login e si ripete **una volta**. Più richieste che trovano il token scaduto
   insieme aspettano lo stesso login (`loginTask`).
+- Su iOS una **GET** che riceve 500, 502, 503 o 504 si ripete fino a 2 volte, dopo 0,5 e 1,5 secondi (`retryDelays`). Le POST mai.
 - Gli errori del server arrivano con `info` o `message` nel corpo: finiscono nel messaggio dell'errore.
 
 ### Date

@@ -154,6 +154,8 @@ final class AppState {
     @ObservationIgnored private var lastSyncedDestination: CalendarDestination?
     /// Durante l'uscita nessuna sincronizzazione (vedi `logout`).
     @ObservationIgnored private var isLoggingOut = false
+    /// Quando ClasseViva ha rifiutato la password salvata (vedi `refresh()`); `nil` appena un accesso riesce.
+    @ObservationIgnored private var passwordRejectedAt: Date?
     #endif
     /// Compiti Classroom segnati come fatti solo nell'app (es. quelli senza consegna).
     var doneTasks: Set<String> = []
@@ -233,7 +235,11 @@ final class AppState {
     var pendingGradesSubject: String?
     @ObservationIgnored private var subjectCache: [Int: String] = [:]
 
+    #if os(iOS)
+    let client = ClasseVivaClient(retryDelays: [.milliseconds(500), .milliseconds(1500)])
+    #else
     let client = ClasseVivaClient()
+    #endif
     let calendar = CalendarSyncService()
     #if os(macOS)
     private var scheduler: NSBackgroundActivityScheduler?
@@ -392,6 +398,9 @@ final class AppState {
         let session = try await client.login(credentials)
         try KeychainStore.save(credentials)
         isParentLogin = ParentCode.isParent(uid)
+        #if os(iOS)
+        passwordRejectedAt = nil
+        #endif
         snapshot = Snapshot()
         snapshot.studentName = session.displayName
         phase = defaults.bool(forKey: Prefs.onboardingDone) ? .ready : .calendarOnboarding
@@ -472,6 +481,7 @@ final class AppState {
         lastError = nil
         #if os(iOS)
         calendarError = nil
+        librettoError = nil
         // Calendari rimasti dove non si è riusciti a toglierli: lo dice la schermata di accesso.
         if !notRemoved.isEmpty { lastError = notRemoved.joined(separator: "\n") }
         #endif
@@ -515,13 +525,37 @@ final class AppState {
             async let notes = try? client.notes()
             async let documents = try? client.documents()
 
+            // Una richiesta fallita non butta via le altre: per quella parte resta quello che c'era.
             var next = snapshot
-            next.agenda = try await agenda.sorted { ($0.begin ?? .distantPast) < ($1.begin ?? .distantPast) }
-            next.grades = try await grades.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
-            next.absences = try await absences.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            var failures: [(what: String, error: any Error)] = []
+            do {
+                next.agenda = try await agenda.sorted { ($0.begin ?? .distantPast) < ($1.begin ?? .distantPast) }
+            } catch { failures.append(("agenda", error)) }
+            do {
+                next.grades = try await grades.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            } catch { failures.append(("voti", error)) }
+            do {
+                next.absences = try await absences.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            } catch { failures.append(("assenze", error)) }
             if let lessons = await lessons { next.yearLessons = lessons }
-            next.notices = try await notices.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
-            next.periods = try await periods
+            var noticesFailed = false
+            do {
+                next.notices = try await notices.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            } catch {
+                noticesFailed = true
+                failures.append(("bacheca", error))
+            }
+            do { next.periods = try await periods } catch { failures.append(("periodi", error)) }
+            #if os(iOS)
+            // Password rifiutata o nessuna risposta utile: l'aggiornamento è fallito davvero.
+            if let rejected = failures.first(where: { $0.error as? ClasseVivaError == .invalidCredentials }) {
+                throw rejected.error
+            }
+            if failures.count == 5, let first = failures.first { throw first.error }
+            passwordRejectedAt = nil
+            #else
+            if let first = failures.first { throw first.error }
+            #endif
             if let card = await card { next.card = card }
             if let notes = await notes {
                 // Il testo di una nota aperta dall'app resta anche se l'elenco lo manda vuoto.
@@ -539,15 +573,24 @@ final class AppState {
             if let session = await client.session, !session.displayName.isEmpty {
                 next.studentName = session.displayName
             }
-            await updateTimetable(in: &next)
-            next.updatedAt = now
+            // Senza la bacheca non si può dire che l'orario manchi: resta quello di prima.
+            if !noticesFailed { await updateTimetable(in: &next) }
+            // La data cambia solo se è arrivato tutto: così tornando nell'app si riprova subito.
+            if failures.isEmpty { next.updatedAt = now }
             guard epoch == accountEpoch else { return }
             snapshot = next
             persist(next)
             #if os(iOS)
-            await deliverNotifications(for: next)
+            // Al primo aggiornamento incompleto no: al successivo le parti mancanti sembrerebbero tutte novità.
+            if next.updatedAt != nil { await deliverNotifications(for: next) }
             #endif
-            lastError = nil
+            if let first = failures.first {
+                let missing = failures.map(\.what).joined(separator: ", ")
+                Log.write(.app, .error, "aggiornamento parziale, mancano: \(missing)")
+                lastError = "Non aggiornati: \(missing). \(first.error.localizedDescription)"
+            } else {
+                lastError = nil
+            }
             await loadNoticeReplies()
             await refreshOfficialHours()
         } catch {
@@ -555,6 +598,16 @@ final class AppState {
             Log.write(.app, .error, "aggiornamento fallito: \(error.localizedDescription)")
             lastError = error.localizedDescription
             if case ClasseVivaError.invalidCredentials = error {
+                #if os(iOS)
+                // Quando il server ha problemi può rifiutare anche la password giusta: uscire cancella tutti i dati,
+                // quindi si esce solo se la rifiuta ancora dopo almeno 10 minuti.
+                let firstRejection = passwordRejectedAt ?? now
+                passwordRejectedAt = firstRejection
+                if now.timeIntervalSince(firstRejection) < 10 * 60 {
+                    lastError = "ClasseViva ha rifiutato l'accesso. Se hai cambiato password, esci e accedi di nuovo; altrimenti riprova più tardi."
+                    return
+                }
+                #endif
                 await logout(removeCalendars: false)
                 lastError = error.localizedDescription
                 return
