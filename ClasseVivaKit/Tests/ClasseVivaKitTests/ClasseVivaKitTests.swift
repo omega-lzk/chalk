@@ -480,6 +480,13 @@ struct DayLessonsTests {
         #expect(result[2].start == 610 && result[2].end == 670)
     }
 
+    @Test func truncatesToTenth() {
+        let cases: [(Double, Double)] = [(4.75, 4.7), (5.75, 5.7), (5.96, 5.9), (5.999, 5.9), (4.7, 4.7), (6, 6), (8.2, 8.2), (10, 10)]
+        for (value, expected) in cases {
+            #expect(GradeRounding.truncatedToTenth(value) == expected, "\(value)")
+        }
+    }
+
     @Test func roundsToHalfGrade() {
         let cases: [(Double, Double)] = [(5.45, 5.5), (5.5, 5.5), (5.55, 6), (5.74, 6), (5.04, 5), (5.2, 5.5), (9.8, 10), (6, 6), (7.0, 7), (3.1, 3.5)]
         for (value, expected) in cases {

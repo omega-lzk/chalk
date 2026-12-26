@@ -159,6 +159,16 @@ enum Fmt {
         guard let value else { return "–" }
         return value.formatted(.number.precision(.fractionLength(2)).locale(locale))
     }
+
+    /// Media di una materia: su iPhone e iPad un solo decimale, troncato (4,75 → "4,7"); su Mac due.
+    static func subjectAverage(_ value: Double?) -> String {
+        #if os(iOS)
+        guard let value else { return "–" }
+        return GradeRounding.truncatedToTenth(value).formatted(.number.precision(.fractionLength(1)).locale(locale))
+        #else
+        average(value)
+        #endif
+    }
 }
 
 extension String {
@@ -307,36 +317,43 @@ struct GradeBadge: View {
     }
 }
 
-/// Media di una materia arrotondata al mezzo voto, dentro un anello che si riempie fino a quel voto
-/// (10 = cerchio intero, 7,5 = tre quarti) con il colore del voto.
+/// Media di una materia dentro un anello che si riempie fino a quel voto (10 = cerchio intero, 7,5 = tre quarti)
+/// con il colore del voto. Su iPhone e iPad è la media vera, su Mac è arrotondata al mezzo voto.
 struct GradeRing: View {
     let average: Double?
     var size: CGFloat = 44
 
     var body: some View {
-        let rounded = average.map(GradeRounding.halfStep)
+        #if os(iOS)
+        let shown = average
+        let text = Fmt.subjectAverage(average)
+        let color = Palette.grade(average)
+        #else
+        let shown = average.map(GradeRounding.halfStep)
+        let text = shown.map(Fmt.halfGrade) ?? "–"
         // Un 5,6 arrotondato a 6 non è sufficiente: resta del colore del 5.
-        let color = Palette.grade(rounded.map { average.map { $0 < 6 } == true ? min($0, 5.5) : $0 })
+        let color = Palette.grade(shown.map { average.map { $0 < 6 } == true ? min($0, 5.5) : $0 })
+        #endif
         let line = size * 0.1
         ZStack {
             // Traccia tenue: sul nero un grigio pieno pesa troppo.
-            Circle().stroke(color.opacity(rounded == nil ? 0.15 : 0.2), lineWidth: line)
-            if let rounded {
+            Circle().stroke(color.opacity(shown == nil ? 0.15 : 0.2), lineWidth: line)
+            if let shown {
                 Circle()
-                    .trim(from: 0, to: min(max(rounded / 10, 0), 1))
+                    .trim(from: 0, to: min(max(shown / 10, 0), 1))
                     .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
-            Text(rounded.map(Fmt.halfGrade) ?? "–")
+            Text(text)
                 .font(.system(size: size * 0.34, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(rounded == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(color))
+                .foregroundStyle(shown == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(color))
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
                 .padding(line)
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(rounded.map { "Media \(Fmt.halfGrade($0))" } ?? "Nessun voto")
+        .accessibilityLabel(shown == nil ? "Nessun voto" : "Media \(text)")
     }
 }
 
